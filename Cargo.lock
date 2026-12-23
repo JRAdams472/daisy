@@ -26,6 +26,7 @@ name = "pattern-kernel"
 version = "0.1.0"
 dependencies = [
  "pattern-schema",
+ "serde_json",
 ]
 
 [[package]]

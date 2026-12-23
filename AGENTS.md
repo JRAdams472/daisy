@@ -128,4 +128,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 — Foundation is merged. N1 — Kernel port has not started.
+N0 — Foundation is merged. N1 — Kernel port is in progress. See GitHub issue #6.

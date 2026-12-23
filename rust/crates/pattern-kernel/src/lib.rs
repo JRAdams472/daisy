@@ -1,13 +1,9 @@
+pub mod error;
+pub mod evaluate;
+pub mod expr;
+pub mod geometry;
+pub mod pieces;
+
 pub fn schema_version() -> u32 {
     1
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn exposes_current_schema_version() {
-        assert_eq!(schema_version(), 1);
-    }
 }
