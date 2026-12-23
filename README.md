@@ -25,4 +25,16 @@ cargo clippy --all-targets -- -D warnings
 `clients/web/src/types/generated/`. Those files are generated artifacts, but
 they are committed so downstream TypeScript consumers and CI can detect drift.
 
-Project operating rules are in [`AGENTS.md`](AGENTS.md).
+Coverage and dependency-audit checks are part of CI:
+
+```bash
+mkdir -p target/coverage
+cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info
+node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
+cargo audit --deny warnings
+```
+
+The coverage policy is an 80% floor per code area and a directional 90%
+overall goal. Completion proof, major-stage OWASP/hardening gates, and
+closeout requirements are defined in [`AGENTS.md`](AGENTS.md) and the project
+skills under [`.devin/skills/`](.devin/skills/).
