@@ -29,6 +29,7 @@ format is `docs/pattern-schema-v0.md`.
 - `cargo clippy --all-targets -- -D warnings` — lint Rust
 - `git diff --exit-code -- clients/web/src/types/generated` — verify generated
   TypeScript bindings are committed and current after `cargo test`
+- `mkdir -p target/coverage` — create the coverage output directory
 - `cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info` —
   collect Rust line coverage (requires `cargo-llvm-cov` and
   `llvm-tools-preview`)

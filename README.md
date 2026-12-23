@@ -28,6 +28,7 @@ they are committed so downstream TypeScript consumers and CI can detect drift.
 Coverage and dependency-audit checks are part of CI:
 
 ```bash
+mkdir -p target/coverage
 cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info
 node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
 cargo audit

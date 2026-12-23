@@ -28,7 +28,7 @@ jobs:
         with:
           tool: cargo-llvm-cov@0.9.1,cargo-audit@0.23.0
       - name: Collect Rust coverage
-        run: cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info
+        run: mkdir -p target/coverage && cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info
       - name: Coverage floor
         run: node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
       - name: RustSec dependency audit
