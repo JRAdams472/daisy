@@ -32,4 +32,4 @@ jobs:
       - name: Coverage floor
         run: node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
       - name: RustSec dependency audit
-        run: cargo audit
+        run: cargo audit --deny warnings

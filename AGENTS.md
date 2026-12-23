@@ -35,7 +35,8 @@ format is `docs/pattern-schema-v0.md`.
   `llvm-tools-preview`)
 - `node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90` —
   enforce the coverage floor
-- `cargo audit` — scan `Cargo.lock` against the RustSec advisory database
+- `cargo audit --deny warnings` — scan `Cargo.lock` against the RustSec
+  advisory database and fail on vulnerabilities or warnings
 
 ## Proof of completion (required before approval)
 

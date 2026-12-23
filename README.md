@@ -31,7 +31,7 @@ Coverage and dependency-audit checks are part of CI:
 mkdir -p target/coverage
 cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info
 node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
-cargo audit
+cargo audit --deny warnings
 ```
 
 The coverage policy is an 80% floor per code area and a directional 90%
