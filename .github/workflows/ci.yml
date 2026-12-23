@@ -7,13 +7,13 @@ on:
 
 jobs:
   rust:
-    name: Rust — fmt, clippy, tests, generated types
+    name: Rust — fmt, clippy, tests, generated types, coverage, audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
       - name: Format
         run: cargo fmt --check
@@ -23,3 +23,13 @@ jobs:
         run: cargo test
       - name: Generated TypeScript bindings are current
         run: git diff --exit-code -- clients/web/src/types/generated
+      - name: Install coverage and audit tools
+        uses: taiki-e/install-action@v2.91.0
+        with:
+          tool: cargo-llvm-cov@0.9.1,cargo-audit@0.23.0
+      - name: Collect Rust coverage
+        run: cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info
+      - name: Coverage floor
+        run: node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
+      - name: RustSec dependency audit
+        run: cargo audit

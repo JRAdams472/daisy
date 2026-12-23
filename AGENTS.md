@@ -12,9 +12,15 @@ format is `docs/pattern-schema-v0.md`.
 - `pattern-schema` Rust types are the schema source of truth. TypeScript
   types are generated through `ts-rs`; never hand-edit generated files.
 - Do not cite or name external drafting sources in project files.
+- Personal measurements and project content are sensitive. Use synthetic
+  fixture data in tests, screenshots, logs, issues, and proof evidence.
 - Work is tracked in **GitHub issues**.
-- Workflow: **ticket → branch → PR → user approval**. Never push feature work
-  directly to `main`.
+- Workflow: **issue → branch → PR → explicit user approval**. Never push
+  feature work directly to `main` and never self-merge.
+- Architecture decisions are recorded as numbered ADRs under
+  `docs/decisions/` when they arise. If implementation requires changing a
+  locked decision, amend the governing document or ADR and get explicit user
+  approval before writing the code.
 
 ## Commands
 
@@ -23,6 +29,68 @@ format is `docs/pattern-schema-v0.md`.
 - `cargo clippy --all-targets -- -D warnings` — lint Rust
 - `git diff --exit-code -- clients/web/src/types/generated` — verify generated
   TypeScript bindings are committed and current after `cargo test`
+- `cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info` —
+  collect Rust line coverage (requires `cargo-llvm-cov` and
+  `llvm-tools-preview`)
+- `node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90` —
+  enforce the coverage floor
+- `cargo audit` — scan `Cargo.lock` against the RustSec advisory database
+
+## Proof of completion (required before approval)
+
+A PR is not ready for approval merely because CI is green. Before asking for
+approval, post or prepare proof that maps **1:1 to every acceptance bullet**
+in the governing GitHub issue:
+
+- command output or CI links for format, lint, tests, generated-type
+  freshness, coverage, and dependency audit;
+- screenshots or browser evidence for every user-facing change once the web
+  client exists;
+- runtime/API evidence for lifecycle, validation, authorization, or service
+  behavior once those surfaces exist;
+- explicit negative-case results for parser/evaluator, validation,
+  authorization, lifecycle, migration, and security-sensitive work;
+- commit SHA or branch name and test date when evidence could be ambiguous.
+
+Never include secrets, tokens, cookies, real personal measurements, private
+project content, or realistic user data in proof. If sensitive data appears
+in logs or screenshots, treat that as a bug and redact the evidence.
+
+## Test and coverage policy
+
+- **Floor: 80% per code area**, enforced in CI by `tools/covercheck.mjs`.
+- **Goal: 90% overall**, reported as directional rather than a hard gate.
+- **No new feature at zero coverage.** Every new crate module, handler,
+  validation path, lifecycle transition, client flow, and security-sensitive
+  branch gets automated tests.
+- Security-sensitive logic requires negative cases as well as happy paths.
+- Critical user flows get end-to-end coverage once the server and client
+  exist.
+- Rust binary composition roots (`main.rs`), generated TypeScript bindings,
+  dependency output, and test code are excluded from the floor. Type-only
+  schema declarations may currently produce no instrumentable executable
+  lines; report that explicitly. This is not a waiver for behavioral logic.
+- If a scaffold-only phase cannot yet be meaningfully measured, say so in the
+  proof and land the executable enforcement needed by the next phase.
+
+## Major-stage OWASP and hardening gate
+
+Every N-phase in `docs/specification.md`, every multi-issue milestone, and
+every security-sensitive feature launch ends with the hardening gate described
+in `.devin/skills/milestone-hardening/`:
+
+1. OWASP Top 10 review of the current attack surface.
+2. Daisy-specific safety review: data-not-code patterns, total expression
+   evaluation, input/resource limits, sensitive-data logging, canonical-unit
+   handling, schema validation, and generated-binding freshness.
+3. Application hardening review: errors, rate limits, timeouts, validation,
+   secrets, dependency risk, migration/rollback safety, and architecture
+   drift.
+4. A findings comment on the governing GitHub issue or milestone issue.
+   Critical findings are fixed before close; the rest become linked GitHub
+   issues.
+
+A major stage is not complete until this comment exists.
 
 ## Repository layout
 
@@ -35,19 +103,27 @@ format is `docs/pattern-schema-v0.md`.
 - `docs/specification.md` — system specification and phase plan
 - `docs/pattern-schema-v0.md` — pattern definition format
 - `docs/retrospective.md` — design rationale and migration constraints
+- `docs/decisions/` — architecture decision records, when decisions arise
+- `tools/covercheck.mjs` — per-area coverage floor checker
 - `.devin/skills/` — project framework skills
 - `PRODUCT.md` — durable product truth used by the design skills
 
 ## Framework skills
 
-Use the committed project skills when doing frontend, visual, copy, or wiki
-work:
+Use the committed project skills for the work they describe:
 
 - `impeccable` — UI design, critique, polish, accessibility, and craft
 - `design-taste-frontend` — anti-template direction for landing/marketing UI
 - `humanizer` — user-facing prose review and rewriting
 - `wiki-screenshots` — real-screen capture discipline once the web UI exists
+- `milestone-planning` — anti-drift phase and implementation planning
+- `ticket-contract` — GitHub issues as bounded implementation contracts
+- `milestone-hardening` — OWASP, hardening, and architecture-drift gate
+- `observability-evidence` — runtime, CI, browser, and audit evidence
+- `code-shape-report` — LOC, test, coverage, and rework reporting at close
+- `plan-closeout` — branch, documentation, coverage, security, and follow-up
+  closeout after a phase merges
 
 ## Status
 
-N0 — Foundation is in progress. See GitHub issue #1.
+N0 — Foundation is merged. N1 — Kernel port has not started.
