@@ -49,4 +49,4 @@ skills under [`.devin/skills/`](.devin/skills/).
 
 ## Status
 
-N0 — Foundation and N1 — Kernel port are merged. N2 — Definitions is in progress. See GitHub issue #8.
+N0 — Foundation, N1 — Kernel port, and N2 — Definitions are merged. N3 — Backend is the next planned phase.
