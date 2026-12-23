@@ -101,6 +101,7 @@ A major stage is not complete until this comment exists.
 - `rust/crates/server/` — backend service skeleton (N3 onward)
 - `clients/web/` — future React/TypeScript client; generated schema bindings
   live in `src/types/generated/`
+- `data/patterns/` — canonical schema-v0 pattern definitions (N2 onward)
 - `data/migrations/` — database migrations (N3 onward)
 - `docs/specification.md` — system specification and phase plan
 - `docs/pattern-schema-v0.md` — pattern definition format
@@ -128,4 +129,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 — Foundation is merged. N1 — Kernel port is in progress. See GitHub issue #6.
+N0 — Foundation and N1 — Kernel port are merged. N2 — Definitions is in progress. See GitHub issue #8.

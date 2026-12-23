@@ -38,3 +38,15 @@ The coverage policy is an 80% floor per code area and a directional 90%
 overall goal. Completion proof, major-stage OWASP/hardening gates, and
 closeout requirements are defined in [`AGENTS.md`](AGENTS.md) and the project
 skills under [`.devin/skills/`](.devin/skills/).
+
+## Repository layout
+
+- `rust/crates/pattern-schema/` — schema types and TypeScript binding exports
+- `rust/crates/pattern-kernel/` — portable evaluator, geometry, pieces, and seam allowances
+- `data/patterns/` — canonical schema-v0 pattern definitions (N2 onward)
+- `data/migrations/` — database migrations (N3 onward)
+- `clients/web/src/types/generated/` — committed generated TypeScript bindings
+
+## Status
+
+N0 — Foundation and N1 — Kernel port are merged. N2 — Definitions is in progress. See GitHub issue #8.

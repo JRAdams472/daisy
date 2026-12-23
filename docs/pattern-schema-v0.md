@@ -119,6 +119,13 @@ inside the piece, like hem runs between two points. A two-point inline span
 without `tension` is straight; otherwise an inline span is interpolated as a
 Catmull-Rom through-point curve with default tension `1`.
 
+Boundary edges are directed in the order written. A segment or curve entity
+reference traverses that entity in its stored `from`→`to` or `through` order;
+schema v0 has no reverse flag. When a piece boundary needs the opposite
+direction, use an inline ordered point span rather than duplicating the named
+construction entity. Named entities should still carry the semantic role and
+remain available for measurement and operations.
+
 ## 3. Expression language v1
 
 Superset of v1's DSL. Untrusted-input safe: no eval, no loops, total.
@@ -280,32 +287,32 @@ quantities use v1's exact formulas:
     {
       "id": "back", "name": "Back", "cutQuantity": 2, "mirrorPair": true,
       "boundary": [
-        { "edge": { "segment": "cb seam" }, "allowanceMm": 15 },
-        { "edge": { "segment": "back hem" }, "allowanceMm": 40 },
-        { "edge": { "segment": "back side seam lower" }, "allowanceMm": 15 },
-        { "edge": { "curve": "back side seam upper" }, "allowanceMm": 15 },
-        { "edge": { "curve": "back waist" }, "allowanceMm": 10 }
+        { "edge": { "points": ["cb waist", "cb hem"] }, "allowanceMm": 15 },
+        { "edge": { "points": ["cb hem", "back side hem"] }, "allowanceMm": 40 },
+        { "edge": { "points": ["back side hem", "back side hip"] }, "allowanceMm": 15 },
+        { "edge": { "points": ["back side hip", "back side hipmid", "back side waist"], "tension": 0.8 }, "allowanceMm": 15 },
+        { "edge": { "points": ["back side waist", "back waist mid", "cb waist"], "tension": 0.8 }, "allowanceMm": 10 }
       ],
       "grainline": { "from": "back grainline top", "to": "back grainline bottom" },
       "notches": [{ "point": "back hip notch", "style": "single" }],
       "dartIntakes": ["bd1 left leg", "bd1 right leg", "bd2 left leg", "bd2 right leg"],
       "dartFolds": ["bd1 fold", "bd2 fold"],
-      "drillHoles": [{ "center": "bd1 drill", "radiusMm": 3 }, { "center": "bd2 drill", "radiusMm": 3 }]
+      "drillHoles": [{ "center": "bd1 drill", "radiusMm": 5 }, { "center": "bd2 drill", "radiusMm": 5 }]
     },
     {
       "id": "front", "name": "Front", "cutQuantity": 2, "mirrorPair": true,
       "boundary": [
-        { "edge": { "segment": "cf seam" }, "allowanceMm": 15 },
-        { "edge": { "curve": "front waist" }, "allowanceMm": 10 },
-        { "edge": { "curve": "front side seam upper" }, "allowanceMm": 15 },
-        { "edge": { "segment": "front side seam lower" }, "allowanceMm": 15 },
-        { "edge": { "segment": "front hem" }, "allowanceMm": 40 }
+        { "edge": { "points": ["front side waist", "front waist mid", "cf waist"], "tension": 0.8 }, "allowanceMm": 10 },
+        { "edge": { "points": ["cf waist", "cf hem"] }, "allowanceMm": 15 },
+        { "edge": { "points": ["cf hem", "front side hem"] }, "allowanceMm": 40 },
+        { "edge": { "points": ["front side hem", "front side hip"] }, "allowanceMm": 15 },
+        { "edge": { "points": ["front side hip", "front side hipmid", "front side waist"], "tension": 0.8 }, "allowanceMm": 15 }
       ],
       "grainline": { "from": "front grainline top", "to": "front grainline bottom" },
-      "notches": [{ "point": "front hip notch", "style": "single" }],
+      "notches": [{ "point": "front hip notch", "style": "double" }],
       "dartIntakes": ["fd left leg", "fd right leg"],
       "dartFolds": ["fd fold"],
-      "drillHoles": [{ "center": "fd drill", "radiusMm": 3 }]
+      "drillHoles": [{ "center": "fd drill", "radiusMm": 5 }]
     }
   ],
   "ops": []
