@@ -1518,3 +1518,39 @@ fn parameter_range_metadata_must_be_finite() {
         .to_string()
         .contains("non-finite minMm"));
 }
+
+#[test]
+fn repeated_evaluation_is_deterministic_across_shared_dependencies() {
+    let mut definition = base_definition();
+    definition
+        .parameters
+        .insert("waist".to_string(), body_parameter());
+    definition.parameters.insert(
+        "quarter".to_string(),
+        Parameter {
+            kind: ParameterKind::Derived,
+            default_mm: None,
+            min_mm: None,
+            max_mm: None,
+            expr: Some("round(waist / 4, unitStep)".to_string()),
+        },
+    );
+    definition
+        .points
+        .insert("a".to_string(), point("quarter", "0"));
+    definition
+        .points
+        .insert("b".to_string(), point("quarter + 10", "point(\"a\").y"));
+    definition.points.insert(
+        "c".to_string(),
+        point("point(\"a\").x + point(\"b\").x", "0"),
+    );
+    let options = EvaluationOptions {
+        units: UnitSystem::Metric,
+        overrides: [("waist".to_string(), 681.0)].into_iter().collect(),
+    };
+    let first = evaluate_pattern(&definition, &options).unwrap();
+    let second = evaluate_pattern(&definition, &options).unwrap();
+    assert_eq!(first, second);
+    assert_eq!(first.points["c"].x, 350.0);
+}
