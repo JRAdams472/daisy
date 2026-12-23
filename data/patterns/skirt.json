@@ -1,0 +1,803 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "name": "Basic skirt block",
+    "source": "internal",
+    "tags": [
+      "skirt",
+      "block"
+    ]
+  },
+  "parameters": {
+    "waist": {
+      "kind": "body",
+      "defaultMm": 680
+    },
+    "hip": {
+      "kind": "body",
+      "defaultMm": 960
+    },
+    "hipDepth": {
+      "kind": "body",
+      "defaultMm": 206
+    },
+    "skirtLength": {
+      "kind": "body",
+      "defaultMm": 600
+    },
+    "waistEase": {
+      "kind": "construction",
+      "defaultMm": 20
+    },
+    "hipEase": {
+      "kind": "construction",
+      "defaultMm": 40
+    },
+    "sideWaistRise": {
+      "kind": "construction",
+      "defaultMm": 12
+    },
+    "panelGap": {
+      "kind": "construction",
+      "defaultMm": 60
+    },
+    "backDart1Length": {
+      "kind": "construction",
+      "defaultMm": 135
+    },
+    "backDart2Length": {
+      "kind": "construction",
+      "defaultMm": 115
+    },
+    "frontDartLength": {
+      "kind": "construction",
+      "defaultMm": 100
+    },
+    "S": {
+      "kind": "derived",
+      "expr": "((hip + hipEase) - (waist + waistEase)) / 2"
+    },
+    "BH": {
+      "kind": "derived",
+      "expr": "round((hip + hipEase) / 4 - 5, unitStep)"
+    },
+    "FH": {
+      "kind": "derived",
+      "expr": "round((hip + hipEase) / 4 + 5, unitStep)"
+    },
+    "sideIntake": {
+      "kind": "derived",
+      "expr": "round(0.22 * S, unitStep)"
+    },
+    "bd1": {
+      "kind": "derived",
+      "expr": "round(0.18 * S, unitStep)"
+    },
+    "bd2": {
+      "kind": "derived",
+      "expr": "round(0.14 * S, unitStep)"
+    },
+    "fd": {
+      "kind": "derived",
+      "expr": "round(S - 2 * sideIntake - bd1 - bd2, unitStep)"
+    },
+    "backWaistWidth": {
+      "kind": "derived",
+      "expr": "BH - sideIntake"
+    },
+    "frontWaistWidth": {
+      "kind": "derived",
+      "expr": "FH - sideIntake"
+    },
+    "x1": {
+      "kind": "derived",
+      "expr": "round(backWaistWidth / 3, unitStep)"
+    },
+    "x2": {
+      "kind": "derived",
+      "expr": "round(2 * backWaistWidth / 3, unitStep)"
+    },
+    "fx0": {
+      "kind": "derived",
+      "expr": "BH + panelGap"
+    },
+    "cfx": {
+      "kind": "derived",
+      "expr": "fx0 + FH"
+    },
+    "xf": {
+      "kind": "derived",
+      "expr": "round(cfx - 0.65 * frontWaistWidth, unitStep)"
+    }
+  },
+  "layers": [
+    {
+      "id": "construction",
+      "visible": true
+    },
+    {
+      "id": "back",
+      "visible": true
+    },
+    {
+      "id": "front",
+      "visible": true
+    },
+    {
+      "id": "markings",
+      "visible": true
+    }
+  ],
+  "points": {
+    "CB Waist": {
+      "layer": "back",
+      "x": "0",
+      "y": "0",
+      "roles": [
+        "centre-back",
+        "waistline"
+      ]
+    },
+    "CB Hip": {
+      "layer": "back",
+      "x": "0",
+      "y": "hipDepth",
+      "roles": [
+        "centre-back",
+        "hipline"
+      ]
+    },
+    "CB Hem": {
+      "layer": "back",
+      "x": "0",
+      "y": "skirtLength",
+      "roles": [
+        "centre-back",
+        "hem"
+      ]
+    },
+    "Back Side Hip": {
+      "layer": "back",
+      "x": "BH",
+      "y": "hipDepth",
+      "roles": [
+        "side-seam",
+        "hipline"
+      ]
+    },
+    "Back Side Hem": {
+      "layer": "back",
+      "x": "BH",
+      "y": "skirtLength",
+      "roles": [
+        "side-seam",
+        "hem"
+      ]
+    },
+    "Back Side Waist": {
+      "layer": "back",
+      "x": "backWaistWidth",
+      "y": "-sideWaistRise",
+      "roles": [
+        "side-seam",
+        "waistline"
+      ]
+    },
+    "Back Side HipMid": {
+      "layer": "back",
+      "x": "BH - 0.25 * sideIntake",
+      "y": "hipDepth * 0.5",
+      "roles": [
+        "side-seam"
+      ]
+    },
+    "Back Waist Mid": {
+      "layer": "back",
+      "x": "0.5 * backWaistWidth",
+      "y": "-0.25 * sideWaistRise",
+      "roles": [
+        "waistline"
+      ]
+    },
+    "BD1 Left": {
+      "layer": "back",
+      "x": "x1 - bd1 / 2",
+      "y": "-0.15 * sideWaistRise",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "BD1 Right": {
+      "layer": "back",
+      "x": "x1 + bd1 / 2",
+      "y": "-0.15 * sideWaistRise",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "BD1 Tip": {
+      "layer": "back",
+      "x": "x1",
+      "y": "backDart1Length",
+      "roles": [
+        "dart-tip"
+      ]
+    },
+    "BD2 Left": {
+      "layer": "back",
+      "x": "x2 - bd2 / 2",
+      "y": "-0.45 * sideWaistRise",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "BD2 Right": {
+      "layer": "back",
+      "x": "x2 + bd2 / 2",
+      "y": "-0.45 * sideWaistRise",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "BD2 Tip": {
+      "layer": "back",
+      "x": "x2",
+      "y": "backDart2Length",
+      "roles": [
+        "dart-tip"
+      ]
+    },
+    "CF Waist": {
+      "layer": "front",
+      "x": "cfx",
+      "y": "0",
+      "roles": [
+        "centre-front",
+        "waistline"
+      ]
+    },
+    "CF Hip": {
+      "layer": "front",
+      "x": "cfx",
+      "y": "hipDepth",
+      "roles": [
+        "centre-front",
+        "hipline"
+      ]
+    },
+    "CF Hem": {
+      "layer": "front",
+      "x": "cfx",
+      "y": "skirtLength",
+      "roles": [
+        "centre-front",
+        "hem"
+      ]
+    },
+    "Front Side Hip": {
+      "layer": "front",
+      "x": "fx0",
+      "y": "hipDepth",
+      "roles": [
+        "side-seam",
+        "hipline"
+      ]
+    },
+    "Front Side Hem": {
+      "layer": "front",
+      "x": "fx0",
+      "y": "skirtLength",
+      "roles": [
+        "side-seam",
+        "hem"
+      ]
+    },
+    "Front Side Waist": {
+      "layer": "front",
+      "x": "fx0 + sideIntake",
+      "y": "-sideWaistRise",
+      "roles": [
+        "side-seam",
+        "waistline"
+      ]
+    },
+    "Front Side HipMid": {
+      "layer": "front",
+      "x": "fx0 + 0.25 * sideIntake",
+      "y": "hipDepth * 0.5",
+      "roles": [
+        "side-seam"
+      ]
+    },
+    "Front Waist Mid": {
+      "layer": "front",
+      "x": "cfx - 0.5 * frontWaistWidth",
+      "y": "-0.25 * sideWaistRise",
+      "roles": [
+        "waistline"
+      ]
+    },
+    "FD Left": {
+      "layer": "front",
+      "x": "xf - fd / 2",
+      "y": "-0.35 * sideWaistRise",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "FD Right": {
+      "layer": "front",
+      "x": "xf + fd / 2",
+      "y": "-0.35 * sideWaistRise",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "FD Tip": {
+      "layer": "front",
+      "x": "xf",
+      "y": "frontDartLength",
+      "roles": [
+        "dart-tip"
+      ]
+    },
+    "BD1 Mid": {
+      "layer": "back",
+      "x": "x1",
+      "y": "-0.15 * sideWaistRise",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "BD2 Mid": {
+      "layer": "back",
+      "x": "x2",
+      "y": "-0.45 * sideWaistRise",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "FD Mid": {
+      "layer": "front",
+      "x": "xf",
+      "y": "-0.35 * sideWaistRise",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "Back Grainline Top": {
+      "layer": "markings",
+      "x": "30",
+      "y": "80",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "Back Grainline Bottom": {
+      "layer": "markings",
+      "x": "30",
+      "y": "skirtLength - 30",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "Back Hip Notch": {
+      "layer": "markings",
+      "x": "BH",
+      "y": "hipDepth",
+      "roles": [
+        "notch",
+        "hipline"
+      ]
+    },
+    "BD1 Drill": {
+      "layer": "markings",
+      "x": "x1",
+      "y": "backDart1Length - 12",
+      "roles": [
+        "drill-hole"
+      ]
+    },
+    "BD2 Drill": {
+      "layer": "markings",
+      "x": "x2",
+      "y": "backDart2Length - 12",
+      "roles": [
+        "drill-hole"
+      ]
+    },
+    "Front Grainline Top": {
+      "layer": "markings",
+      "x": "cfx - 30",
+      "y": "80",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "Front Grainline Bottom": {
+      "layer": "markings",
+      "x": "cfx - 30",
+      "y": "skirtLength - 30",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "Front Hip Notch": {
+      "layer": "markings",
+      "x": "fx0",
+      "y": "hipDepth",
+      "roles": [
+        "notch",
+        "hipline"
+      ]
+    },
+    "FD Drill": {
+      "layer": "markings",
+      "x": "xf",
+      "y": "frontDartLength - 12",
+      "roles": [
+        "drill-hole"
+      ]
+    }
+  },
+  "segments": {
+    "centre back seam": {
+      "layer": "back",
+      "from": "CB Waist",
+      "to": "CB Hem",
+      "roles": [
+        "centre-back"
+      ]
+    },
+    "back hem": {
+      "layer": "back",
+      "from": "CB Hem",
+      "to": "Back Side Hem",
+      "roles": [
+        "hem"
+      ]
+    },
+    "back side seam lower": {
+      "layer": "back",
+      "from": "Back Side Hip",
+      "to": "Back Side Hem",
+      "roles": [
+        "side-seam"
+      ]
+    },
+    "back dart 1 left leg": {
+      "layer": "back",
+      "from": "BD1 Left",
+      "to": "BD1 Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back dart 1 right leg": {
+      "layer": "back",
+      "from": "BD1 Right",
+      "to": "BD1 Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back dart 2 left leg": {
+      "layer": "back",
+      "from": "BD2 Left",
+      "to": "BD2 Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back dart 2 right leg": {
+      "layer": "back",
+      "from": "BD2 Right",
+      "to": "BD2 Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back dart 1 fold": {
+      "layer": "back",
+      "from": "BD1 Tip",
+      "to": "BD1 Mid",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "back dart 2 fold": {
+      "layer": "back",
+      "from": "BD2 Tip",
+      "to": "BD2 Mid",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "centre front seam": {
+      "layer": "front",
+      "from": "CF Waist",
+      "to": "CF Hem",
+      "roles": [
+        "centre-front"
+      ]
+    },
+    "front hem": {
+      "layer": "front",
+      "from": "Front Side Hem",
+      "to": "CF Hem",
+      "roles": [
+        "hem"
+      ]
+    },
+    "front side seam lower": {
+      "layer": "front",
+      "from": "Front Side Hip",
+      "to": "Front Side Hem",
+      "roles": [
+        "side-seam"
+      ]
+    },
+    "front dart left leg": {
+      "layer": "front",
+      "from": "FD Left",
+      "to": "FD Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "front dart right leg": {
+      "layer": "front",
+      "from": "FD Right",
+      "to": "FD Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "front dart fold": {
+      "layer": "front",
+      "from": "FD Tip",
+      "to": "FD Mid",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "back hip guide": {
+      "layer": "construction",
+      "from": "CB Hip",
+      "to": "Back Side Hip",
+      "roles": [
+        "construction",
+        "hipline"
+      ]
+    },
+    "front hip guide": {
+      "layer": "construction",
+      "from": "Front Side Hip",
+      "to": "CF Hip",
+      "roles": [
+        "construction",
+        "hipline"
+      ]
+    }
+  },
+  "curves": {
+    "back side seam upper": {
+      "layer": "back",
+      "tension": 0.8,
+      "through": [
+        "Back Side Waist",
+        "Back Side HipMid",
+        "Back Side Hip"
+      ],
+      "roles": [
+        "side-seam"
+      ]
+    },
+    "back waist": {
+      "layer": "back",
+      "tension": 0.8,
+      "through": [
+        "CB Waist",
+        "Back Waist Mid",
+        "Back Side Waist"
+      ],
+      "roles": [
+        "waistline"
+      ]
+    },
+    "front side seam upper": {
+      "layer": "front",
+      "tension": 0.8,
+      "through": [
+        "Front Side Waist",
+        "Front Side HipMid",
+        "Front Side Hip"
+      ],
+      "roles": [
+        "side-seam"
+      ]
+    },
+    "front waist": {
+      "layer": "front",
+      "tension": 0.8,
+      "through": [
+        "Front Side Waist",
+        "Front Waist Mid",
+        "CF Waist"
+      ],
+      "roles": [
+        "waistline"
+      ]
+    }
+  },
+  "pieces": [
+    {
+      "id": "skirt-back",
+      "name": "Back",
+      "cutQuantity": 2,
+      "mirrorPair": true,
+      "boundary": [
+        {
+          "edge": {
+            "points": [
+              "CB Waist",
+              "CB Hem"
+            ]
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "CB Hem",
+              "Back Side Hem"
+            ]
+          },
+          "allowanceMm": 40
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Side Hem",
+              "Back Side Hip"
+            ]
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Side Hip",
+              "Back Side HipMid",
+              "Back Side Waist"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Side Waist",
+              "Back Waist Mid",
+              "CB Waist"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 10
+        }
+      ],
+      "grainline": {
+        "from": "Back Grainline Top",
+        "to": "Back Grainline Bottom"
+      },
+      "notches": [
+        {
+          "point": "Back Hip Notch",
+          "style": "single"
+        }
+      ],
+      "dartIntakes": [
+        "back dart 1 left leg",
+        "back dart 1 right leg",
+        "back dart 2 left leg",
+        "back dart 2 right leg"
+      ],
+      "dartFolds": [
+        "back dart 1 fold",
+        "back dart 2 fold"
+      ],
+      "drillHoles": [
+        {
+          "center": "BD1 Drill",
+          "radiusMm": 5
+        },
+        {
+          "center": "BD2 Drill",
+          "radiusMm": 5
+        }
+      ]
+    },
+    {
+      "id": "skirt-front",
+      "name": "Front",
+      "cutQuantity": 2,
+      "mirrorPair": true,
+      "boundary": [
+        {
+          "edge": {
+            "points": [
+              "Front Side Waist",
+              "Front Waist Mid",
+              "CF Waist"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "CF Waist",
+              "CF Hem"
+            ]
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "CF Hem",
+              "Front Side Hem"
+            ]
+          },
+          "allowanceMm": 40
+        },
+        {
+          "edge": {
+            "points": [
+              "Front Side Hem",
+              "Front Side Hip"
+            ]
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "Front Side Hip",
+              "Front Side HipMid",
+              "Front Side Waist"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 15
+        }
+      ],
+      "grainline": {
+        "from": "Front Grainline Top",
+        "to": "Front Grainline Bottom"
+      },
+      "notches": [
+        {
+          "point": "Front Hip Notch",
+          "style": "double"
+        }
+      ],
+      "dartIntakes": [
+        "front dart left leg",
+        "front dart right leg"
+      ],
+      "dartFolds": [
+        "front dart fold"
+      ],
+      "drillHoles": [
+        {
+          "center": "FD Drill",
+          "radiusMm": 5
+        }
+      ]
+    }
+  ],
+  "ops": []
+}

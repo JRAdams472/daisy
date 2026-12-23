@@ -1,0 +1,1356 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "name": "Basic trouser block",
+    "source": "internal",
+    "tags": [
+      "trouser",
+      "block"
+    ]
+  },
+  "parameters": {
+    "waist": {
+      "kind": "body",
+      "defaultMm": 680
+    },
+    "hip": {
+      "kind": "body",
+      "defaultMm": 940
+    },
+    "hipDepth": {
+      "kind": "body",
+      "defaultMm": 206
+    },
+    "bodyRise": {
+      "kind": "body",
+      "defaultMm": 280
+    },
+    "waistToFloor": {
+      "kind": "body",
+      "defaultMm": 1040
+    },
+    "trouserBottom": {
+      "kind": "body",
+      "defaultMm": 220
+    },
+    "sizeIndex": {
+      "kind": "body",
+      "defaultMm": 12
+    },
+    "frontDartLength": {
+      "kind": "construction",
+      "defaultMm": 100
+    },
+    "frontDartWidth": {
+      "kind": "construction",
+      "defaultMm": 20
+    },
+    "backDartWidth": {
+      "kind": "construction",
+      "defaultMm": 20
+    },
+    "backDart1Length": {
+      "kind": "construction",
+      "defaultMm": 120
+    },
+    "backDart2Length": {
+      "kind": "construction",
+      "defaultMm": 100
+    },
+    "drillFromTip": {
+      "kind": "construction",
+      "defaultMm": 12
+    },
+    "frontInset": {
+      "kind": "derived",
+      "expr": "select(sizeIndex > 20, 35, select(sizeIndex > 14, 32.5, 30))"
+    },
+    "backInset": {
+      "kind": "derived",
+      "expr": "select(sizeIndex > 20, 47.5, select(sizeIndex > 14, 45, 42.5))"
+    },
+    "kneeEase": {
+      "kind": "derived",
+      "expr": "select(sizeIndex > 20, 17, select(sizeIndex > 14, 15, 13))"
+    },
+    "kneeY": {
+      "kind": "derived",
+      "expr": "bodyRise + (waistToFloor - bodyRise) / 2 - 50"
+    },
+    "x5": {
+      "kind": "derived",
+      "expr": "0 - round(hip / 12 + 15, unitStep)"
+    },
+    "x8": {
+      "kind": "derived",
+      "expr": "x5 + round(hip / 4 + 5, unitStep)"
+    },
+    "x9": {
+      "kind": "derived",
+      "expr": "x5 - round(hip / 16 + 5, unitStep)"
+    },
+    "x10": {
+      "kind": "derived",
+      "expr": "x5 + 10"
+    },
+    "x11": {
+      "kind": "derived",
+      "expr": "x10 + round(waist / 4 + 22.5, unitStep)"
+    },
+    "hemHalf": {
+      "kind": "derived",
+      "expr": "round(trouserBottom / 2 - 5, unitStep)"
+    },
+    "kneeHalf": {
+      "kind": "derived",
+      "expr": "round(trouserBottom / 2 - 5 + kneeEase, unitStep)"
+    },
+    "x16": {
+      "kind": "derived",
+      "expr": "x5 + round((0 - x5) / 4, unitStep)"
+    },
+    "x18": {
+      "kind": "derived",
+      "expr": "x16"
+    },
+    "x19": {
+      "kind": "derived",
+      "expr": "(x16 + x18) / 2"
+    },
+    "x21": {
+      "kind": "derived",
+      "expr": "x18 - 20"
+    },
+    "l22": {
+      "kind": "derived",
+      "expr": "round(waist / 4 + 42.5, unitStep)"
+    },
+    "x22": {
+      "kind": "derived",
+      "expr": "x21 + sqrt(l22 * l22 - 20 * 20)"
+    },
+    "x23": {
+      "kind": "derived",
+      "expr": "x9 - round((x5 - x9) / 2, unitStep)"
+    },
+    "x25": {
+      "kind": "derived",
+      "expr": "x16 + round(hip / 4 + 15, unitStep)"
+    },
+    "x26": {
+      "kind": "derived",
+      "expr": "hemHalf + 10"
+    },
+    "x27": {
+      "kind": "derived",
+      "expr": "kneeHalf + 10"
+    },
+    "x28": {
+      "kind": "derived",
+      "expr": "0 - hemHalf - 10"
+    },
+    "x29": {
+      "kind": "derived",
+      "expr": "0 - kneeHalf - 10"
+    },
+    "d22": {
+      "kind": "derived",
+      "expr": "x22 - x21"
+    },
+    "len22": {
+      "kind": "derived",
+      "expr": "sqrt(d22 * d22 + 20 * 20)"
+    },
+    "x30": {
+      "kind": "derived",
+      "expr": "x21 + d22 / 3"
+    },
+    "x31": {
+      "kind": "derived",
+      "expr": "x21 + d22 * 2 / 3"
+    },
+    "y30": {
+      "kind": "derived",
+      "expr": "-20 + 20 / 3"
+    },
+    "y31": {
+      "kind": "derived",
+      "expr": "-20 + 40 / 3"
+    },
+    "backDartHalf": {
+      "kind": "derived",
+      "expr": "backDartWidth / 2"
+    },
+    "frontDartHalf": {
+      "kind": "derived",
+      "expr": "frontDartWidth / 2"
+    },
+    "dart1TipX": {
+      "kind": "derived",
+      "expr": "x30 - backDart1Length * 20 / len22"
+    },
+    "dart1TipY": {
+      "kind": "derived",
+      "expr": "y30 + backDart1Length * d22 / len22"
+    },
+    "dart2TipX": {
+      "kind": "derived",
+      "expr": "x31 - backDart2Length * 20 / len22"
+    },
+    "dart2TipY": {
+      "kind": "derived",
+      "expr": "y31 + backDart2Length * d22 / len22"
+    }
+  },
+  "layers": [
+    {
+      "id": "construction",
+      "visible": true
+    },
+    {
+      "id": "front",
+      "visible": true
+    },
+    {
+      "id": "back",
+      "visible": true
+    }
+  ],
+  "points": {
+    "0": {
+      "layer": "construction",
+      "x": "0",
+      "y": "0",
+      "roles": [
+        "construction",
+        "waistline"
+      ]
+    },
+    "1": {
+      "layer": "construction",
+      "x": "0",
+      "y": "bodyRise",
+      "roles": [
+        "construction",
+        "rise-line"
+      ]
+    },
+    "2": {
+      "layer": "construction",
+      "x": "0",
+      "y": "hipDepth",
+      "roles": [
+        "construction",
+        "hipline"
+      ]
+    },
+    "3": {
+      "layer": "construction",
+      "x": "0",
+      "y": "waistToFloor",
+      "roles": [
+        "construction",
+        "hem"
+      ]
+    },
+    "4": {
+      "layer": "construction",
+      "x": "0",
+      "y": "kneeY",
+      "roles": [
+        "construction",
+        "knee-line"
+      ]
+    },
+    "5": {
+      "layer": "construction",
+      "x": "x5",
+      "y": "bodyRise",
+      "roles": [
+        "construction",
+        "fork"
+      ]
+    },
+    "7": {
+      "layer": "construction",
+      "x": "x5",
+      "y": "0",
+      "roles": [
+        "construction",
+        "waistline"
+      ]
+    },
+    "16": {
+      "layer": "construction",
+      "x": "x16",
+      "y": "bodyRise",
+      "roles": [
+        "construction",
+        "fork"
+      ]
+    },
+    "17": {
+      "layer": "construction",
+      "x": "x16",
+      "y": "hipDepth",
+      "roles": [
+        "construction",
+        "hipline"
+      ]
+    },
+    "18": {
+      "layer": "construction",
+      "x": "x18",
+      "y": "0",
+      "roles": [
+        "construction",
+        "waistline"
+      ]
+    },
+    "20": {
+      "layer": "construction",
+      "x": "x18",
+      "y": "-20",
+      "roles": [
+        "construction"
+      ]
+    },
+    "23": {
+      "layer": "construction",
+      "x": "x23",
+      "y": "bodyRise",
+      "roles": [
+        "construction",
+        "fork"
+      ]
+    },
+    "30": {
+      "layer": "construction",
+      "x": "x30",
+      "y": "y30",
+      "roles": [
+        "construction",
+        "dart-mark"
+      ]
+    },
+    "31": {
+      "layer": "construction",
+      "x": "x31",
+      "y": "y31",
+      "roles": [
+        "construction",
+        "dart-mark"
+      ]
+    },
+    "6": {
+      "layer": "front",
+      "x": "x5",
+      "y": "hipDepth",
+      "roles": [
+        "fly",
+        "hipline"
+      ]
+    },
+    "8": {
+      "layer": "front",
+      "x": "x8",
+      "y": "hipDepth",
+      "roles": [
+        "side-seam",
+        "hipline"
+      ]
+    },
+    "9": {
+      "layer": "front",
+      "x": "x9",
+      "y": "bodyRise",
+      "roles": [
+        "inside-leg",
+        "fork"
+      ]
+    },
+    "10": {
+      "layer": "front",
+      "x": "x10",
+      "y": "0",
+      "roles": [
+        "waistline",
+        "fly"
+      ]
+    },
+    "11": {
+      "layer": "front",
+      "x": "x11",
+      "y": "0",
+      "roles": [
+        "waistline",
+        "side-seam"
+      ]
+    },
+    "12": {
+      "layer": "front",
+      "x": "hemHalf",
+      "y": "waistToFloor",
+      "roles": [
+        "hem",
+        "side-seam"
+      ]
+    },
+    "13": {
+      "layer": "front",
+      "x": "kneeHalf",
+      "y": "kneeY",
+      "roles": [
+        "knee",
+        "side-seam",
+        "notch"
+      ]
+    },
+    "14": {
+      "layer": "front",
+      "x": "0 - hemHalf",
+      "y": "waistToFloor",
+      "roles": [
+        "hem",
+        "inside-leg"
+      ]
+    },
+    "15": {
+      "layer": "front",
+      "x": "0 - kneeHalf",
+      "y": "kneeY",
+      "roles": [
+        "knee",
+        "inside-leg",
+        "notch"
+      ]
+    },
+    "Front Dart Left": {
+      "layer": "front",
+      "x": "0 - frontDartHalf",
+      "y": "0",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "Front Dart Right": {
+      "layer": "front",
+      "x": "frontDartHalf",
+      "y": "0",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "Front Dart Tip": {
+      "layer": "front",
+      "x": "0",
+      "y": "frontDartLength",
+      "roles": [
+        "dart-tip"
+      ]
+    },
+    "Front Dart Mid": {
+      "layer": "front",
+      "x": "0",
+      "y": "0",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "Front Dart Drill": {
+      "layer": "front",
+      "x": "0",
+      "y": "frontDartLength - drillFromTip",
+      "roles": [
+        "drill-hole"
+      ]
+    },
+    "Front Fly Inset": {
+      "layer": "front",
+      "x": "x5 - frontInset",
+      "y": "bodyRise",
+      "roles": [
+        "fly"
+      ]
+    },
+    "Front Side Hip Out": {
+      "layer": "front",
+      "x": "x8 + 5",
+      "y": "hipDepth",
+      "roles": [
+        "side-seam",
+        "hipline"
+      ]
+    },
+    "Front Inleg Control": {
+      "layer": "front",
+      "x": "(x9 + (0 - kneeHalf)) / 2 + 7.5",
+      "y": "(bodyRise + kneeY) / 2",
+      "roles": [
+        "curve-control",
+        "inside-leg"
+      ]
+    },
+    "Front Grainline Top": {
+      "layer": "front",
+      "x": "0",
+      "y": "bodyRise + 40",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "Front Grainline Bottom": {
+      "layer": "front",
+      "x": "0",
+      "y": "waistToFloor - 60",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "19": {
+      "layer": "back",
+      "x": "x19",
+      "y": "bodyRise / 2",
+      "roles": [
+        "fork"
+      ]
+    },
+    "21": {
+      "layer": "back",
+      "x": "x21",
+      "y": "-20",
+      "roles": [
+        "centre-back",
+        "waistline"
+      ]
+    },
+    "22": {
+      "layer": "back",
+      "x": "x22",
+      "y": "0",
+      "roles": [
+        "side-seam",
+        "waistline"
+      ]
+    },
+    "24": {
+      "layer": "back",
+      "x": "x23",
+      "y": "bodyRise + 5",
+      "roles": [
+        "inside-leg",
+        "fork"
+      ]
+    },
+    "25": {
+      "layer": "back",
+      "x": "x25",
+      "y": "hipDepth",
+      "roles": [
+        "side-seam",
+        "hipline"
+      ]
+    },
+    "26": {
+      "layer": "back",
+      "x": "x26",
+      "y": "waistToFloor",
+      "roles": [
+        "hem",
+        "side-seam"
+      ]
+    },
+    "27": {
+      "layer": "back",
+      "x": "x27",
+      "y": "kneeY",
+      "roles": [
+        "knee",
+        "side-seam",
+        "notch"
+      ]
+    },
+    "28": {
+      "layer": "back",
+      "x": "x28",
+      "y": "waistToFloor",
+      "roles": [
+        "hem",
+        "inside-leg"
+      ]
+    },
+    "29": {
+      "layer": "back",
+      "x": "x29",
+      "y": "kneeY",
+      "roles": [
+        "knee",
+        "inside-leg",
+        "notch"
+      ]
+    },
+    "Back Fork Inset": {
+      "layer": "back",
+      "x": "x16 - backInset",
+      "y": "bodyRise",
+      "roles": [
+        "fork"
+      ]
+    },
+    "Back Dart 1 Root Side": {
+      "layer": "back",
+      "x": "x30 + backDartHalf * d22 / len22",
+      "y": "y30 + backDartHalf * 20 / len22",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "Back Dart 1 Root CB": {
+      "layer": "back",
+      "x": "x30 - backDartHalf * d22 / len22",
+      "y": "y30 - backDartHalf * 20 / len22",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "Back Dart 1 Tip": {
+      "layer": "back",
+      "x": "dart1TipX",
+      "y": "dart1TipY",
+      "roles": [
+        "dart-tip"
+      ]
+    },
+    "Back Dart 1 Drill": {
+      "layer": "back",
+      "x": "dart1TipX + drillFromTip * 20 / len22",
+      "y": "dart1TipY - drillFromTip * d22 / len22",
+      "roles": [
+        "drill-hole"
+      ]
+    },
+    "Back Dart 2 Root Side": {
+      "layer": "back",
+      "x": "x31 + backDartHalf * d22 / len22",
+      "y": "y31 + backDartHalf * 20 / len22",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "Back Dart 2 Root CB": {
+      "layer": "back",
+      "x": "x31 - backDartHalf * d22 / len22",
+      "y": "y31 - backDartHalf * 20 / len22",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "Back Dart 2 Tip": {
+      "layer": "back",
+      "x": "dart2TipX",
+      "y": "dart2TipY",
+      "roles": [
+        "dart-tip"
+      ]
+    },
+    "Back Dart 2 Drill": {
+      "layer": "back",
+      "x": "dart2TipX + drillFromTip * 20 / len22",
+      "y": "dart2TipY - drillFromTip * d22 / len22",
+      "roles": [
+        "drill-hole"
+      ]
+    },
+    "Back Side Hip Out": {
+      "layer": "back",
+      "x": "x25 + 5",
+      "y": "hipDepth",
+      "roles": [
+        "side-seam",
+        "hipline"
+      ]
+    },
+    "Back Side Knee In": {
+      "layer": "back",
+      "x": "(x25 + x27) / 2 - 5",
+      "y": "(hipDepth + kneeY) / 2",
+      "roles": [
+        "curve-control",
+        "side-seam"
+      ]
+    },
+    "Back Inleg Control": {
+      "layer": "back",
+      "x": "(x23 + x29) / 2 + 12.5",
+      "y": "((bodyRise + 5) + kneeY) / 2",
+      "roles": [
+        "curve-control",
+        "inside-leg"
+      ]
+    },
+    "Back Grainline Top": {
+      "layer": "back",
+      "x": "0",
+      "y": "bodyRise + 80",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "Back Grainline Bottom": {
+      "layer": "back",
+      "x": "0",
+      "y": "waistToFloor - 100",
+      "roles": [
+        "grainline"
+      ]
+    },
+    "Hem Dip": {
+      "layer": "back",
+      "x": "0",
+      "y": "waistToFloor + 10",
+      "roles": [
+        "hem",
+        "curve-control"
+      ]
+    }
+  },
+  "segments": {
+    "crease line guide": {
+      "layer": "construction",
+      "from": "0",
+      "to": "3",
+      "roles": [
+        "construction"
+      ]
+    },
+    "hip level guide": {
+      "layer": "construction",
+      "from": "8",
+      "to": "17",
+      "roles": [
+        "construction",
+        "hipline"
+      ]
+    },
+    "rise level guide": {
+      "layer": "construction",
+      "from": "1",
+      "to": "23",
+      "roles": [
+        "construction",
+        "rise-line"
+      ]
+    },
+    "knee level guide": {
+      "layer": "construction",
+      "from": "27",
+      "to": "29",
+      "roles": [
+        "construction",
+        "knee-line"
+      ]
+    },
+    "front fork vertical guide": {
+      "layer": "construction",
+      "from": "5",
+      "to": "7",
+      "roles": [
+        "construction"
+      ]
+    },
+    "back fork vertical guide": {
+      "layer": "construction",
+      "from": "16",
+      "to": "17",
+      "roles": [
+        "construction"
+      ]
+    },
+    "back hip vertical guide": {
+      "layer": "construction",
+      "from": "17",
+      "to": "18",
+      "roles": [
+        "construction"
+      ]
+    },
+    "back waist rise guide": {
+      "layer": "construction",
+      "from": "18",
+      "to": "20",
+      "roles": [
+        "construction"
+      ]
+    },
+    "centre back slope guide": {
+      "layer": "construction",
+      "from": "20",
+      "to": "21",
+      "roles": [
+        "construction"
+      ]
+    },
+    "back fork drop guide": {
+      "layer": "construction",
+      "from": "23",
+      "to": "24",
+      "roles": [
+        "construction"
+      ]
+    },
+    "back dart 1 centre guide": {
+      "layer": "construction",
+      "from": "30",
+      "to": "Back Dart 1 Tip",
+      "roles": [
+        "construction",
+        "dart-fold"
+      ]
+    },
+    "back dart 2 centre guide": {
+      "layer": "construction",
+      "from": "31",
+      "to": "Back Dart 2 Tip",
+      "roles": [
+        "construction",
+        "dart-fold"
+      ]
+    },
+    "front waist side run": {
+      "layer": "front",
+      "from": "11",
+      "to": "Front Dart Left",
+      "roles": [
+        "waistline"
+      ]
+    },
+    "front dart left leg": {
+      "layer": "front",
+      "from": "Front Dart Left",
+      "to": "Front Dart Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "front dart right leg": {
+      "layer": "front",
+      "from": "Front Dart Tip",
+      "to": "Front Dart Right",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "front waist centre run": {
+      "layer": "front",
+      "from": "Front Dart Right",
+      "to": "10",
+      "roles": [
+        "waistline"
+      ]
+    },
+    "front fly seam": {
+      "layer": "front",
+      "from": "10",
+      "to": "6",
+      "roles": [
+        "fly"
+      ]
+    },
+    "front inside leg lower": {
+      "layer": "front",
+      "from": "15",
+      "to": "14",
+      "roles": [
+        "inside-leg"
+      ]
+    },
+    "front dart fold": {
+      "layer": "front",
+      "from": "Front Dart Tip",
+      "to": "Front Dart Mid",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "back waist side run": {
+      "layer": "back",
+      "from": "22",
+      "to": "Back Dart 2 Root Side",
+      "roles": [
+        "waistline"
+      ]
+    },
+    "back dart 2 side leg": {
+      "layer": "back",
+      "from": "Back Dart 2 Root Side",
+      "to": "Back Dart 2 Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back dart 2 centre leg": {
+      "layer": "back",
+      "from": "Back Dart 2 Tip",
+      "to": "Back Dart 2 Root CB",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back waist middle run": {
+      "layer": "back",
+      "from": "Back Dart 2 Root CB",
+      "to": "Back Dart 1 Root Side",
+      "roles": [
+        "waistline"
+      ]
+    },
+    "back dart 1 side leg": {
+      "layer": "back",
+      "from": "Back Dart 1 Root Side",
+      "to": "Back Dart 1 Tip",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back dart 1 centre leg": {
+      "layer": "back",
+      "from": "Back Dart 1 Tip",
+      "to": "Back Dart 1 Root CB",
+      "roles": [
+        "dart-intake"
+      ]
+    },
+    "back waist centre run": {
+      "layer": "back",
+      "from": "Back Dart 1 Root CB",
+      "to": "21",
+      "roles": [
+        "waistline"
+      ]
+    },
+    "back dart 2 fold": {
+      "layer": "back",
+      "from": "Back Dart 2 Tip",
+      "to": "31",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "back dart 1 fold": {
+      "layer": "back",
+      "from": "Back Dart 1 Tip",
+      "to": "30",
+      "roles": [
+        "dart-fold"
+      ]
+    },
+    "back inside leg lower": {
+      "layer": "back",
+      "from": "29",
+      "to": "28",
+      "roles": [
+        "inside-leg"
+      ]
+    }
+  },
+  "curves": {
+    "front fly curve": {
+      "layer": "front",
+      "tension": 0.8,
+      "through": [
+        "6",
+        "Front Fly Inset",
+        "9"
+      ],
+      "roles": [
+        "fly"
+      ]
+    },
+    "front inside leg curve": {
+      "layer": "front",
+      "tension": 0.8,
+      "through": [
+        "9",
+        "Front Inleg Control",
+        "15"
+      ],
+      "roles": [
+        "inside-leg"
+      ]
+    },
+    "front hem curve": {
+      "layer": "front",
+      "tension": 0.8,
+      "through": [
+        "14",
+        "Hem Dip",
+        "12"
+      ],
+      "roles": [
+        "hem"
+      ]
+    },
+    "front side seam curve": {
+      "layer": "front",
+      "tension": 0.8,
+      "through": [
+        "11",
+        "Front Side Hip Out",
+        "13",
+        "12"
+      ],
+      "roles": [
+        "side-seam"
+      ]
+    },
+    "back fork curve": {
+      "layer": "back",
+      "tension": 0.8,
+      "through": [
+        "21",
+        "19",
+        "Back Fork Inset",
+        "24"
+      ],
+      "roles": [
+        "fork"
+      ]
+    },
+    "back inside leg curve": {
+      "layer": "back",
+      "tension": 0.8,
+      "through": [
+        "24",
+        "Back Inleg Control",
+        "29"
+      ],
+      "roles": [
+        "inside-leg"
+      ]
+    },
+    "back hem curve": {
+      "layer": "back",
+      "tension": 0.8,
+      "through": [
+        "28",
+        "Hem Dip",
+        "26"
+      ],
+      "roles": [
+        "hem"
+      ]
+    },
+    "back side seam curve": {
+      "layer": "back",
+      "tension": 0.8,
+      "through": [
+        "22",
+        "Back Side Hip Out",
+        "Back Side Knee In",
+        "27",
+        "26"
+      ],
+      "roles": [
+        "side-seam"
+      ]
+    }
+  },
+  "pieces": [
+    {
+      "id": "trouser-front",
+      "name": "Front",
+      "cutQuantity": 2,
+      "mirrorPair": true,
+      "boundary": [
+        {
+          "edge": {
+            "points": [
+              "11",
+              "Front Dart Left"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Front Dart Left",
+              "Front Dart Tip"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Front Dart Tip",
+              "Front Dart Right"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Front Dart Right",
+              "10"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "10",
+              "6"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "6",
+              "Front Fly Inset",
+              "9"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "9",
+              "Front Inleg Control",
+              "15"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "15",
+              "14"
+            ]
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "14",
+              "Hem Dip",
+              "12"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 40
+        },
+        {
+          "edge": {
+            "points": [
+              "12",
+              "13",
+              "Front Side Hip Out",
+              "11"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 15
+        }
+      ],
+      "grainline": {
+        "from": "Front Grainline Top",
+        "to": "Front Grainline Bottom"
+      },
+      "notches": [
+        {
+          "point": "13",
+          "style": "single"
+        },
+        {
+          "point": "15",
+          "style": "single"
+        }
+      ],
+      "dartIntakes": [
+        "front dart left leg",
+        "front dart right leg"
+      ],
+      "dartFolds": [
+        "front dart fold"
+      ],
+      "drillHoles": [
+        {
+          "center": "Front Dart Drill",
+          "radiusMm": 5
+        }
+      ]
+    },
+    {
+      "id": "trouser-back",
+      "name": "Back",
+      "cutQuantity": 2,
+      "mirrorPair": true,
+      "boundary": [
+        {
+          "edge": {
+            "points": [
+              "22",
+              "Back Dart 2 Root Side"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Dart 2 Root Side",
+              "Back Dart 2 Tip"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Dart 2 Tip",
+              "Back Dart 2 Root CB"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Dart 2 Root CB",
+              "Back Dart 1 Root Side"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Dart 1 Root Side",
+              "Back Dart 1 Tip"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Dart 1 Tip",
+              "Back Dart 1 Root CB"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "Back Dart 1 Root CB",
+              "21"
+            ]
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "21",
+              "19",
+              "Back Fork Inset",
+              "24"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 10
+        },
+        {
+          "edge": {
+            "points": [
+              "24",
+              "Back Inleg Control",
+              "29"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "29",
+              "28"
+            ]
+          },
+          "allowanceMm": 15
+        },
+        {
+          "edge": {
+            "points": [
+              "28",
+              "Hem Dip",
+              "26"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 40
+        },
+        {
+          "edge": {
+            "points": [
+              "26",
+              "27",
+              "Back Side Knee In",
+              "Back Side Hip Out",
+              "22"
+            ],
+            "tension": 0.8
+          },
+          "allowanceMm": 15
+        }
+      ],
+      "grainline": {
+        "from": "Back Grainline Top",
+        "to": "Back Grainline Bottom"
+      },
+      "notches": [
+        {
+          "point": "27",
+          "style": "single"
+        },
+        {
+          "point": "29",
+          "style": "single"
+        }
+      ],
+      "dartIntakes": [
+        "back dart 2 side leg",
+        "back dart 2 centre leg",
+        "back dart 1 side leg",
+        "back dart 1 centre leg"
+      ],
+      "dartFolds": [
+        "back dart 2 fold",
+        "back dart 1 fold"
+      ],
+      "drillHoles": [
+        {
+          "center": "Back Dart 1 Drill",
+          "radiusMm": 5
+        },
+        {
+          "center": "Back Dart 2 Drill",
+          "radiusMm": 5
+        }
+      ]
+    }
+  ],
+  "ops": []
+}

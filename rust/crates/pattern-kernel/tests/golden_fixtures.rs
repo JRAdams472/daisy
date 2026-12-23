@@ -1,121 +1,17 @@
-use pattern_kernel::evaluate::{evaluate_pattern, EvaluationOptions, UnitSystem};
-use pattern_kernel::geometry::{catmull_rom_to_cubics, Cubic, Vec2};
+mod support;
+
+use pattern_kernel::evaluate::{evaluate_pattern, EvaluationOptions};
+use pattern_kernel::geometry::catmull_rom_to_cubics;
 use pattern_kernel::pieces::{
     compute_seam_allowance_boundary, piece_boundary_polygon, piece_centroid, validate_piece_closure,
 };
 use pattern_schema::{PatternDefinition, Point};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use support::{
+    assert_vec2_close, compare_cubics, compare_vec2_array, parse_oracle as parse_fixture, vec2_json,
+};
 
-struct Fixture {
-    name: String,
-    units: UnitSystem,
-    measurements: BTreeMap<String, f64>,
-    tolerance_mm: f64,
-    definition: PatternDefinition,
-    expected_points: BTreeMap<String, Vec2>,
-    raw: Value,
-}
-
-fn parse_fixture(source: &str) -> Fixture {
-    let value: Value = serde_json::from_str(source).expect("fixture JSON must parse");
-    let definition: PatternDefinition = serde_json::from_value(value["definition"].clone())
-        .expect("fixture definition must conform to pattern-schema v0");
-    let measurements = value["measurements"]
-        .as_object()
-        .expect("measurements object")
-        .iter()
-        .map(|(name, value)| (name.clone(), value.as_f64().expect("measurement number")))
-        .collect();
-    let expected_points = value["expectedPoints"]
-        .as_object()
-        .expect("expectedPoints object")
-        .iter()
-        .map(|(name, position)| {
-            (
-                name.clone(),
-                Vec2::new(
-                    position["x"].as_f64().expect("expected x"),
-                    position["y"].as_f64().expect("expected y"),
-                ),
-            )
-        })
-        .collect();
-    Fixture {
-        name: value["name"].as_str().expect("fixture name").to_string(),
-        units: match value["units"].as_str().expect("fixture units") {
-            "metric" => UnitSystem::Metric,
-            "imperial" => UnitSystem::Imperial,
-            other => panic!("unknown fixture unit system {other}"),
-        },
-        measurements,
-        tolerance_mm: value["toleranceMm"].as_f64().expect("toleranceMm"),
-        definition,
-        expected_points,
-        raw: value,
-    }
-}
-
-fn vec2_json(value: &Value) -> Vec2 {
-    Vec2::new(
-        value["x"].as_f64().expect("oracle x"),
-        value["y"].as_f64().expect("oracle y"),
-    )
-}
-
-fn assert_vec2_close(context: &str, actual: Vec2, expected: Vec2, tolerance: f64) {
-    let dx = (actual.x - expected.x).abs();
-    let dy = (actual.y - expected.y).abs();
-    assert!(
-        dx <= tolerance && dy <= tolerance,
-        "{context}: expected ({}, {}), got ({}, {}); delta ({dx}, {dy})",
-        expected.x,
-        expected.y,
-        actual.x,
-        actual.y
-    );
-}
-
-fn compare_vec2_array(context: &str, actual: &[Vec2], expected: &[Value], tolerance: f64) {
-    assert_eq!(
-        actual.len(),
-        expected.len(),
-        "{context}: point count mismatch"
-    );
-    for (index, (actual, expected)) in actual.iter().zip(expected).enumerate() {
-        assert_vec2_close(
-            &format!("{context}[{index}]"),
-            *actual,
-            vec2_json(expected),
-            tolerance,
-        );
-    }
-}
-
-fn compare_cubics(context: &str, actual: &[Cubic], expected: &[Value], tolerance: f64) {
-    assert_eq!(
-        actual.len(),
-        expected.len(),
-        "{context}: cubic count mismatch"
-    );
-    for (index, (actual, expected)) in actual.iter().zip(expected).enumerate() {
-        for field in ["p0", "c1", "c2", "p3"] {
-            assert_vec2_close(
-                &format!("{context}[{index}].{field}"),
-                match field {
-                    "p0" => actual.p0,
-                    "c1" => actual.c1,
-                    "c2" => actual.c2,
-                    _ => actual.p3,
-                },
-                vec2_json(&expected[field]),
-                tolerance,
-            );
-        }
-    }
-}
-
-fn check_fixture(source: &str) -> Fixture {
+fn check_fixture(source: &str) -> support::Oracle {
     let fixture = parse_fixture(source);
     let evaluation = evaluate_pattern(
         &fixture.definition,
