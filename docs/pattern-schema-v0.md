@@ -115,7 +115,9 @@
 An edge is either a reference to a defined entity (`{"segment": name}` /
 `{"curve": name}`) or an inline anonymous span (`{"points": [a, b]}` /
 `{"points": […], "tension": t}`) — inline spans cover edges that exist only
-inside the piece, like hem runs between two points.
+inside the piece, like hem runs between two points. A two-point inline span
+without `tension` is straight; otherwise an inline span is interpolated as a
+Catmull-Rom through-point curve with default tension `1`.
 
 ## 3. Expression language v1
 
@@ -126,25 +128,26 @@ expr     := comparison (('=='|'!='|'<'|'<='|'>'|'>=') comparison)?
 comparison := term (('+'|'-') term)*
 term     := unary (('*'|'/') unary)*
 unary    := ('+'|'-') unary | primary
-primary  := number[unit] | ident | ident '.' ('x'|'y') | func '(' args ')' | '(' expr ')'
+primary  := number[unit] | ident | pointref | func '(' args ')' | '(' expr ')'
+pointref := 'point' '(' string ')' '.' ('x'|'y')
 func     := 'sqrt' | 'round' | 'select' | 'len' | 'min' | 'max' | 'abs'
 ```
 
 - **Numbers** with optional `mm`/`cm`/`in` suffixes, canonicalised to mm.
 - **Identifiers** resolve to parameters; `unitStep` is injected by the
   evaluator (5mm metric / 6.35mm imperial).
-- **Point references** `@`-free, positional suffix form: `cb waist.x` —
-  since names may contain spaces, the reference form is
-  `point("cb waist").x` in practice (exact surface syntax TBD at
-  implementation; the semantics are fixed: lazy dependency-tracked
-  resolution through the evaluation graph, cycle detection included).
+- **Point references** use the quoted suffix form `point("cb waist").x` or
+  `point("cb waist").y`. Resolution is lazy and dependency-tracked through
+  the evaluation graph, with cycle detection included.
 - **`select(cond, a, b)`** — cond non-zero ⇒ a. Covers size banding;
   nested `select` or a later `band()` sugar handles multi-band tables.
-- **`len(curveOrSegment, fromPoint, toPoint)`** — arc length of the
-  sub-span between two through/endpoints. First-class lazy measurement:
-  the evaluator treats it as a dependency on the positions of the edge's
-  points (retrospective §2.2). This eliminates v1's bake-and-re-apply
-  pipeline entirely.
+- **`len("curveOrSegment", "fromPoint", "toPoint")`** — arc length of the
+  sub-span between two through/endpoints on a named segment or curve.
+  First-class lazy measurement: the evaluator treats it as a dependency on
+  the positions of the edge's points (retrospective §2.2). This eliminates
+  v1's bake-and-re-apply pipeline entirely. Inline piece-boundary spans are
+  not valid `len()` targets; name the geometry as a segment or curve when it
+  must be measured.
 - **`min`/`max`/`abs`** — cheap, and they cover clamping patterns that v1
   ops needed imperatively.
 
@@ -325,11 +328,6 @@ This schema is validated when:
 
 ## 7. Open questions (resolve at implementation time)
 
-- Exact surface syntax of point references in expressions (`point("n").x`
-  vs `@n.x` — names with spaces force the quoted form or normalised slugs).
-- Whether `len()` may reference inline piece-boundary spans or only named
-  entities (recommendation: named entities only — forces shareable,
-  inspectable geometry).
 - Versioning of platform ops invoked by `ops[]` (recommendation: op kinds
   version with the platform; patterns record the platform version they were
   authored against).

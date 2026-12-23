@@ -1,0 +1,539 @@
+use crate::error::{KernelError, KernelResult};
+use crate::evaluate::Evaluation;
+use crate::geometry::{
+    add, catmull_rom_to_cubics, cubic_derivative, dist, dot, eval_cubic, len, normalize,
+    offset_cubic, perp, polygon_centroid, scale, signed_area, sub, Cubic, Vec2, EPSILON,
+};
+use pattern_schema::{EdgeRef, PatternDefinition, Piece};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SegmentGeometry {
+    pub a: Vec2,
+    pub b: Vec2,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeamAllowanceBoundary {
+    pub segments: Vec<SegmentGeometry>,
+    pub curves: Vec<Cubic>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EdgePath {
+    pub is_curve: bool,
+    pub polyline: Vec<Vec2>,
+    pub cubics: Vec<Cubic>,
+    pub start: Vec2,
+    pub end: Vec2,
+    pub start_tangent: Vec2,
+    pub end_tangent: Vec2,
+    pub point_names: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoundaryPointFrame {
+    pub pos: Vec2,
+    pub tangent: Vec2,
+    pub inward: Vec2,
+}
+
+fn point_pos<'a>(evaluation: &'a Evaluation, name: &str) -> KernelResult<&'a Vec2> {
+    evaluation
+        .points
+        .get(name)
+        .ok_or_else(|| KernelError::UnknownPoint {
+            name: name.to_string(),
+        })
+}
+
+fn edge_geometry(
+    definition: &PatternDefinition,
+    edge: &EdgeRef,
+) -> KernelResult<(bool, Vec<String>, f64)> {
+    match edge {
+        EdgeRef::Segment { segment } => {
+            let segment =
+                definition
+                    .segments
+                    .get(segment)
+                    .ok_or_else(|| KernelError::UnknownEntity {
+                        name: segment.clone(),
+                    })?;
+            Ok((false, vec![segment.from.clone(), segment.to.clone()], 1.0))
+        }
+        EdgeRef::Curve { curve } => {
+            let curve = definition
+                .curves
+                .get(curve)
+                .ok_or_else(|| KernelError::UnknownEntity {
+                    name: curve.clone(),
+                })?;
+            if curve.through.len() < 2 {
+                return Err(KernelError::validation(
+                    "Curve edges require at least two points",
+                ));
+            }
+            Ok((true, curve.through.clone(), curve.tension))
+        }
+        EdgeRef::InlinePoints { points, tension } => {
+            if points.len() < 2 {
+                return Err(KernelError::validation(
+                    "Inline piece boundary spans require at least two points",
+                ));
+            }
+            for point in points {
+                if !definition.points.contains_key(point) {
+                    return Err(KernelError::UnknownPoint {
+                        name: point.clone(),
+                    });
+                }
+            }
+            if points.len() == 2 && tension.is_none() {
+                Ok((false, points.clone(), 1.0))
+            } else {
+                Ok((true, points.clone(), tension.unwrap_or(1.0)))
+            }
+        }
+    }
+}
+
+pub fn resolve_edge_path(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    edge: &EdgeRef,
+    curve_steps: usize,
+) -> KernelResult<EdgePath> {
+    if curve_steps == 0 {
+        return Err(KernelError::validation(
+            "resolve_edge_path requires curve_steps > 0",
+        ));
+    }
+    let (is_curve, point_names, tension) = edge_geometry(definition, edge)?;
+    if !is_curve {
+        let a = *point_pos(evaluation, &point_names[0])?;
+        let b = *point_pos(evaluation, &point_names[1])?;
+        let tangent = normalize(sub(b, a))?;
+        return Ok(EdgePath {
+            is_curve,
+            polyline: vec![a, b],
+            cubics: Vec::new(),
+            start: a,
+            end: b,
+            start_tangent: tangent,
+            end_tangent: tangent,
+            point_names,
+        });
+    }
+
+    let through = point_names
+        .iter()
+        .map(|name| point_pos(evaluation, name).copied())
+        .collect::<KernelResult<Vec<_>>>()?;
+    let cubics = catmull_rom_to_cubics(&through, tension)?;
+    let mut polyline = vec![cubics[0].p0];
+    for cubic in &cubics {
+        for i in 1..=curve_steps {
+            polyline.push(eval_cubic(*cubic, i as f64 / curve_steps as f64));
+        }
+    }
+    Ok(EdgePath {
+        is_curve,
+        start: polyline[0],
+        end: polyline[polyline.len() - 1],
+        start_tangent: normalize(cubic_derivative(cubics[0], 0.0))?,
+        end_tangent: normalize(cubic_derivative(cubics[cubics.len() - 1], 1.0))?,
+        polyline,
+        cubics,
+        point_names,
+    })
+}
+
+pub fn piece_boundary_polygon(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+) -> KernelResult<Vec<Vec2>> {
+    let mut polygon = Vec::new();
+    for boundary_edge in &piece.boundary {
+        let path = resolve_edge_path(definition, evaluation, &boundary_edge.edge, 24)?;
+        for point in path.polyline {
+            if polygon
+                .last()
+                .is_none_or(|last: &Vec2| dist(*last, point) > EPSILON)
+            {
+                polygon.push(point);
+            }
+        }
+    }
+    if polygon.len() > 1 && dist(polygon[0], polygon[polygon.len() - 1]) < EPSILON {
+        polygon.pop();
+    }
+    Ok(polygon)
+}
+
+pub fn piece_centroid(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+) -> KernelResult<Vec2> {
+    polygon_centroid(&piece_boundary_polygon(definition, evaluation, piece)?)
+}
+
+pub fn validate_piece_closure(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+    tolerance_mm: f64,
+) -> KernelResult<()> {
+    let n = piece.boundary.len();
+    if n == 0 {
+        return Err(KernelError::validation(format!(
+            "Piece \"{}\" has an empty boundary",
+            piece.id
+        )));
+    }
+    for i in 0..n {
+        let path = resolve_edge_path(definition, evaluation, &piece.boundary[i].edge, 24)?;
+        let next = resolve_edge_path(
+            definition,
+            evaluation,
+            &piece.boundary[(i + 1) % n].edge,
+            24,
+        )?;
+        let gap = dist(path.end, next.start);
+        if gap > tolerance_mm {
+            return Err(KernelError::validation(format!(
+                "Piece \"{}\" boundary is not closed: edge {i} leaves a {gap} mm gap",
+                piece.id
+            )));
+        }
+    }
+    Ok(())
+}
+
+struct OffsetEdge {
+    is_curve: bool,
+    start: Vec2,
+    end: Vec2,
+    start_tangent: Vec2,
+    end_tangent: Vec2,
+    cubics: Vec<Cubic>,
+    allowance_mm: f64,
+}
+
+pub fn compute_seam_allowance_boundary(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+) -> KernelResult<SeamAllowanceBoundary> {
+    let n = piece.boundary.len();
+    if n == 0 {
+        return Ok(SeamAllowanceBoundary {
+            segments: Vec::new(),
+            curves: Vec::new(),
+        });
+    }
+
+    let paths = piece
+        .boundary
+        .iter()
+        .map(|boundary_edge| resolve_edge_path(definition, evaluation, &boundary_edge.edge, 24))
+        .collect::<KernelResult<Vec<_>>>()?;
+    let centroid = piece_centroid(definition, evaluation, piece)?;
+    let winding_sign =
+        if signed_area(&piece_boundary_polygon(definition, evaluation, piece)?) >= 0.0 {
+            -1.0
+        } else {
+            1.0
+        };
+
+    let outward_sign = |path: &EdgePath| -> KernelResult<f64> {
+        let mid_index = path.polyline.len() / 2;
+        let mid = path.polyline[mid_index];
+        let before = path.polyline[mid_index.saturating_sub(1)];
+        let after = path.polyline[(mid_index + 1).min(path.polyline.len() - 1)];
+        let dir = normalize(sub(after, before))?;
+        let d = dot(perp(dir), sub(mid, centroid));
+        if d.abs() < EPSILON {
+            Ok(winding_sign)
+        } else if d > 0.0 {
+            Ok(1.0)
+        } else {
+            Ok(-1.0)
+        }
+    };
+
+    let mut offsets = Vec::with_capacity(n);
+    for (i, path) in paths.iter().enumerate() {
+        let allowance = piece.boundary[i].allowance_mm;
+        let sign = outward_sign(path)?;
+        if !path.is_curve {
+            let normal = scale(perp(path.end_tangent), allowance * sign);
+            offsets.push(OffsetEdge {
+                is_curve: false,
+                start: add(path.start, normal),
+                end: add(path.end, normal),
+                start_tangent: path.start_tangent,
+                end_tangent: path.end_tangent,
+                cubics: Vec::new(),
+                allowance_mm: allowance,
+            });
+        } else {
+            let mut cubics = Vec::new();
+            for cubic in &path.cubics {
+                cubics.extend(offset_cubic(
+                    *cubic,
+                    allowance,
+                    if sign >= 0.0 { 1 } else { -1 },
+                    24,
+                )?);
+            }
+            if cubics.is_empty() {
+                return Err(KernelError::evaluation(format!(
+                    "Piece \"{}\" curve edge produced no offset geometry",
+                    piece.id
+                )));
+            }
+            offsets.push(OffsetEdge {
+                is_curve: true,
+                start: cubics[0].p0,
+                end: cubics[cubics.len() - 1].p3,
+                start_tangent: path.start_tangent,
+                end_tangent: path.end_tangent,
+                cubics,
+                allowance_mm: allowance,
+            });
+        }
+    }
+
+    let mut join_points = vec![None; n];
+    for i in 0..n {
+        let prev = &offsets[(i + n - 1) % n];
+        let next = &offsets[i];
+        let vertex = paths[i].start;
+        let d1 = prev.end_tangent;
+        let d2 = next.start_tangent;
+        let cross = d1.x * d2.y - d1.y * d2.x;
+        if cross.abs() < EPSILON {
+            continue;
+        }
+        let p1 = prev.end;
+        let p2 = next.start;
+        let t = ((p2.x - p1.x) * d2.y - (p2.y - p1.y) * d2.x) / cross;
+        let m = Vec2::new(p1.x + d1.x * t, p1.y + d1.y * t);
+        let limit = 3.0 * prev.allowance_mm.max(next.allowance_mm);
+        if dist(m, vertex) <= limit + EPSILON {
+            join_points[i] = Some(m);
+        }
+    }
+
+    let mut segments = Vec::new();
+    let mut curves = Vec::new();
+    let emit_join =
+        |from: Vec2, via: Option<Vec2>, to: Vec2, segments: &mut Vec<SegmentGeometry>| {
+            let mut pts = vec![from];
+            if let Some(via) = via {
+                if dist(via, from) > 1e-6 && dist(via, to) > 1e-6 {
+                    pts.push(via);
+                }
+            }
+            pts.push(to);
+            for pair in pts.windows(2) {
+                if dist(pair[0], pair[1]) > 1e-6 {
+                    segments.push(SegmentGeometry {
+                        a: pair[0],
+                        b: pair[1],
+                    });
+                }
+            }
+        };
+
+    let mut prev_end = None;
+    let mut first_start = None;
+    for i in 0..n {
+        let edge = &offsets[i];
+        let join_in = join_points[i];
+        let join_out = join_points[(i + 1) % n];
+        let effective_start = if !edge.is_curve {
+            join_in.unwrap_or(edge.start)
+        } else {
+            edge.start
+        };
+        let effective_end = if !edge.is_curve {
+            join_out.unwrap_or(edge.end)
+        } else {
+            edge.end
+        };
+        if first_start.is_none() {
+            first_start = Some(effective_start);
+        }
+        if let Some(previous) = prev_end {
+            emit_join(previous, join_in, effective_start, &mut segments);
+        }
+        if edge.is_curve {
+            curves.extend(edge.cubics.iter().copied());
+        } else {
+            segments.push(SegmentGeometry {
+                a: effective_start,
+                b: effective_end,
+            });
+        }
+        prev_end = Some(effective_end);
+    }
+    if let (Some(previous), Some(first)) = (prev_end, first_start) {
+        emit_join(previous, join_points[0], first, &mut segments);
+    }
+
+    Ok(SeamAllowanceBoundary { segments, curves })
+}
+
+pub fn boundary_point_frame(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+    point_name: &str,
+) -> KernelResult<Option<BoundaryPointFrame>> {
+    let centroid = piece_centroid(definition, evaluation, piece)?;
+    for boundary_edge in &piece.boundary {
+        let (is_curve, point_names, tension) = edge_geometry(definition, &boundary_edge.edge)?;
+        if !is_curve {
+            if point_names[0] != point_name && point_names[1] != point_name {
+                continue;
+            }
+            let a = *point_pos(evaluation, &point_names[0])?;
+            let b = *point_pos(evaluation, &point_names[1])?;
+            let tangent = normalize(sub(b, a))?;
+            let pos = if point_names[0] == point_name { a } else { b };
+            return Ok(Some(BoundaryPointFrame {
+                pos,
+                tangent,
+                inward: inward_normal(tangent, pos, centroid)?,
+            }));
+        }
+        let Some(index) = point_names.iter().position(|name| name == point_name) else {
+            continue;
+        };
+        let through = point_names
+            .iter()
+            .map(|name| point_pos(evaluation, name).copied())
+            .collect::<KernelResult<Vec<_>>>()?;
+        let cubics = catmull_rom_to_cubics(&through, tension)?;
+        let cubic_index = index.min(cubics.len() - 1);
+        let t = if index >= point_names.len() - 1 {
+            1.0
+        } else {
+            0.0
+        };
+        let tangent = normalize(cubic_derivative(cubics[cubic_index], t))?;
+        let pos = *point_pos(evaluation, point_name)?;
+        return Ok(Some(BoundaryPointFrame {
+            pos,
+            tangent,
+            inward: inward_normal(tangent, pos, centroid)?,
+        }));
+    }
+
+    let target = match evaluation.points.get(point_name) {
+        Some(point) => *point,
+        None => return Ok(None),
+    };
+    let polygon = piece_boundary_polygon(definition, evaluation, piece)?;
+    let mut best: Option<(Vec2, Vec2, f64)> = None;
+    for i in 0..polygon.len() {
+        let a = polygon[i];
+        let b = polygon[(i + 1) % polygon.len()];
+        let ab = sub(b, a);
+        let len_sq = dot(ab, ab);
+        if len_sq < 1e-12 {
+            continue;
+        }
+        let t = (dot(sub(target, a), ab) / len_sq).clamp(0.0, 1.0);
+        let projection = add(a, scale(ab, t));
+        let d = dist(target, projection);
+        if best.is_none_or(|(_, _, best_d)| d < best_d) {
+            best = Some((projection, normalize(ab)?, d));
+        }
+    }
+    match best {
+        Some((pos, tangent, _)) => Ok(Some(BoundaryPointFrame {
+            pos,
+            tangent,
+            inward: inward_normal(tangent, pos, centroid)?,
+        })),
+        None => Ok(None),
+    }
+}
+
+fn inward_normal(tangent: Vec2, at: Vec2, centroid: Vec2) -> KernelResult<Vec2> {
+    let n = perp(tangent);
+    if len(n) < EPSILON {
+        return Err(KernelError::evaluation(
+            "Cannot derive an inward normal from a zero tangent",
+        ));
+    }
+    Ok(if dot(n, sub(centroid, at)) >= 0.0 {
+        n
+    } else {
+        scale(n, -1.0)
+    })
+}
+
+pub fn piece_entity_names(
+    definition: &PatternDefinition,
+    piece: &Piece,
+) -> KernelResult<BTreeSet<String>> {
+    let mut names = BTreeSet::new();
+    let mut boundary_shapes = Vec::new();
+    for boundary_edge in &piece.boundary {
+        let (is_curve, point_names, _) = edge_geometry(definition, &boundary_edge.edge)?;
+        match &boundary_edge.edge {
+            EdgeRef::Segment { segment } => {
+                names.insert(segment.clone());
+            }
+            EdgeRef::Curve { curve } => {
+                names.insert(curve.clone());
+            }
+            EdgeRef::InlinePoints { .. } => {}
+        }
+        names.extend(point_names.iter().cloned());
+        boundary_shapes.push((is_curve, point_names));
+    }
+
+    for (name, segment) in &definition.segments {
+        let matches_boundary = boundary_shapes.iter().any(|(is_curve, points)| {
+            !is_curve
+                && points.len() == 2
+                && ((points[0] == segment.from && points[1] == segment.to)
+                    || (points[0] == segment.to && points[1] == segment.from))
+        });
+        if matches_boundary {
+            names.insert(name.clone());
+        }
+    }
+    for (name, curve) in &definition.curves {
+        let matches_boundary = boundary_shapes
+            .iter()
+            .any(|(is_curve, points)| *is_curve && same_point_sequence(points, &curve.through));
+        if matches_boundary {
+            names.insert(name.clone());
+        }
+    }
+    if let Some(grainline) = &piece.grainline {
+        names.insert(grainline.from.clone());
+        names.insert(grainline.to.clone());
+    }
+    names.extend(piece.notches.iter().map(|notch| notch.point.clone()));
+    names.extend(piece.dart_intakes.iter().cloned());
+    names.extend(piece.dart_folds.iter().cloned());
+    names.extend(piece.drill_holes.iter().map(|hole| hole.center.clone()));
+    Ok(names)
+}
+
+fn same_point_sequence(a: &[String], b: &[String]) -> bool {
+    a.len() == b.len()
+        && (a.iter().zip(b).all(|(left, right)| left == right)
+            || a.iter()
+                .zip(b.iter().rev())
+                .all(|(left, right)| left == right))
+}
