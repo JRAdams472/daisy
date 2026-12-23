@@ -1,9 +1,7 @@
-# Matilda next-gen: system specification
+# Daisy system specification
 
 > Status: draft for review. The specification for the multi-user rebuild.
-> Supersedes `docs/megaplan.md` for new work; v1 remains the reference
-> implementation and parts donor. Rationale in `retrospective.md`; the data
-> format in `pattern-schema-v0.md`.
+> Rationale in `retrospective.md`; the data format in `pattern-schema-v0.md`.
 
 ## 1. Vision
 
