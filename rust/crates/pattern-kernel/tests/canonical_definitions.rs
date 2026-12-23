@@ -596,3 +596,26 @@ fn canonical_tests_use_committed_data_without_process_or_typescript_dependency()
         assert!(!source.contains("matilda-v1-oracle-extraction"));
     }
 }
+
+#[test]
+fn canonical_defaults_are_the_size12_metric_profiles() {
+    for (source, oracle_source) in [
+        (SKIRT, SKIRT_ORACLE),
+        (BODICE, BODICE_ORACLE),
+        (TROUSER, TROUSER_ORACLE),
+    ] {
+        let definition = canonical(source);
+        let oracle = parse_oracle(oracle_source);
+        let evaluation = evaluate_pattern(&definition, &EvaluationOptions::default())
+            .expect("canonical defaults must evaluate");
+        for (name, expected) in &oracle.expected_points {
+            let actual = evaluation.points[name.as_str()];
+            assert_vec2_close(
+                &format!("{} default point {name}", oracle.name),
+                actual,
+                *expected,
+                oracle.tolerance_mm,
+            );
+        }
+    }
+}
