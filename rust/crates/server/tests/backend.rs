@@ -792,7 +792,7 @@ async fn approval_preserves_identity_and_canonical_rows_are_immutable() {
         .unwrap();
     assert!(second_list.iter().any(|row| row["id"].as_i64() == Some(id)));
 
-    for token in [author_token, second_token] {
+    for token in [author_token, second_token.clone()] {
         let patch = app
             .client
             .patch(format!("{}/patterns/{id}", app.base_url))
