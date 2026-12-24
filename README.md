@@ -39,6 +39,43 @@ overall goal. Completion proof, major-stage OWASP/hardening gates, and
 closeout requirements are defined in [`AGENTS.md`](AGENTS.md) and the project
 skills under [`.devin/skills/`](.devin/skills/).
 
+## Local backend
+
+The N3 backend uses Postgres. A disposable local database can be started with
+Docker:
+
+```bash
+docker run --name daisy-postgres --rm -d \
+  -e POSTGRES_USER=daisy \
+  -e POSTGRES_PASSWORD=daisy_dev_password \
+  -e POSTGRES_DB=daisy \
+  -p 55432:5432 \
+  postgres:16-alpine
+```
+
+Server integration tests use `DAISY_TEST_DATABASE_URL`:
+
+```bash
+DAISY_TEST_DATABASE_URL=postgres://daisy:daisy_dev_password@127.0.0.1:55432/daisy cargo test -p daisy-server
+```
+
+The binary fails closed unless the database and production OIDC configuration
+are explicit:
+
+```bash
+DAISY_DATABASE_URL=postgres://daisy:daisy_dev_password@127.0.0.1:55432/daisy \
+DAISY_OIDC_ISSUER=https://issuer.example.invalid \
+DAISY_OIDC_AUDIENCE=daisy-api \
+DAISY_OIDC_JWKS_URL=https://issuer.example.invalid/.well-known/jwks.json \
+DAISY_ADMIN_IDENTITIES='https://issuer.example.invalid|admin-subject' \
+cargo run -p daisy-server
+```
+
+`DAISY_BIND_ADDR` is optional and defaults to `127.0.0.1:3000`. SQL migrations
+under `data/migrations/` are embedded and applied by `daisy-server` at startup;
+the integration-test harness applies the same migrations before exercising the
+API. The example issuer values are placeholders, not credentials.
+
 ## Repository layout
 
 - `rust/crates/pattern-schema/` — schema types and TypeScript binding exports
@@ -49,4 +86,4 @@ skills under [`.devin/skills/`](.devin/skills/).
 
 ## Status
 
-N0 — Foundation, N1 — Kernel port, and N2 — Definitions are merged. N3 — Backend is the next planned phase.
+N0 — Foundation, N1 — Kernel port, and N2 — Definitions are merged. N3 — Backend is in progress. See GitHub issue #11.
