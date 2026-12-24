@@ -49,6 +49,13 @@ jobs:
           tool: cargo-llvm-cov@0.9.1,cargo-audit@0.23.0
       - name: Collect Rust coverage
         run: mkdir -p target/coverage && cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info
+      - name: Upload Rust coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: rust-lcov
+          path: target/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
       - name: Coverage floor
         run: node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
       - name: RustSec dependency audit
