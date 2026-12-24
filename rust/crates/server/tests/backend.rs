@@ -161,7 +161,11 @@ async fn serve_jwks(jwks: Value) -> String {
     format!("http://{address}/jwks")
 }
 
-fn sign_oidc_token(key_pair: &RsaKeyPair, kid: &str, claims: &OidcTestClaims<'_>) -> String {
+fn sign_oidc_token<T: serde::Serialize + ?Sized>(
+    key_pair: &RsaKeyPair,
+    kid: &str,
+    claims: &T,
+) -> String {
     let header = URL_SAFE_NO_PAD.encode(
         serde_json::to_vec(&serde_json::json!({
             "alg": "RS256",
@@ -195,6 +199,18 @@ fn corrupt_signature(token: &str) -> String {
     parts.join(".")
 }
 
+fn unsigned_oidc_token<T: serde::Serialize + ?Sized>(claims: &T) -> String {
+    let header = URL_SAFE_NO_PAD.encode(
+        serde_json::to_vec(&serde_json::json!({
+            "alg": "none",
+            "typ": "JWT",
+        }))
+        .unwrap(),
+    );
+    let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims).unwrap());
+    format!("{header}.{payload}.")
+}
+
 #[tokio::test]
 async fn oidc_rs256_tokens_are_verified_against_jwks() {
     let key_pair = RsaKeyPair::generate(KeySize::Rsa2048).unwrap();
@@ -226,6 +242,44 @@ async fn oidc_rs256_tokens_are_verified_against_jwks() {
     let unknown_key_token = sign_oidc_token(&key_pair, "unknown-key", &claims);
     assert!(verifier.verify(&unknown_key_token).await.is_err());
     assert!(verifier.verify(&corrupt_signature(&token)).await.is_err());
+    assert!(verifier
+        .verify(&unsigned_oidc_token(&claims))
+        .await
+        .is_err());
+
+    let future_nbf = serde_json::json!({
+        "iss": ISSUER,
+        "sub": "oidc-user",
+        "aud": [AUDIENCE],
+        "exp": jsonwebtoken::get_current_timestamp() + 3600,
+        "nbf": jsonwebtoken::get_current_timestamp() + 120,
+    });
+    let future_nbf_token = sign_oidc_token(&key_pair, "test-key", &future_nbf);
+    assert!(verifier.verify(&future_nbf_token).await.is_err());
+
+    for bad_claims in [
+        OidcTestClaims {
+            iss: "https://wrong-issuer.test",
+            sub: "oidc-user",
+            aud: vec![AUDIENCE],
+            exp: (jsonwebtoken::get_current_timestamp() + 3600) as usize,
+        },
+        OidcTestClaims {
+            iss: ISSUER,
+            sub: "oidc-user",
+            aud: vec!["wrong-audience"],
+            exp: (jsonwebtoken::get_current_timestamp() + 3600) as usize,
+        },
+        OidcTestClaims {
+            iss: ISSUER,
+            sub: "oidc-user",
+            aud: vec![AUDIENCE],
+            exp: jsonwebtoken::get_current_timestamp().saturating_sub(120) as usize,
+        },
+    ] {
+        let bad_token = sign_oidc_token(&key_pair, "test-key", &bad_claims);
+        assert!(verifier.verify(&bad_token).await.is_err());
+    }
 }
 
 #[tokio::test]
@@ -273,6 +327,12 @@ async fn authentication_validation_and_admin_authorization() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
+    let invalid_user_rows: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM users WHERE subject IN ('user', 'expired-user')")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(invalid_user_rows, 0, "invalid tokens must not upsert users");
 
     let user_token = token(&app, "ordinary-user");
     let response = app
@@ -599,6 +659,18 @@ async fn submission_lifecycle_queue_rescind_and_reject() {
         .unwrap();
     assert!(first_pos < second_pos, "submissions must be oldest first");
 
+    let cross_rescind = app
+        .client
+        .post(format!("{}/patterns/{second_id}/rescind", app.base_url))
+        .header("authorization", auth(&other_token))
+        .send()
+        .await
+        .unwrap();
+    assert!(matches!(
+        cross_rescind.status(),
+        StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
+    ));
+
     let rescinded = app
         .client
         .post(format!("{}/patterns/{second_id}/rescind", app.base_url))
@@ -739,6 +811,15 @@ async fn approval_preserves_identity_and_canonical_rows_are_immutable() {
             .unwrap();
         assert_eq!(delete.status(), StatusCode::FORBIDDEN);
     }
+
+    let approved_rescind = app
+        .client
+        .post(format!("{}/patterns/{id}/rescind", app.base_url))
+        .header("authorization", auth(&second_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(approved_rescind.status(), StatusCode::FORBIDDEN);
 
     let repeated_approve = app
         .client
@@ -915,4 +996,122 @@ async fn edit_proposals_queue_reject_and_atomic_verbatim_approval() {
         .await
         .unwrap();
     assert_eq!(repeated.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn concurrent_submission_decisions_apply_exactly_one_terminal_state() {
+    let app = spawn_app().await;
+    let user_token = token(&app, "race-submission-user");
+    let admin_token = token(&app, ADMIN_SUBJECT);
+    let created = create_pattern(&app, &user_token, &unique_name("race-submission")).await;
+    let id = created["id"].as_i64().unwrap();
+    submit_pattern(&app, &user_token, id).await;
+
+    let approve_client = app.client.clone();
+    let approve_url = format!("{}/admin/submissions/{id}/approve", app.base_url);
+    let approve_token = auth(&admin_token);
+    let reject_client = app.client.clone();
+    let reject_url = format!("{}/admin/submissions/{id}/reject", app.base_url);
+    let reject_token = auth(&admin_token);
+    let (approve_response, reject_response) = tokio::join!(
+        async move {
+            approve_client
+                .post(approve_url)
+                .header("authorization", approve_token)
+                .send()
+                .await
+                .unwrap()
+        },
+        async move {
+            reject_client
+                .post(reject_url)
+                .header("authorization", reject_token)
+                .json(&serde_json::json!({ "reason": "race rejection" }))
+                .send()
+                .await
+                .unwrap()
+        }
+    );
+    let statuses = [approve_response.status(), reject_response.status()];
+    assert!(
+        statuses.contains(&StatusCode::OK) && statuses.contains(&StatusCode::CONFLICT),
+        "exactly one terminal decision must win, got {statuses:?}"
+    );
+
+    let row: Value = app
+        .client
+        .get(format!("{}/patterns/{id}", app.base_url))
+        .header("authorization", auth(&user_token))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(matches!(
+        row["status"].as_str(),
+        Some("approved" | "private")
+    ));
+}
+
+#[tokio::test]
+async fn concurrent_proposal_decisions_apply_exactly_one_terminal_state() {
+    let app = spawn_app().await;
+    let author_token = token(&app, "race-proposal-author");
+    let proposer_token = token(&app, "race-proposal-user");
+    let admin_token = token(&app, ADMIN_SUBJECT);
+    let canonical =
+        create_canonical_pattern(&app, &author_token, &admin_token, "race-proposal-target").await;
+    let pattern_id = canonical["id"].as_i64().unwrap();
+    let proposal_response = app
+        .client
+        .post(format!("{}/patterns/{pattern_id}/proposals", app.base_url))
+        .header("authorization", auth(&proposer_token))
+        .json(&definition_json(&unique_name("race-proposal")))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(proposal_response.status(), StatusCode::CREATED);
+    let proposal_id = proposal_response.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    let approve_client = app.client.clone();
+    let approve_url = format!("{}/admin/proposals/{proposal_id}/approve", app.base_url);
+    let approve_token = auth(&admin_token);
+    let reject_client = app.client.clone();
+    let reject_url = format!("{}/admin/proposals/{proposal_id}/reject", app.base_url);
+    let reject_token = auth(&admin_token);
+    let (approve_response, reject_response) = tokio::join!(
+        async move {
+            approve_client
+                .post(approve_url)
+                .header("authorization", approve_token)
+                .send()
+                .await
+                .unwrap()
+        },
+        async move {
+            reject_client
+                .post(reject_url)
+                .header("authorization", reject_token)
+                .json(&serde_json::json!({ "reason": "race rejection" }))
+                .send()
+                .await
+                .unwrap()
+        }
+    );
+    let statuses = [approve_response.status(), reject_response.status()];
+    assert!(
+        statuses.contains(&StatusCode::OK) && statuses.contains(&StatusCode::CONFLICT),
+        "exactly one terminal decision must win, got {statuses:?}"
+    );
+
+    let status: String =
+        sqlx::query_scalar("SELECT status FROM pattern_edit_proposals WHERE id = $1")
+            .bind(proposal_id)
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert!(matches!(status.as_str(), "approved" | "rejected"));
 }

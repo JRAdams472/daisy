@@ -69,6 +69,7 @@ fn validation(algorithm: Algorithm, issuer: &str, audience: &str) -> Validation 
     validation.required_spec_claims.insert("aud".to_string());
     validation.set_issuer(&[issuer]);
     validation.set_audience(&[audience]);
+    validation.validate_nbf = true;
     validation
 }
 
@@ -175,17 +176,33 @@ impl OidcVerifier {
     }
 
     async fn fetch_keys(&self) -> Result<HashMap<String, Jwk>, String> {
-        let jwks = self
+        const MAX_JWKS_BYTES: usize = 256 * 1024;
+        const MAX_JWKS_KEYS: usize = 64;
+
+        let mut response = self
             .client
             .get(&self.jwks_url)
             .send()
             .await
             .map_err(|_| "unable to fetch signing keys".to_string())?
             .error_for_status()
-            .map_err(|_| "unable to fetch signing keys".to_string())?
-            .json::<Jwks>()
+            .map_err(|_| "unable to fetch signing keys".to_string())?;
+        let mut body = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
             .await
+            .map_err(|_| "unable to fetch signing keys".to_string())?
+        {
+            if body.len() + chunk.len() > MAX_JWKS_BYTES {
+                return Err("signing key document is too large".to_string());
+            }
+            body.extend_from_slice(&chunk);
+        }
+        let jwks = serde_json::from_slice::<Jwks>(&body)
             .map_err(|_| "invalid signing key document".to_string())?;
+        if jwks.keys.len() > MAX_JWKS_KEYS {
+            return Err("too many signing keys".to_string());
+        }
         let keys = jwks
             .keys
             .into_iter()
@@ -200,21 +217,22 @@ impl OidcVerifier {
 
     async fn key_for(&self, kid: &str) -> Result<Jwk, String> {
         const TTL: Duration = Duration::from_secs(300);
+        const UNKNOWN_KEY_REFRESH_INTERVAL: Duration = Duration::from_secs(10);
         if let Some((fetched, keys)) = self.keys.read().await.as_ref() {
-            if fetched.elapsed() < TTL {
-                return keys
-                    .get(kid)
-                    .cloned()
-                    .ok_or_else(|| "unknown signing key".to_string());
+            let age = fetched.elapsed();
+            if age < TTL {
+                if let Some(key) = keys.get(kid) {
+                    return Ok(key.clone());
+                }
+                if age < UNKNOWN_KEY_REFRESH_INTERVAL {
+                    return Err("unknown signing key".to_string());
+                }
             }
         }
         let fresh = self.fetch_keys().await?;
-        let key = fresh
-            .get(kid)
-            .cloned()
-            .ok_or_else(|| "unknown signing key".to_string())?;
+        let key = fresh.get(kid).cloned();
         *self.keys.write().await = Some((Instant::now(), Arc::new(fresh)));
-        Ok(key)
+        key.ok_or_else(|| "unknown signing key".to_string())
     }
 }
 
