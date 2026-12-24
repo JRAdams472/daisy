@@ -1,6 +1,7 @@
 use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::rsa::{KeyPair as RsaKeyPair, KeySize};
 use aws_lc_rs::signature::{KeyPair as SignatureKeyPair, RSA_PKCS1_SHA256};
+use axum::http::HeaderValue;
 use axum::routing::get;
 use axum::{Json as AxumJson, Router};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -8,6 +9,10 @@ use base64::Engine;
 use daisy_server::app::{build_router, run_migrations, AppState};
 use daisy_server::auth::{HmacVerifier, OidcVerifier, TokenVerifier};
 use pattern_schema::PatternDefinition;
+use reqwest::header::{
+    ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_REQUEST_HEADERS, ACCESS_CONTROL_REQUEST_METHOD,
+    ORIGIN,
+};
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use sqlx::postgres::PgPoolOptions;
@@ -37,6 +42,10 @@ fn database_url() -> String {
 }
 
 async fn spawn_app() -> TestApp {
+    spawn_app_with_cors(Vec::new()).await
+}
+
+async fn spawn_app_with_cors(cors_origins: Vec<HeaderValue>) -> TestApp {
     let pool = PgPoolOptions::new()
         .max_connections(5)
         .connect(&database_url())
@@ -53,6 +62,7 @@ async fn spawn_app() -> TestApp {
         pool: pool.clone(),
         verifier: verifier.clone(),
         admin_identities: Arc::new(admin),
+        cors_origins: Arc::new(cors_origins),
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -1114,4 +1124,88 @@ async fn concurrent_proposal_decisions_apply_exactly_one_terminal_state() {
             .await
             .unwrap();
     assert!(matches!(status.as_str(), "approved" | "rejected"));
+}
+
+#[tokio::test]
+async fn cors_is_exact_origin_opt_in_and_never_wildcard() {
+    let allowed = "http://localhost:5173";
+    let app = spawn_app_with_cors(vec![HeaderValue::from_static("http://localhost:5173")]).await;
+
+    let response = app
+        .client
+        .get(format!("{}/health", app.base_url))
+        .header(ORIGIN, allowed)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers().get(ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+        allowed
+    );
+
+    let response = app
+        .client
+        .get(format!("{}/health", app.base_url))
+        .header(ORIGIN, "http://localhost:5174")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response
+        .headers()
+        .get(ACCESS_CONTROL_ALLOW_ORIGIN)
+        .is_none());
+
+    let response = app
+        .client
+        .get(format!("{}/health", app.base_url))
+        .header(ORIGIN, "https://evil.example.test")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response
+        .headers()
+        .get(ACCESS_CONTROL_ALLOW_ORIGIN)
+        .is_none());
+
+    let response = app
+        .client
+        .request(
+            reqwest::Method::OPTIONS,
+            format!("{}/auth/me", app.base_url),
+        )
+        .header(ORIGIN, allowed)
+        .header(ACCESS_CONTROL_REQUEST_METHOD, "GET")
+        .header(ACCESS_CONTROL_REQUEST_HEADERS, "authorization")
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_success());
+    assert_eq!(
+        response.headers().get(ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+        allowed
+    );
+    assert_ne!(
+        response.headers().get(ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+        "*"
+    );
+
+    let response = app
+        .client
+        .request(
+            reqwest::Method::OPTIONS,
+            format!("{}/auth/me", app.base_url),
+        )
+        .header(ORIGIN, "https://evil.example.test")
+        .header(ACCESS_CONTROL_REQUEST_METHOD, "GET")
+        .header(ACCESS_CONTROL_REQUEST_HEADERS, "authorization")
+        .send()
+        .await
+        .unwrap();
+    assert!(response
+        .headers()
+        .get(ACCESS_CONTROL_ALLOW_ORIGIN)
+        .is_none());
 }

@@ -22,6 +22,8 @@ Daisy authenticates API requests with OIDC-shaped bearer JWTs:
 
 The N3 configuration requires the issuer, audience, and JWKS URL explicitly. OIDC discovery and provider-specific sign-in orchestration are left to the later client/deployment phases.
 
+N4 note: ADR 0002 accepts generic browser OIDC/PKCE and exact-origin CORS. That decision narrows this deferral for the web client without changing the server-side bearer verification model below.
+
 ## Consequences
 
 - No password database or credential-verification endpoint exists in N3.
