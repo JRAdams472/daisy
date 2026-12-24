@@ -441,7 +441,7 @@ async fn pattern_crud_visibility_and_validation() {
         .unwrap();
     assert!(malformed.status().is_client_error());
 
-    let oversized = format!("{{{}"definition":null}}", " ".repeat(1024 * 1024));
+    let oversized = format!("{{{}\"definition\":null}}", " ".repeat(1024 * 1024));
     let response = app
         .client
         .post(format!("{}/patterns", app.base_url))
