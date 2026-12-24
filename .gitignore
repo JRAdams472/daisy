@@ -16,3 +16,8 @@ coverage/
 # OS/editor noise
 .DS_Store
 Thumbs.db
+
+# Generated web kernel and starter assets
+clients/web/src/kernel-wasm/
+clients/web/public/patterns/*.json
+clients/web/artifacts/

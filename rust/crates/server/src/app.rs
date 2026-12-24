@@ -1,5 +1,6 @@
 use axum::extract::{FromRef, Request, State};
-use axum::http::header::AUTHORIZATION;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
+use axum::http::{HeaderValue, Method};
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -11,6 +12,7 @@ use std::collections::HashSet;
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 
@@ -23,6 +25,7 @@ pub struct AppState {
     pub pool: PgPool,
     pub verifier: Arc<dyn TokenVerifier>,
     pub admin_identities: Arc<HashSet<(String, String)>>,
+    pub cors_origins: Arc<Vec<HeaderValue>>,
 }
 
 impl FromRef<AppState> for PgPool {
@@ -46,6 +49,7 @@ pub struct Config {
     pub oidc_audience: String,
     pub oidc_jwks_url: String,
     pub admin_identities: HashSet<(String, String)>,
+    pub cors_origins: Vec<HeaderValue>,
 }
 
 impl Config {
@@ -80,6 +84,7 @@ impl Config {
             oidc_audience: required("DAISY_OIDC_AUDIENCE", &mut lookup)?,
             oidc_jwks_url,
             admin_identities,
+            cors_origins: parse_cors_origins(&lookup("DAISY_CORS_ORIGINS").unwrap_or_default())?,
         })
     }
 }
@@ -102,6 +107,63 @@ fn validate_oidc_url(value: &str, name: &str) -> Result<(), Box<dyn std::error::
             Err(format!("{name} must use https, except loopback http for local development").into())
         }
     }
+}
+
+fn validate_web_origin(value: &str) -> Result<HeaderValue, Box<dyn std::error::Error>> {
+    if value.trim() != value || value.is_empty() || value == "*" {
+        return Err("CORS origins must be non-empty exact origins, never wildcard".into());
+    }
+    let url = reqwest::Url::parse(value)
+        .map_err(|error| format!("CORS origin must be an absolute URL: {error}"))?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err("CORS origin must use http or https".into());
+    }
+    if url.username() != ""
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("CORS origin must not include credentials, query, or fragment".into());
+    }
+    if url.path() != "/" {
+        return Err("CORS origin must not include a path".into());
+    }
+    let host = url
+        .host_str()
+        .ok_or_else(|| "CORS origin must include a host".to_string())?;
+    let loopback = host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<IpAddr>()
+            .map(|address| address.is_loopback())
+            .unwrap_or(false);
+    if url.scheme() == "http" && !loopback {
+        return Err("CORS http origins are limited to loopback local development".into());
+    }
+    let host = if host.contains(':') {
+        format!("[{host}]")
+    } else {
+        host.to_string()
+    };
+    let mut normalized = format!("{}://{}", url.scheme(), host);
+    if let Some(port) = url.port() {
+        normalized.push_str(&format!(":{port}"));
+    }
+    HeaderValue::from_str(&normalized).map_err(|error| error.into())
+}
+
+pub fn parse_cors_origins(value: &str) -> Result<Vec<HeaderValue>, Box<dyn std::error::Error>> {
+    let mut origins = Vec::new();
+    for entry in value
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+    {
+        let origin = validate_web_origin(entry)?;
+        if !origins.contains(&origin) {
+            origins.push(origin);
+        }
+    }
+    Ok(origins)
 }
 
 pub fn parse_admin_identities(value: &str) -> HashSet<(String, String)> {
@@ -229,10 +291,23 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route_layer(middleware::from_fn_with_state(state.clone(), require_auth));
 
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::list(state.cors_origins.iter().cloned()))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE])
+        .max_age(Duration::from_secs(600));
+
     Router::new()
         .route("/health", get(health))
         .merge(protected)
         .with_state(state)
+        .layer(cors)
         .layer(axum::extract::DefaultBodyLimit::max(1024 * 1024))
         .layer(TimeoutLayer::with_status_code(
             axum::http::StatusCode::REQUEST_TIMEOUT,
@@ -256,6 +331,7 @@ pub async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
             config.oidc_jwks_url,
         )),
         admin_identities: Arc::new(config.admin_identities),
+        cors_origins: Arc::new(config.cors_origins),
     };
     let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;
     tracing::info!(address = %config.bind_addr, "daisy-server listening");
@@ -265,7 +341,7 @@ pub async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_admin_identities, Config};
+    use super::{parse_admin_identities, parse_cors_origins, Config};
     use std::collections::HashMap;
 
     #[test]
@@ -322,5 +398,32 @@ mod tests {
             .expect("complete configuration must parse");
         assert_eq!(config.bind_addr, "127.0.0.1:3000");
         assert_eq!(config.admin_identities.len(), 1);
+    }
+
+    #[test]
+    fn cors_origins_are_exact_normalized_and_deduplicated() {
+        let parsed = parse_cors_origins(
+            "http://localhost:5173, https://app.example.test, https://app.example.test/",
+        )
+        .unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0], "http://localhost:5173");
+        assert_eq!(parsed[1], "https://app.example.test");
+    }
+
+    #[test]
+    fn cors_origins_reject_wildcards_paths_credentials_and_non_loopback_http() {
+        for value in [
+            "*",
+            "https://app.example.test/path",
+            "https://user@app.example.test",
+            "https://app.example.test?x=1",
+            "http://app.example.test",
+        ] {
+            assert!(
+                parse_cors_origins(value).is_err(),
+                "{value} must be rejected"
+            );
+        }
     }
 }

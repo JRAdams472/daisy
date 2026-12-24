@@ -15,7 +15,7 @@ format is `docs/pattern-schema-v0.md`.
 - Personal measurements and project content are sensitive. Use synthetic
   fixture data in tests, screenshots, logs, issues, and proof evidence.
 - Work is tracked in **GitHub issues**.
-- Workflow: **issue → branch → PR → explicit user approval**. Never push
+- Workflow: **issue -> branch -> PR -> explicit user approval**. Never push
   feature work directly to `main` and never self-merge.
 - Architecture decisions are recorded as numbered ADRs under
   `docs/decisions/` when they arise. If implementation requires changing a
@@ -24,28 +24,48 @@ format is `docs/pattern-schema-v0.md`.
 
 ## Commands
 
-- `cargo test` — run Rust tests and regenerate TypeScript schema bindings
-- `cargo fmt --check` — check Rust formatting
-- `cargo clippy --all-targets -- -D warnings` — lint Rust
-- `git diff --exit-code -- clients/web/src/types/generated` — verify generated
+- `cargo test` - run Rust tests and regenerate TypeScript schema bindings
+- `cargo fmt --check` - check Rust formatting
+- `cargo clippy --all-targets -- -D warnings` - lint Rust
+- `git diff --exit-code -- clients/web/src/types/generated` - verify generated
   TypeScript bindings are committed and current after `cargo test`
-- `mkdir -p target/coverage` — create the coverage output directory
-- `cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info` —
+- `mkdir -p target/coverage` - create the coverage output directory
+- `cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info` -
   collect Rust line coverage (requires `cargo-llvm-cov` and
   `llvm-tools-preview`)
-- `node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90` —
+- `node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90` -
   enforce the coverage floor
-- `cargo audit --deny warnings` — scan `Cargo.lock` against the RustSec
+- `cargo audit --deny warnings` - scan `Cargo.lock` against the RustSec
   advisory database and fail on vulnerabilities or warnings
-- `docker run --name daisy-postgres --rm -d -e POSTGRES_USER=daisy -e POSTGRES_PASSWORD=daisy_dev_password -e POSTGRES_DB=daisy -p 55432:5432 postgres:16-alpine` —
+- `cargo install wasm-pack --version 0.15.1 --locked` - install the pinned
+  WASM build tool needed by the web client scripts
+- `cd clients/web && npm ci` - install pinned web dependencies
+- `cd clients/web && npm run dev` - build the WASM kernel, sync starter
+  patterns, and start the Vite dev server
+- `cd clients/web && npm test` - run web unit/integration tests once
+- `cd clients/web && npm run test:coverage` - write client coverage to
+  `clients/web/coverage/lcov.info`
+- `node tools/covercheck.mjs clients/web/coverage/lcov.info -floor 80 -goal 90` -
+  enforce the client coverage floor from the repository root
+- `cd clients/web && npm run build` - typecheck and production-build the web
+  client and WASM kernel
+- `cd clients/web && npm audit --audit-level=high` - audit npm dependencies
+- `cd clients/web && npm run capture:evidence` - capture synthetic browser
+  screenshots and PDF evidence against a running local dev server
+- `docker run --name daisy-postgres --rm -d -e POSTGRES_USER=daisy -e POSTGRES_PASSWORD=daisy_dev_password -e POSTGRES_DB=daisy -p 55432:5432 postgres:16-alpine` -
   start disposable local Postgres for backend work
-- `DAISY_TEST_DATABASE_URL=postgres://daisy:daisy_dev_password@127.0.0.1:55432/daisy cargo test -p daisy-server` —
+- `DAISY_TEST_DATABASE_URL=postgres://daisy:daisy_dev_password@127.0.0.1:55432/daisy cargo test -p daisy-server` -
   run backend integration tests against local Postgres
 - Backend runtime configuration: `DAISY_DATABASE_URL`, `DAISY_OIDC_ISSUER`,
-  `DAISY_OIDC_AUDIENCE`, `DAISY_OIDC_JWKS_URL`, and issuer-scoped
-  `DAISY_ADMIN_IDENTITIES` entries in `issuer|subject` form. `daisy-server`
+  `DAISY_OIDC_AUDIENCE`, `DAISY_OIDC_JWKS_URL`, issuer-scoped
+  `DAISY_ADMIN_IDENTITIES` entries in `issuer|subject` form, and optional
+  exact-origin `DAISY_CORS_ORIGINS` for browser clients. `daisy-server`
   applies embedded migrations at startup and fails closed if required auth or
-  database settings are absent.
+  database settings are absent. CORS is disabled when no origins are configured
+  and wildcard credentialed access is never allowed.
+- Web runtime configuration: copy `clients/web/.env.example` to
+  `clients/web/.env.local` and set the public OIDC client values. Tokens must
+  never be logged or committed.
 
 ## Proof of completion (required before approval)
 
@@ -105,37 +125,38 @@ A major stage is not complete until this comment exists.
 
 ## Repository layout
 
-- `rust/crates/pattern-schema/` — serde schema types and `ts-rs` exports
-- `rust/crates/pattern-kernel/` — evaluator and geometry kernel (N1 onward)
-- `rust/crates/server/` — axum/sqlx backend service: auth, pattern CRUD, lifecycle review, and edit proposals
-- `clients/web/` — future React/TypeScript client; generated schema bindings
-  live in `src/types/generated/`
-- `data/patterns/` — canonical schema-v0 pattern definitions (N2 onward)
-- `data/migrations/` — database migrations (N3 onward)
-- `docs/specification.md` — system specification and phase plan
-- `docs/pattern-schema-v0.md` — pattern definition format
-- `docs/retrospective.md` — design rationale and migration constraints
-- `docs/decisions/` — architecture decision records, when decisions arise
-- `tools/covercheck.mjs` — per-area coverage floor checker
-- `.devin/skills/` — project framework skills
-- `PRODUCT.md` — durable product truth used by the design skills
+- `rust/crates/pattern-schema/` - serde schema types and `ts-rs` exports
+- `rust/crates/pattern-kernel/` - evaluator and geometry kernel (N1 onward)
+- `rust/crates/server/` - axum/sqlx backend service: auth, pattern CRUD, lifecycle review, and edit proposals
+- `clients/web/` - React/TypeScript/Vite drafting client; generated schema
+  bindings live in `src/types/generated/` and generated wasm-pack output in
+  `src/kernel-wasm/` is intentionally untracked
+- `data/patterns/` - canonical schema-v0 pattern definitions (N2 onward)
+- `data/migrations/` - database migrations (N3 onward)
+- `docs/specification.md` - system specification and phase plan
+- `docs/pattern-schema-v0.md` - pattern definition format
+- `docs/retrospective.md` - design rationale and migration constraints
+- `docs/decisions/` - architecture decision records, when decisions arise
+- `tools/covercheck.mjs` - per-area coverage floor checker
+- `.devin/skills/` - project framework skills
+- `PRODUCT.md` - durable product truth used by the design skills
 
 ## Framework skills
 
 Use the committed project skills for the work they describe:
 
-- `impeccable` — UI design, critique, polish, accessibility, and craft
-- `design-taste-frontend` — anti-template direction for landing/marketing UI
-- `humanizer` — user-facing prose review and rewriting
-- `wiki-screenshots` — real-screen capture discipline once the web UI exists
-- `milestone-planning` — anti-drift phase and implementation planning
-- `ticket-contract` — GitHub issues as bounded implementation contracts
-- `milestone-hardening` — OWASP, hardening, and architecture-drift gate
-- `observability-evidence` — runtime, CI, browser, and audit evidence
-- `code-shape-report` — LOC, test, coverage, and rework reporting at close
-- `plan-closeout` — branch, documentation, coverage, security, and follow-up
+- `impeccable` - UI design, critique, polish, accessibility, and craft
+- `design-taste-frontend` - anti-template direction for landing/marketing UI
+- `humanizer` - user-facing prose review and rewriting
+- `wiki-screenshots` - real-screen capture discipline once the web UI exists
+- `milestone-planning` - anti-drift phase and implementation planning
+- `ticket-contract` - GitHub issues as bounded implementation contracts
+- `milestone-hardening` - OWASP, hardening, and architecture-drift gate
+- `observability-evidence` - runtime, CI, browser, and audit evidence
+- `code-shape-report` - LOC, test, coverage, and rework reporting at close
+- `plan-closeout` - branch, documentation, coverage, security, and follow-up
   closeout after a phase merges
 
 ## Status
 
-N0 — Foundation, N1 — Kernel port, N2 — Definitions, and N3 — Backend are merged. N4 — Web client is next.
+N0 - Foundation, N1 - Kernel port, N2 - Definitions, and N3 - Backend are merged. N4 - Web client is in progress. See GitHub issue #14.

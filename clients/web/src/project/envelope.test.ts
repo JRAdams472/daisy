@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { createBlankPattern } from '../board/editing';
+import {
+  createProjectEnvelope,
+  loadAutosaveProject,
+  parseProjectEnvelope,
+  saveAutosaveProject,
+  serializeProjectEnvelope,
+} from './envelope';
+
+describe('project envelopes', () => {
+  it('round-trips pattern, units, alterations, and server linkage', () => {
+    const envelope = createProjectEnvelope({
+      pattern: createBlankPattern('Fixture project'),
+      pointDeltas: { P1: { x: 2.5, y: -1 } },
+      activeProfileId: 'profile-test',
+      units: 'imperial',
+      serverPatternId: 42,
+    });
+    expect(parseProjectEnvelope(serializeProjectEnvelope(envelope))).toMatchObject({
+      kind: 'daisy-project',
+      version: 1,
+      activeProfileId: 'profile-test',
+      units: 'imperial',
+      serverPatternId: 42,
+      pointDeltas: { P1: { x: 2.5, y: -1 } },
+    });
+  });
+
+  it('autosaves to local storage', () => {
+    const envelope = createProjectEnvelope({ pattern: createBlankPattern() });
+    saveAutosaveProject(envelope);
+    expect(loadAutosaveProject()?.pattern.meta.name).toBe('Untitled pattern');
+  });
+
+  it('rejects malformed files with controlled errors', () => {
+    expect(() => parseProjectEnvelope('not json')).toThrow(/invalid project file/i);
+    expect(() => parseProjectEnvelope('{"kind":"other"}')).toThrow(/not a Daisy project/i);
+    expect(() => parseProjectEnvelope(JSON.stringify({ kind: 'daisy-project', version: 99 }))).toThrow(/unsupported/i);
+  });
+});

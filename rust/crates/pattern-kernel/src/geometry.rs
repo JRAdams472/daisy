@@ -1,9 +1,12 @@
 use crate::error::{KernelError, KernelResult};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 pub const EPSILON: f64 = 1e-9;
 pub const MM_PER_INCH: f64 = 25.4;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Vec2 {
     pub x: f64,
     pub y: f64,
@@ -66,7 +69,8 @@ pub fn nearly_equal(a: Vec2, b: Vec2, epsilon: f64) -> bool {
     dist(a, b) < epsilon
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Cubic {
     pub p0: Vec2,
     pub c1: Vec2,

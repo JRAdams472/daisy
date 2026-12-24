@@ -1,4 +1,4 @@
-# 0001 — Provider-shaped OIDC bearer authentication
+# 0001 - Provider-shaped OIDC bearer authentication
 
 Date: 2026-12-23
 
@@ -8,7 +8,7 @@ Accepted for N3.
 
 ## Context
 
-`docs/specification.md` §7 names auth as an open N3 decision and points to lena2's provider model as the reference shape. Daisy needs authenticated user identity before pattern CRUD and lifecycle authorization can exist, but N3 does not include a browser sign-in UI or provider onboarding automation.
+`docs/specification.md` section 7 names auth as an open N3 decision and points to lena2's provider model as the reference shape. Daisy needs authenticated user identity before pattern CRUD and lifecycle authorization can exist, but N3 does not include a browser sign-in UI or provider onboarding automation.
 
 ## Decision
 
@@ -21,6 +21,8 @@ Daisy authenticates API requests with OIDC-shaped bearer JWTs:
 - integration tests use a deterministic verifier implementation rather than an unauthenticated production bypass.
 
 The N3 configuration requires the issuer, audience, and JWKS URL explicitly. OIDC discovery and provider-specific sign-in orchestration are left to the later client/deployment phases.
+
+N4 note: ADR 0002 accepts generic browser OIDC/PKCE and exact-origin CORS. That decision narrows this deferral for the web client without changing the server-side bearer verification model below.
 
 ## Consequences
 

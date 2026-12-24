@@ -126,6 +126,7 @@ fn evaluate_canonical(
         &EvaluationOptions {
             units: oracle.units,
             overrides: oracle.measurements.clone(),
+            ..EvaluationOptions::default()
         },
     )
     .unwrap_or_else(|error| panic!("{} failed to evaluate: {error}", oracle.name))
@@ -231,6 +232,7 @@ fn check_canonical(canonical_source: &str, oracle_source: &str) {
         &EvaluationOptions {
             units: oracle.units,
             overrides: oracle.measurements.clone(),
+            ..EvaluationOptions::default()
         },
     )
     .unwrap_or_else(|error| panic!("{} length probes failed: {error}", oracle.name));
@@ -467,6 +469,7 @@ fn bodice_size_banding_is_live_schema_data() {
             &EvaluationOptions {
                 units: UnitSystem::Metric,
                 overrides,
+                ..EvaluationOptions::default()
             },
         )
         .expect("banded bodice must evaluate");
@@ -496,6 +499,7 @@ fn trouser_size_banding_is_live_schema_data() {
             &EvaluationOptions {
                 units: UnitSystem::Metric,
                 overrides,
+                ..EvaluationOptions::default()
             },
         )
         .expect("banded trouser must evaluate");

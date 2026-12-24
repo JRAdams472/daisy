@@ -1,0 +1,155 @@
+use crate::error::KernelResult;
+use crate::evaluate::{evaluate_pattern, Evaluation, EvaluationOptions};
+use crate::print::{
+    a0_orientation, collect_printable, compute_tiles, pack_for_print, page_spec, A0Orientation,
+    PageFormat, PageSpec, PrintableContent, Tile, A0_MARGIN_MM, DEFAULT_MARGIN_MM,
+    DEFAULT_OVERLAP_MM,
+};
+use crate::render::{render_pattern, RenderedPattern};
+use pattern_schema::PatternDefinition;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+pub const MAX_KERNEL_WORK_JSON_BYTES: usize = 4 * 1024 * 1024;
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Clone, Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KernelWorkRequest {
+    pub pattern: PatternDefinition,
+    #[serde(default)]
+    pub evaluation: EvaluationOptions,
+    #[serde(default)]
+    pub print: Option<PrintWorkRequest>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PrintWorkRequest {
+    #[serde(default = "default_true")]
+    pub include_seam_allowance: bool,
+    #[serde(default)]
+    pub format: Option<PageFormat>,
+    #[serde(default = "default_true")]
+    pub pack: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KernelPrintResult {
+    pub content: PrintableContent,
+    pub format: Option<PageFormat>,
+    pub packed: bool,
+    pub page: Option<PageSpec>,
+    pub orientation: Option<A0Orientation>,
+    pub tiles: Vec<Tile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KernelWorkResponse {
+    pub evaluation: Evaluation,
+    pub render: RenderedPattern,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub print: Option<KernelPrintResult>,
+}
+
+pub fn perform_kernel_work(request: KernelWorkRequest) -> KernelResult<KernelWorkResponse> {
+    let evaluation = evaluate_pattern(&request.pattern, &request.evaluation)?;
+    let render = render_pattern(&request.pattern, &request.evaluation)?;
+    let print = request
+        .print
+        .map(|print_request| -> KernelResult<KernelPrintResult> {
+            let content = collect_printable(
+                &request.pattern,
+                &render,
+                print_request.include_seam_allowance,
+            );
+            let mut packed = false;
+            let content = if print_request.pack {
+                if let Some(format) = print_request.format {
+                    if let Some(packed_content) = pack_for_print(&content, format) {
+                        packed = true;
+                        packed_content
+                    } else {
+                        content
+                    }
+                } else {
+                    content
+                }
+            } else {
+                content
+            };
+            let page = print_request.format.map(page_spec);
+            let orientation = if print_request.format == Some(PageFormat::A0) {
+                a0_orientation(content.bounds_mm, A0_MARGIN_MM)
+            } else {
+                None
+            };
+            let tiles = if matches!(
+                print_request.format,
+                Some(PageFormat::A4 | PageFormat::Letter)
+            ) {
+                compute_tiles(
+                    content.bounds_mm,
+                    page.expect("tiled formats have a page spec"),
+                    DEFAULT_MARGIN_MM,
+                    DEFAULT_OVERLAP_MM,
+                )?
+            } else {
+                Vec::new()
+            };
+            Ok(KernelPrintResult {
+                content,
+                format: print_request.format,
+                packed,
+                page,
+                orientation,
+                tiles,
+            })
+        })
+        .transpose()?;
+    Ok(KernelWorkResponse {
+        evaluation,
+        render,
+        print,
+    })
+}
+
+pub fn perform_kernel_work_json(request_json: &str) -> Result<String, String> {
+    if request_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "kernel work request is too large ({} bytes; maximum {} bytes)",
+            request_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    let request = serde_json::from_str::<KernelWorkRequest>(request_json)
+        .map_err(|error| format!("invalid kernel work request: {error}"))?;
+    let response = perform_kernel_work(request).map_err(|error| error.to_string())?;
+    serde_json::to_string(&response)
+        .map_err(|error| format!("failed to serialize kernel work response: {error}"))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub mod wasm {
+    use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen(js_name = performKernelWork)]
+    pub fn perform_kernel_work_wasm(request_json: &str) -> Result<String, JsValue> {
+        crate::api::perform_kernel_work_json(request_json)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    #[wasm_bindgen(js_name = schemaVersion)]
+    pub fn schema_version_wasm() -> u32 {
+        crate::schema_version()
+    }
+}

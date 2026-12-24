@@ -1,0 +1,37 @@
+{
+  "name": "daisy-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:kernel": "node scripts/build-kernel.mjs",
+    "sync:patterns": "node scripts/sync-patterns.mjs",
+    "predev": "npm run build:kernel && npm run sync:patterns",
+    "dev": "vite",
+    "prebuild": "npm run build:kernel && npm run sync:patterns",
+    "build": "tsc --noEmit && vite build",
+    "pretest": "npm run build:kernel && npm run sync:patterns",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text",
+    "capture:evidence": "node scripts/capture-evidence.mjs"
+  },
+  "dependencies": {
+    "oidc-client-ts": "3.5.0",
+    "pdf-lib": "1.17.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "^24.10.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "jsdom": "31.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
