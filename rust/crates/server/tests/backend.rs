@@ -852,7 +852,7 @@ async fn edit_proposals_queue_reject_and_atomic_verbatim_approval() {
         .send()
         .await
         .unwrap();
-    assert_eq!(wrong_target.status(), StatusCode::CONFLICT);
+    assert_eq!(wrong_target.status(), StatusCode::NOT_FOUND);
     let missing_target = app
         .client
         .post(format!("{}/patterns/999999999/proposals", app.base_url))

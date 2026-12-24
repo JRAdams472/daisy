@@ -450,6 +450,7 @@ pub async fn create_proposal(
 ) -> Result<(StatusCode, Json<ProposalResponse>), ApiError> {
     let target = fetch_pattern(&state.pool, pattern_id)
         .await?
+        .filter(|row| visible_to(row, &user))
         .ok_or(ApiError::NotFound("pattern not found"))?;
     if target.status != "approved" {
         return Err(ApiError::Conflict(

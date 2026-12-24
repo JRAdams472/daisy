@@ -8,6 +8,7 @@ use serde::Serialize;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use std::collections::HashSet;
+use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tower_http::timeout::TimeoutLayer;
@@ -66,16 +67,40 @@ impl Config {
 
         let admin_identities =
             parse_admin_identities(&lookup("DAISY_ADMIN_IDENTITIES").unwrap_or_default());
+        let oidc_issuer = required("DAISY_OIDC_ISSUER", &mut lookup)?;
+        let oidc_jwks_url = required("DAISY_OIDC_JWKS_URL", &mut lookup)?;
+        validate_oidc_url(&oidc_issuer, "DAISY_OIDC_ISSUER")?;
+        validate_oidc_url(&oidc_jwks_url, "DAISY_OIDC_JWKS_URL")?;
         Ok(Self {
             database_url: required("DAISY_DATABASE_URL", &mut lookup)?,
             bind_addr: lookup("DAISY_BIND_ADDR")
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| "127.0.0.1:3000".to_string()),
-            oidc_issuer: required("DAISY_OIDC_ISSUER", &mut lookup)?,
+            oidc_issuer,
             oidc_audience: required("DAISY_OIDC_AUDIENCE", &mut lookup)?,
-            oidc_jwks_url: required("DAISY_OIDC_JWKS_URL", &mut lookup)?,
+            oidc_jwks_url,
             admin_identities,
         })
+    }
+}
+
+fn validate_oidc_url(value: &str, name: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let url = reqwest::Url::parse(value)
+        .map_err(|error| format!("{name} must be an absolute URL: {error}"))?;
+    let host = url
+        .host_str()
+        .ok_or_else(|| format!("{name} must include a host"))?;
+    let loopback = host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<IpAddr>()
+            .map(|address| address.is_loopback())
+            .unwrap_or(false);
+    match url.scheme() {
+        "https" => Ok(()),
+        "http" if loopback => Ok(()),
+        _ => {
+            Err(format!("{name} must use https, except loopback http for local development").into())
+        }
     }
 }
 
@@ -260,6 +285,28 @@ mod tests {
             |name| (name != "DAISY_OIDC_JWKS_URL").then(|| "configured".to_string())
         )
         .is_err());
+    }
+
+    #[test]
+    fn production_config_rejects_non_loopback_plain_http_oidc_urls() {
+        let values = HashMap::from([
+            ("DAISY_DATABASE_URL", "postgres://example.invalid/daisy"),
+            ("DAISY_OIDC_ISSUER", "http://issuer.example"),
+            ("DAISY_OIDC_AUDIENCE", "daisy-api"),
+            ("DAISY_OIDC_JWKS_URL", "https://issuer.example/jwks.json"),
+        ]);
+        assert!(
+            Config::from_lookup(|name| values.get(name).map(|value| value.to_string())).is_err()
+        );
+        let values = HashMap::from([
+            ("DAISY_DATABASE_URL", "postgres://example.invalid/daisy"),
+            ("DAISY_OIDC_ISSUER", "http://127.0.0.1:8080"),
+            ("DAISY_OIDC_AUDIENCE", "daisy-api"),
+            ("DAISY_OIDC_JWKS_URL", "http://127.0.0.1:8080/jwks.json"),
+        ]);
+        assert!(
+            Config::from_lookup(|name| values.get(name).map(|value| value.to_string())).is_ok()
+        );
     }
 
     #[test]
