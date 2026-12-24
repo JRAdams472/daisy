@@ -61,8 +61,8 @@ impl IntoResponse for ApiError {
 }
 
 impl From<sqlx::Error> for ApiError {
-    fn from(error: sqlx::Error) -> Self {
-        tracing::error!(error = %error, "database operation failed");
+    fn from(_error: sqlx::Error) -> Self {
+        tracing::error!("database operation failed");
         Self::Internal
     }
 }

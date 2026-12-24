@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 
 #[derive(Clone, Debug)]
 pub struct AuthToken {
@@ -154,6 +154,7 @@ pub struct OidcVerifier {
     audience: String,
     jwks_url: String,
     keys: RwLock<Option<CachedJwks>>,
+    fetch_lock: Mutex<()>,
 }
 
 impl OidcVerifier {
@@ -173,6 +174,7 @@ impl OidcVerifier {
             audience: audience.into(),
             jwks_url: jwks_url.into(),
             keys: RwLock::new(None),
+            fetch_lock: Mutex::new(()),
         }
     }
 
@@ -216,19 +218,27 @@ impl OidcVerifier {
         Ok(keys)
     }
 
-    async fn key_for(&self, kid: &str) -> Result<Jwk, String> {
+    async fn cached_key_for(&self, kid: &str) -> Option<Result<Jwk, String>> {
         const TTL: Duration = Duration::from_secs(300);
         const UNKNOWN_KEY_REFRESH_INTERVAL: Duration = Duration::from_secs(10);
-        if let Some((fetched, keys)) = self.keys.read().await.as_ref() {
-            let age = fetched.elapsed();
-            if age < TTL {
-                if let Some(key) = keys.get(kid) {
-                    return Ok(key.clone());
-                }
-                if age < UNKNOWN_KEY_REFRESH_INTERVAL {
-                    return Err("unknown signing key".to_string());
-                }
-            }
+        let (fetched, keys) = self.keys.read().await.as_ref()?.clone();
+        let age = fetched.elapsed();
+        if age >= TTL {
+            return None;
+        }
+        if let Some(key) = keys.get(kid) {
+            return Some(Ok(key.clone()));
+        }
+        (age < UNKNOWN_KEY_REFRESH_INTERVAL).then(|| Err("unknown signing key".to_string()))
+    }
+
+    async fn key_for(&self, kid: &str) -> Result<Jwk, String> {
+        if let Some(result) = self.cached_key_for(kid).await {
+            return result;
+        }
+        let _refresh_permit = self.fetch_lock.lock().await;
+        if let Some(result) = self.cached_key_for(kid).await {
+            return result;
         }
         let fresh = self.fetch_keys().await?;
         let key = fresh.get(kid).cloned();
