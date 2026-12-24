@@ -1,10 +1,12 @@
-use aws_lc_rs::encoding::AsDer;
+use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::rsa::{KeyPair as RsaKeyPair, KeySize};
+use aws_lc_rs::signature::{KeyPair as SignatureKeyPair, RSA_PKCS1_SHA256};
 use axum::routing::get;
 use axum::{Json as AxumJson, Router};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
 use daisy_server::app::{build_router, run_migrations, AppState};
 use daisy_server::auth::{HmacVerifier, OidcVerifier, TokenVerifier};
-use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use pattern_schema::PatternDefinition;
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
@@ -159,6 +161,32 @@ async fn serve_jwks(jwks: Value) -> String {
     format!("http://{address}/jwks")
 }
 
+fn sign_oidc_token(key_pair: &RsaKeyPair, kid: &str, claims: &OidcTestClaims<'_>) -> String {
+    let header = URL_SAFE_NO_PAD.encode(
+        serde_json::to_vec(&serde_json::json!({
+            "alg": "RS256",
+            "typ": "JWT",
+            "kid": kid,
+        }))
+        .unwrap(),
+    );
+    let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims).unwrap());
+    let signing_input = format!("{header}.{payload}");
+    let mut signature = vec![0; key_pair.public_modulus_len()];
+    key_pair
+        .sign(
+            &RSA_PKCS1_SHA256,
+            &SystemRandom::new(),
+            signing_input.as_bytes(),
+            &mut signature,
+        )
+        .unwrap();
+    format!(
+        "{signing_input}.{}",
+        URL_SAFE_NO_PAD.encode(signature.as_slice())
+    )
+}
+
 fn corrupt_signature(token: &str) -> String {
     let mut parts = token.split('.').map(str::to_string).collect::<Vec<_>>();
     let signature = parts.pop().unwrap();
@@ -170,34 +198,32 @@ fn corrupt_signature(token: &str) -> String {
 #[tokio::test]
 async fn oidc_rs256_tokens_are_verified_against_jwks() {
     let key_pair = RsaKeyPair::generate(KeySize::Rsa2048).unwrap();
-    let private_key_der = key_pair.as_der().unwrap();
-    let encoding_key = EncodingKey::from_rsa_der(private_key_der.as_ref());
-    let mut jwk = jsonwebtoken::jwk::Jwk::from_encoding_key(&encoding_key, Algorithm::RS256)
-        .expect("test key must convert to a public JWK");
-    jwk.common.key_id = Some("test-key".to_string());
-    let jwks_url = serve_jwks(serde_json::json!({ "keys": [jwk] })).await;
+    let public_key = key_pair.public_key();
+    let jwks_url = serve_jwks(serde_json::json!({
+        "keys": [{
+            "kty": "RSA",
+            "kid": "test-key",
+            "n": URL_SAFE_NO_PAD.encode(public_key.modulus().big_endian_without_leading_zero()),
+            "e": URL_SAFE_NO_PAD.encode(public_key.exponent().big_endian_without_leading_zero()),
+        }]
+    }))
+    .await;
     let verifier = OidcVerifier::new(ISSUER, AUDIENCE, jwks_url);
 
-    let mut header = Header::new(Algorithm::RS256);
-    header.kid = Some("test-key".to_string());
     let claims = OidcTestClaims {
         iss: ISSUER,
         sub: "oidc-user",
         aud: vec!["another-audience", AUDIENCE],
         exp: (jsonwebtoken::get_current_timestamp() + 3600) as usize,
     };
-    let token = encode(&header, &claims, &encoding_key).unwrap();
+    let token = sign_oidc_token(&key_pair, "test-key", &claims);
     let verified = verifier
         .verify(&token)
         .await
         .expect("valid RS256 OIDC token must verify");
     assert_eq!(verified.subject, "oidc-user");
 
-    let unknown_key_token = {
-        let mut unknown_header = header.clone();
-        unknown_header.kid = Some("unknown-key".to_string());
-        encode(&unknown_header, &claims, &encoding_key).unwrap()
-    };
+    let unknown_key_token = sign_oidc_token(&key_pair, "unknown-key", &claims);
     assert!(verifier.verify(&unknown_key_token).await.is_err());
     assert!(verifier.verify(&corrupt_signature(&token)).await.is_err());
 }

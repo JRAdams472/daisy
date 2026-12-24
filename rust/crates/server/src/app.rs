@@ -55,21 +55,25 @@ impl Config {
     fn from_lookup(
         mut lookup: impl FnMut(&str) -> Option<String>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
-        let mut required = |name: &str| -> Result<String, Box<dyn std::error::Error>> {
+        fn required(
+            name: &str,
+            lookup: &mut impl FnMut(&str) -> Option<String>,
+        ) -> Result<String, Box<dyn std::error::Error>> {
             lookup(name)
                 .filter(|value| !value.trim().is_empty())
                 .ok_or_else(|| format!("required environment variable {name} is missing").into())
-        };
+        }
+
         let admin_identities =
             parse_admin_identities(&lookup("DAISY_ADMIN_IDENTITIES").unwrap_or_default());
         Ok(Self {
-            database_url: required("DAISY_DATABASE_URL")?,
+            database_url: required("DAISY_DATABASE_URL", &mut lookup)?,
             bind_addr: lookup("DAISY_BIND_ADDR")
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| "127.0.0.1:3000".to_string()),
-            oidc_issuer: required("DAISY_OIDC_ISSUER")?,
-            oidc_audience: required("DAISY_OIDC_AUDIENCE")?,
-            oidc_jwks_url: required("DAISY_OIDC_JWKS_URL")?,
+            oidc_issuer: required("DAISY_OIDC_ISSUER", &mut lookup)?,
+            oidc_audience: required("DAISY_OIDC_AUDIENCE", &mut lookup)?,
+            oidc_jwks_url: required("DAISY_OIDC_JWKS_URL", &mut lookup)?,
             admin_identities,
         })
     }
