@@ -41,7 +41,7 @@ skills under [`.devin/skills/`](.devin/skills/).
 
 ## Local backend
 
-The N3 backend uses Postgres. A disposable local database can be started with
+The backend uses Postgres. A disposable local database can be started with
 Docker:
 
 ```bash
@@ -82,10 +82,11 @@ API. The example issuer values are placeholders, not credentials.
 
 - `rust/crates/pattern-schema/` — schema types and TypeScript binding exports
 - `rust/crates/pattern-kernel/` — portable evaluator, geometry, pieces, and seam allowances
+- `rust/crates/server/` — axum/sqlx backend for auth, pattern CRUD, lifecycle review, and edit proposals
 - `data/patterns/` — canonical schema-v0 pattern definitions (N2 onward)
 - `data/migrations/` — database migrations (N3 onward)
 - `clients/web/src/types/generated/` — committed generated TypeScript bindings
 
 ## Status
 
-N0 — Foundation, N1 — Kernel port, and N2 — Definitions are merged. N3 — Backend is in progress. See GitHub issue #11.
+N0 — Foundation, N1 — Kernel port, N2 — Definitions, and N3 — Backend are merged. N4 — Web client is next.

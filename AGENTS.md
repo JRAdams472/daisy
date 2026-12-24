@@ -107,7 +107,7 @@ A major stage is not complete until this comment exists.
 
 - `rust/crates/pattern-schema/` — serde schema types and `ts-rs` exports
 - `rust/crates/pattern-kernel/` — evaluator and geometry kernel (N1 onward)
-- `rust/crates/server/` — backend service skeleton (N3 onward)
+- `rust/crates/server/` — axum/sqlx backend service: auth, pattern CRUD, lifecycle review, and edit proposals
 - `clients/web/` — future React/TypeScript client; generated schema bindings
   live in `src/types/generated/`
 - `data/patterns/` — canonical schema-v0 pattern definitions (N2 onward)
@@ -138,4 +138,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 — Foundation, N1 — Kernel port, and N2 — Definitions are merged. N3 — Backend is in progress. See GitHub issue #11.
+N0 — Foundation, N1 — Kernel port, N2 — Definitions, and N3 — Backend are merged. N4 — Web client is next.
