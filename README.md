@@ -159,4 +159,4 @@ credentials.
 
 ## Status
 
-N0 - Foundation, N1 - Kernel port, N2 - Definitions, and N3 - Backend are merged. N4 - Web client is in progress. See GitHub issue #14.
+N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, and N4 - Web client are merged. N5 - Sharing workflows is next.
