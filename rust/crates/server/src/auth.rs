@@ -145,12 +145,14 @@ struct Jwks {
     keys: Vec<Jwk>,
 }
 
+type CachedJwks = (Instant, Arc<HashMap<String, Jwk>>);
+
 pub struct OidcVerifier {
     client: reqwest::Client,
     issuer: String,
     audience: String,
     jwks_url: String,
-    keys: RwLock<Option<(Instant, Arc<HashMap<String, Jwk>>)>>,
+    keys: RwLock<Option<CachedJwks>>,
 }
 
 impl OidcVerifier {
