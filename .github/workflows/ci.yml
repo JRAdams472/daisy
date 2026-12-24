@@ -74,6 +74,10 @@ jobs:
           cache-dependency-path: clients/web/package-lock.json
       - name: Install WebAssembly target
         run: rustup target add wasm32-unknown-unknown
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@v2.91.0
+        with:
+          tool: wasm-pack@0.15.1
       - name: Install dependencies
         working-directory: clients/web
         run: npm ci

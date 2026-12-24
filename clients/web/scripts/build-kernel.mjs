@@ -11,15 +11,15 @@ mkdirSync(outDir, { recursive: true });
 
 const crate = path.join(repo, 'rust', 'crates', 'pattern-kernel');
 const relativeOut = path.relative(crate, outDir);
-const command = process.platform === 'win32' ? 'wasm-pack.cmd' : 'wasm-pack';
+const command = 'wasm-pack';
 const args = ['build', crate, '--target', 'web', '--release', '--out-dir', relativeOut];
 const result = spawnSync(command, args, {
   cwd: repo,
   stdio: 'inherit',
-  shell: process.platform === 'win32',
 });
 if (result.error) {
   console.error(`failed to run wasm-pack: ${result.error.message}`);
+  console.error('Install it with: cargo install wasm-pack --version 0.15.1 --locked');
   process.exit(1);
 }
 process.exit(result.status ?? 1);

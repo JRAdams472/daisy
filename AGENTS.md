@@ -37,6 +37,8 @@ format is `docs/pattern-schema-v0.md`.
   enforce the coverage floor
 - `cargo audit --deny warnings` — scan `Cargo.lock` against the RustSec
   advisory database and fail on vulnerabilities or warnings
+- `cargo install wasm-pack --version 0.15.1 --locked` — install the pinned
+  WASM build tool needed by the web client scripts
 - `cd clients/web && npm ci` — install pinned web dependencies
 - `cd clients/web && npm run dev` — build the WASM kernel, sync starter
   patterns, and start the Vite dev server

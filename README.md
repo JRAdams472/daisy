@@ -98,9 +98,11 @@ npm run capture:evidence
 ```
 
 `npm run dev`, `npm test`, and `npm run build` first run
-`scripts/build-kernel.mjs`, which invokes wasm-pack against
+`scripts/build-kernel.mjs`, which invokes the `wasm-pack` executable against
 `rust/crates/pattern-kernel` and writes generated browser bindings to the
-ignored `clients/web/src/kernel-wasm/` directory. They also copy the canonical
+ignored `clients/web/src/kernel-wasm/` directory. Install the pinned executable
+once with `cargo install wasm-pack --version 0.15.1 --locked` (CI installs the
+same version from a release binary). The web scripts also copy the canonical
 starter definitions from `data/patterns/` into ignored files under
 `clients/web/public/patterns/`. The generated files are build artifacts; do
 not edit or commit them. Committed schema types under
