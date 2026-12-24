@@ -1,4 +1,4 @@
-# 0001 — Provider-shaped OIDC bearer authentication
+# 0001 - Provider-shaped OIDC bearer authentication
 
 Date: 2026-12-23
 
@@ -8,7 +8,7 @@ Accepted for N3.
 
 ## Context
 
-`docs/specification.md` §7 names auth as an open N3 decision and points to lena2's provider model as the reference shape. Daisy needs authenticated user identity before pattern CRUD and lifecycle authorization can exist, but N3 does not include a browser sign-in UI or provider onboarding automation.
+`docs/specification.md` section 7 names auth as an open N3 decision and points to lena2's provider model as the reference shape. Daisy needs authenticated user identity before pattern CRUD and lifecycle authorization can exist, but N3 does not include a browser sign-in UI or provider onboarding automation.
 
 ## Decision
 

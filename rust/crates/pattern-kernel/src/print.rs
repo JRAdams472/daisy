@@ -763,7 +763,7 @@ pub fn compute_tiles(
     let step_y = tile_h - overlap_mm;
     if step_x <= 0.0 || step_y <= 0.0 {
         return Err(KernelError::validation(format!(
-            "Page {}×{} mm leaves no printable step (margin {} mm, overlap {} mm)",
+            "Page {}x{} mm leaves no printable step (margin {} mm, overlap {} mm)",
             page_spec.width_mm, page_spec.height_mm, margin_mm, overlap_mm
         )));
     }
@@ -773,7 +773,7 @@ pub fn compute_tiles(
     let rows = ((content_h - overlap_mm) / step_y).ceil().max(1.0) as usize;
     if cols.saturating_mul(rows) > MAX_PRINT_TILES {
         return Err(KernelError::validation(format!(
-            "Print layout requires {}×{} tiles, exceeding the {}-tile safety limit",
+            "Print layout requires {}x{} tiles, exceeding the {}-tile safety limit",
             rows, cols, MAX_PRINT_TILES
         )));
     }

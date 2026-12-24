@@ -661,8 +661,8 @@ export function BoardCanvas(props: BoardCanvasProps) {
         onWheel={onWheel}
       />
       <div className="board-status" aria-live="polite">
-        {formatLength(cursorWorld.x, units)} × {formatLength(cursorWorld.y, units)}
-        {alterationMode ? ' · alteration mode' : ''}
+        {formatLength(cursorWorld.x, units)} x {formatLength(cursorWorld.y, units)}
+        {alterationMode ? ' | alteration mode' : ''}
       </div>
     </div>
   );

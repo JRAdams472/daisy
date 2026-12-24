@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// covercheck — per-area coverage floor for Daisy.
+// covercheck - per-area coverage floor for Daisy.
 //
 //   node tools/covercheck.mjs <lcov.info> [more.info ...] [-floor 80] [-goal 90]
 //
@@ -160,7 +160,7 @@ for (const [path, lines] of merged) {
   }
 }
 
-console.log(`\ncovercheck — floor ${FLOOR}%/area, goal ${GOAL}% overall\n`);
+console.log(`\ncovercheck - floor ${FLOOR}%/area, goal ${GOAL}% overall\n`);
 if (!areas.size) {
   console.error(" no coverable Daisy source lines found");
   process.exit(2);
@@ -184,5 +184,5 @@ for (const area of [...uninstrumentedAreas].sort()) {
 
 const overall = lineTotal ? (100 * coveredTotal) / lineTotal : 100;
 console.log(`\n overall: ${overall.toFixed(1)}%  (goal ${GOAL}%)`);
-if (overall < GOAL) console.log(` note: overall below ${GOAL}% goal — directional, not a hard gate`);
+if (overall < GOAL) console.log(` note: overall below ${GOAL}% goal - directional, not a hard gate`);
 process.exit(failed ? 1 : 0);

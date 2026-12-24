@@ -1,4 +1,4 @@
-# 0002 — Browser OIDC PKCE and exact-origin CORS
+# 0002 - Browser OIDC PKCE and exact-origin CORS
 
 Date: 2026-12-24
 

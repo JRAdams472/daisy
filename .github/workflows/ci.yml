@@ -7,7 +7,7 @@ on:
 
 jobs:
   rust:
-    name: Rust — fmt, clippy, tests, generated types, coverage, audit
+    name: Rust - fmt, clippy, tests, generated types, coverage, audit
     runs-on: ubuntu-latest
     env:
       DAISY_TEST_DATABASE_URL: postgres://daisy:daisy_ci_password@localhost:5432/daisy_test
@@ -62,7 +62,7 @@ jobs:
         run: cargo audit --deny warnings
 
   web:
-    name: Web — build, tests, coverage, npm audit
+    name: Web - build, tests, coverage, npm audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

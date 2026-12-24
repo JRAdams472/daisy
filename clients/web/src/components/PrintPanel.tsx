@@ -46,7 +46,7 @@ export function PrintPanel({ busy, error, includeSeamAllowance, onGenerate }: Pr
         </select>
       </label>
       <button type="button" className="button button-primary print-button" disabled={busy || generating} onClick={() => void download()}>
-        {busy || generating ? 'Preparing…' : 'Download PDF'}
+        {busy || generating ? 'Preparing...' : 'Download PDF'}
       </button>
       <p className="panel-note">
         Crop marks, tile labels, a 10 mm overlap, and calibration squares are included on tiled output. Check the calibration square before cutting fabric.

@@ -104,7 +104,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
           ) : null}
           {selected.kind === 'curve' && props.snapshot.definition.curves[selected.name] ? (
             <dl className="detail-list">
-              <div><dt>Through</dt><dd>{props.snapshot.definition.curves[selected.name].through.join(' → ')}</dd></div>
+              <div><dt>Through</dt><dd>{props.snapshot.definition.curves[selected.name].through.join(' -> ')}</dd></div>
               <div><dt>Tension</dt><dd>{props.snapshot.definition.curves[selected.name].tension}</dd></div>
               <div><dt>Layer</dt><dd>{props.snapshot.definition.curves[selected.name].layer}</dd></div>
             </dl>

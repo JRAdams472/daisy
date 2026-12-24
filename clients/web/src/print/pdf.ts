@@ -46,7 +46,7 @@ export async function generatePdf(print: KernelPrintResult, options: { fileName?
   if (!print.packed) {
     const w = content.boundsMm.maxX - content.boundsMm.minX;
     const h = content.boundsMm.maxY - content.boundsMm.minY;
-    throw new Error(`Pieces (${w.toFixed(1)}×${h.toFixed(1)} mm content) do not fit the requested page layout`);
+    throw new Error(`Pieces (${w.toFixed(1)}x${h.toFixed(1)} mm content) do not fit the requested page layout`);
   }
 
   const doc = await PDFDocument.create();
@@ -61,7 +61,7 @@ function drawA0Page(doc: PDFDocument, font: PDFFont, print: KernelPrintResult) {
   if (!print.orientation) {
     const bounds = print.content.boundsMm;
     throw new Error(
-      `Content bounding box ${(bounds.maxX - bounds.minX).toFixed(1)}×${(bounds.maxY - bounds.minY).toFixed(1)} mm does not fit on A0 within ${A0_MARGIN_MM} mm margins`,
+      `Content bounding box ${(bounds.maxX - bounds.minX).toFixed(1)}x${(bounds.maxY - bounds.minY).toFixed(1)} mm does not fit on A0 within ${A0_MARGIN_MM} mm margins`,
     );
   }
   const portrait = print.page;
@@ -106,7 +106,7 @@ function drawTiledPages(doc: PDFDocument, font: PDFFont, print: KernelPrintResul
     });
     if (index === 0) {
       drawCalibrationSquares(page, spec, DEFAULT_MARGIN_MM, font);
-      page.drawText(`${cols} × ${rows} tiles · ${DEFAULT_OVERLAP_MM} mm overlap`, {
+      page.drawText(`${cols} x ${rows} tiles | ${DEFAULT_OVERLAP_MM} mm overlap`, {
         x: DEFAULT_MARGIN_MM * MM_TO_PT,
         y: pageY(spec, spec.heightMm - 1.5),
         size: 8,
@@ -117,7 +117,7 @@ function drawTiledPages(doc: PDFDocument, font: PDFFont, print: KernelPrintResul
   });
 }
 
-/** Row letter (A…Z, AA…) plus 1-based column, matching the Rust kernel. */
+/** Row letter (A...Z, AA...) plus 1-based column, matching the Rust kernel. */
 export function tileLabel(row: number, col: number): string {
   let n = row;
   let letters = '';

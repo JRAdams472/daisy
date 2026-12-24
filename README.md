@@ -6,9 +6,9 @@ Matilda.
 
 ## Documents
 
-- [`docs/specification.md`](docs/specification.md) — system specification and phase plan
-- [`docs/pattern-schema-v0.md`](docs/pattern-schema-v0.md) — pattern definition schema v0
-- [`docs/retrospective.md`](docs/retrospective.md) — design rationale and migration constraints
+- [`docs/specification.md`](docs/specification.md) - system specification and phase plan
+- [`docs/pattern-schema-v0.md`](docs/pattern-schema-v0.md) - pattern definition schema v0
+- [`docs/retrospective.md`](docs/retrospective.md) - design rationale and migration constraints
 
 ## Development
 
@@ -149,14 +149,14 @@ credentials.
 
 ## Repository layout
 
-- `rust/crates/pattern-schema/` — schema types and TypeScript binding exports
-- `rust/crates/pattern-kernel/` — portable evaluator, geometry, pieces, render model, print packing/tiling, and WASM boundary
-- `rust/crates/server/` — axum/sqlx backend for auth, pattern CRUD, lifecycle review, and edit proposals
-- `data/patterns/` — canonical schema-v0 pattern definitions (N2 onward)
-- `data/migrations/` — database migrations (N3 onward)
-- `clients/web/` — React/TypeScript/Vite drafting client; committed generated schema bindings live in `src/types/generated/`
-- `docs/evidence/n4/` — reviewed synthetic N4 browser screenshots and PDF evidence
+- `rust/crates/pattern-schema/` - schema types and TypeScript binding exports
+- `rust/crates/pattern-kernel/` - portable evaluator, geometry, pieces, render model, print packing/tiling, and WASM boundary
+- `rust/crates/server/` - axum/sqlx backend for auth, pattern CRUD, lifecycle review, and edit proposals
+- `data/patterns/` - canonical schema-v0 pattern definitions (N2 onward)
+- `data/migrations/` - database migrations (N3 onward)
+- `clients/web/` - React/TypeScript/Vite drafting client; committed generated schema bindings live in `src/types/generated/`
+- `docs/evidence/n4/` - reviewed synthetic N4 browser screenshots and PDF evidence
 
 ## Status
 
-N0 — Foundation, N1 — Kernel port, N2 — Definitions, and N3 — Backend are merged. N4 — Web client is in progress. See GitHub issue #14.
+N0 - Foundation, N1 - Kernel port, N2 - Definitions, and N3 - Backend are merged. N4 - Web client is in progress. See GitHub issue #14.

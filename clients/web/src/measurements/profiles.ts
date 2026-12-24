@@ -57,9 +57,9 @@ export function validateProfile(profile: MeasurementProfile, definition: Pattern
     }
     if (!isDimensionlessMeasurement(key)) {
       if (typeof parameter.minMm === 'number' && value < parameter.minMm) {
-        issues.push({ key, severity: 'warning', message: `${key} is below the drafting range (${parameter.minMm}–${parameter.maxMm ?? '∞'} mm)` });
+        issues.push({ key, severity: 'warning', message: `${key} is below the drafting range (${parameter.minMm}-${parameter.maxMm ?? 'unbounded'} mm)` });
       } else if (typeof parameter.maxMm === 'number' && value > parameter.maxMm) {
-        issues.push({ key, severity: 'warning', message: `${key} is above the drafting range (${parameter.minMm ?? 0}–${parameter.maxMm} mm)` });
+        issues.push({ key, severity: 'warning', message: `${key} is above the drafting range (${parameter.minMm ?? 0}-${parameter.maxMm} mm)` });
       }
     }
   }

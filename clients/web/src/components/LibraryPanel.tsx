@@ -104,7 +104,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
         </div>
       ) : (
         <>
-          <div className="signed-in-note">Signed in{props.auth.subject ? ` as ${props.auth.subject.slice(0, 10)}…` : ''}</div>
+          <div className="signed-in-note">Signed in{props.auth.subject ? ` as ${props.auth.subject.slice(0, 10)}...` : ''}</div>
           <button
             type="button"
             className="button button-primary library-save"
@@ -134,7 +134,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
             </button>
           ) : null}
           <div className="library-list" aria-live="polite">
-            {busy && patterns.length === 0 ? <div className="panel-note">Loading patterns…</div> : null}
+            {busy && patterns.length === 0 ? <div className="panel-note">Loading patterns...</div> : null}
             {!busy && patterns.length === 0 ? <div className="panel-note">No library patterns are available yet.</div> : null}
             {patterns.map((pattern) => (
               <article key={pattern.id} className="library-item">
