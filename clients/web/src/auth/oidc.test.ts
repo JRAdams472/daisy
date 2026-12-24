@@ -59,6 +59,7 @@ describe('OIDC configuration safety', () => {
     expect(validateOidcUrl('https://issuer.example', 'issuer')).toBeNull();
     expect(validateOidcUrl('http://127.0.0.1:8080', 'issuer')).toBeNull();
     expect(validateOidcUrl('http://auth.example.com', 'issuer')).toMatch(/https/i);
+    expect(validateOidcUrl('https://user:password@issuer.example', 'issuer')).toMatch(/credentials/i);
     expect(validateOidcUrl('not a url', 'issuer')).toMatch(/valid absolute/i);
   });
 

@@ -25,6 +25,7 @@ function isLoopbackHostname(hostname: string): boolean {
 export function validateOidcUrl(value: string, label: string): string | null {
   try {
     const url = new URL(value);
+    if (url.username || url.password) return `${label} must not contain credentials`;
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopbackHostname(url.hostname))) {
       return `${label} must use HTTPS outside loopback development`;
     }
