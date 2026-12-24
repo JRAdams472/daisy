@@ -18,6 +18,7 @@ fn check_fixture(source: &str) -> support::Oracle {
         &EvaluationOptions {
             units: fixture.units,
             overrides: fixture.measurements.clone(),
+            ..EvaluationOptions::default()
         },
     )
     .unwrap_or_else(|error| panic!("{} failed to evaluate: {error}", fixture.name));
@@ -110,6 +111,7 @@ fn check_fixture(source: &str) -> support::Oracle {
         &EvaluationOptions {
             units: fixture.units,
             overrides: fixture.measurements.clone(),
+            ..EvaluationOptions::default()
         },
     )
     .unwrap_or_else(|error| panic!("{} length probes failed: {error}", fixture.name));

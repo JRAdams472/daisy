@@ -5,21 +5,22 @@ use crate::geometry::{
     offset_cubic, perp, polygon_centroid, scale, signed_area, sub, Cubic, Vec2, EPSILON,
 };
 use pattern_schema::{EdgeRef, PatternDefinition, Piece};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SegmentGeometry {
     pub a: Vec2,
     pub b: Vec2,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SeamAllowanceBoundary {
     pub segments: Vec<SegmentGeometry>,
     pub curves: Vec<Cubic>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EdgePath {
     pub is_curve: bool,
     pub polyline: Vec<Vec2>,
@@ -31,7 +32,7 @@ pub struct EdgePath {
     pub point_names: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BoundaryPointFrame {
     pub pos: Vec2,
     pub tangent: Vec2,

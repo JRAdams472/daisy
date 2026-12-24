@@ -4,20 +4,24 @@ use crate::geometry::{
     catmull_rom_to_cubics, cubic_length, dist, drafting_increment_mm, round_to_step, Vec2,
 };
 use pattern_schema::{EdgeRef, PatternDefinition};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 const MAX_EVALUATION_DEPTH: usize = 256;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum UnitSystem {
     Metric,
     Imperial,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct EvaluationOptions {
     pub units: UnitSystem,
     pub overrides: BTreeMap<String, f64>,
+    pub point_deltas: BTreeMap<String, Vec2>,
 }
 
 impl Default for EvaluationOptions {
@@ -25,11 +29,12 @@ impl Default for EvaluationOptions {
         Self {
             units: UnitSystem::Metric,
             overrides: BTreeMap::new(),
+            point_deltas: BTreeMap::new(),
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Evaluation {
     pub parameters: BTreeMap<String, f64>,
     pub points: BTreeMap<String, Vec2>,
@@ -618,6 +623,21 @@ impl<'a> Evaluator<'a> {
             if !value.is_finite() {
                 return Err(KernelError::evaluation(format!(
                     "Point \"{name}\" produced a non-finite coordinate"
+                )));
+            }
+            let delta = self
+                .options
+                .point_deltas
+                .get(name)
+                .copied()
+                .unwrap_or_default();
+            let value = match axis {
+                Axis::X => value + delta.x,
+                Axis::Y => value + delta.y,
+            };
+            if !value.is_finite() {
+                return Err(KernelError::evaluation(format!(
+                    "Point \"{name}\" alteration produced a non-finite coordinate"
                 )));
             }
             Ok(value)

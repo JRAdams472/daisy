@@ -83,6 +83,7 @@ fn evaluate_x(
                 .iter()
                 .map(|(name, value)| ((*name).to_string(), *value))
                 .collect(),
+            ..EvaluationOptions::default()
         },
     )?;
     Ok(evaluation.points["out"].x)
@@ -398,6 +399,7 @@ fn parameter_defaults_ranges_and_imperial_unit_step_work() {
         &EvaluationOptions {
             units: UnitSystem::Imperial,
             overrides: BTreeMap::new(),
+            ..EvaluationOptions::default()
         },
     )
     .unwrap();
@@ -961,6 +963,7 @@ fn derived_parameters_compose_body_and_construction_values() {
         &EvaluationOptions {
             units: UnitSystem::Metric,
             overrides: [("waist".to_string(), 681.0)].into_iter().collect(),
+            ..EvaluationOptions::default()
         },
     )
     .unwrap();
@@ -1392,6 +1395,7 @@ fn explicit_unit_step_overrides_are_effective_and_reported() {
         &EvaluationOptions {
             units: UnitSystem::Metric,
             overrides: [("unitStep".to_string(), 2.0)].into_iter().collect(),
+            ..EvaluationOptions::default()
         },
     )
     .unwrap();
@@ -1548,6 +1552,7 @@ fn repeated_evaluation_is_deterministic_across_shared_dependencies() {
     let options = EvaluationOptions {
         units: UnitSystem::Metric,
         overrides: [("waist".to_string(), 681.0)].into_iter().collect(),
+        ..EvaluationOptions::default()
     };
     let first = evaluate_pattern(&definition, &options).unwrap();
     let second = evaluate_pattern(&definition, &options).unwrap();
