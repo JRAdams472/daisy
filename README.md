@@ -71,8 +71,10 @@ DAISY_ADMIN_IDENTITIES='https://issuer.example.invalid|admin-subject' \
 cargo run -p daisy-server
 ```
 
-`DAISY_BIND_ADDR` is optional and defaults to `127.0.0.1:3000`. SQL migrations
-under `data/migrations/` are embedded and applied by `daisy-server` at startup;
+`DAISY_BIND_ADDR` is optional and defaults to `127.0.0.1:3000`. OIDC issuer and
+JWKS endpoints must use HTTPS outside local development; plain HTTP is accepted
+only for loopback hosts. SQL migrations under `data/migrations/` are embedded
+and applied by `daisy-server` at startup;
 the integration-test harness applies the same migrations before exercising the
 API. The example issuer values are placeholders, not credentials.
 

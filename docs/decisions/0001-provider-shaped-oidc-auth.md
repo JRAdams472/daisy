@@ -29,3 +29,5 @@ The N3 configuration requires the issuer, audience, and JWKS URL explicitly. OID
 - User identity remains provider-portable because the database key is issuer + subject rather than email.
 - Email/display name are mutable profile hints, not authorization keys.
 - JWKS keys are cached briefly and unknown key ids trigger a refresh; key-fetch failure fails authentication closed.
+- Production OIDC issuer/JWKS endpoints must use HTTPS; plain HTTP is limited to loopback development configuration.
+- JWKS retrieval uses bounded responses and does not follow redirects; key endpoints must respond directly.

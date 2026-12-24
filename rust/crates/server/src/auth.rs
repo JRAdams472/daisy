@@ -166,6 +166,7 @@ impl OidcVerifier {
             client: reqwest::Client::builder()
                 .connect_timeout(Duration::from_secs(3))
                 .timeout(Duration::from_secs(5))
+                .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .expect("JWKS HTTP client configuration must be valid"),
             issuer: issuer.into(),
