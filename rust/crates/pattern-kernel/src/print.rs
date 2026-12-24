@@ -4,6 +4,7 @@ use crate::render::{RenderedPattern, RenderedPiece};
 use pattern_schema::PatternDefinition;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use ts_rs::TS;
 
 const PIECE_NAME_SIZE_MM: f64 = 4.0;
 const PIECE_CUT_SIZE_MM: f64 = 3.0;
@@ -15,9 +16,11 @@ pub const PACK_GAP_MM: f64 = 15.0;
 pub const DEFAULT_MARGIN_MM: f64 = 5.0;
 pub const DEFAULT_OVERLAP_MM: f64 = 10.0;
 pub const A0_MARGIN_MM: f64 = 10.0;
+pub const MAX_PRINT_TILES: usize = 500;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum PrintStyle {
     Outline,
     Dash,
@@ -26,7 +29,7 @@ pub enum PrintStyle {
     Label,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "kind",
     rename_all = "lowercase",
@@ -60,8 +63,9 @@ pub enum PrintPrimitive {
     },
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct BoundsMm {
     pub min_x: f64,
     pub min_y: f64,
@@ -69,8 +73,9 @@ pub struct BoundsMm {
     pub max_y: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PrintableContent {
     pub primitives: Vec<PrintPrimitive>,
     pub bounds_mm: BoundsMm,
@@ -78,22 +83,25 @@ pub struct PrintableContent {
     pub piece_spans: Option<Vec<PrintSpan>>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct PrintSpan {
     pub start: usize,
     pub end: usize,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum PageFormat {
     A0,
     A4,
     Letter,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PageSpec {
     pub width_mm: f64,
     pub height_mm: f64,
@@ -116,8 +124,9 @@ pub fn page_spec(format: PageFormat) -> PageSpec {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct Tile {
     pub row: usize,
     pub col: usize,
@@ -762,6 +771,12 @@ pub fn compute_tiles(
     let content_h = (bounds_mm.max_y - bounds_mm.min_y).max(0.0);
     let cols = ((content_w - overlap_mm) / step_x).ceil().max(1.0) as usize;
     let rows = ((content_h - overlap_mm) / step_y).ceil().max(1.0) as usize;
+    if cols.saturating_mul(rows) > MAX_PRINT_TILES {
+        return Err(KernelError::validation(format!(
+            "Print layout requires {}×{} tiles, exceeding the {}-tile safety limit",
+            rows, cols, MAX_PRINT_TILES
+        )));
+    }
     let mut tiles = Vec::new();
     for row in 0..rows {
         for col in 0..cols {
@@ -791,7 +806,9 @@ pub fn tile_label(row: usize, col: usize) -> String {
     format!("{letters}{}", col + 1)
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum A0Orientation {
     Portrait,
     Landscape,

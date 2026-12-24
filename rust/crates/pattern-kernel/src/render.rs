@@ -8,9 +8,11 @@ use crate::pieces::{
 use pattern_schema::{EdgeRef, NotchStyle, PatternDefinition};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use ts_rs::TS;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedEdge {
     pub is_curve: bool,
     pub point_names: Vec<String>,
@@ -20,15 +22,17 @@ pub struct RenderedEdge {
     pub end: Vec2,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedBoundaryEdge {
     pub allowance_mm: f64,
     pub edge: RenderedEdge,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedGrainline {
     pub from: String,
     pub to: String,
@@ -36,32 +40,36 @@ pub struct RenderedGrainline {
     pub b: Vec2,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedNotch {
     pub point: String,
     pub style: NotchStyle,
     pub frame: Option<BoundaryPointFrame>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedDartSegment {
     pub name: String,
     pub a: Vec2,
     pub b: Vec2,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedDrillHole {
     pub center: String,
     pub radius_mm: f64,
     pub position: Vec2,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedPiece {
     pub id: String,
     pub name: String,
@@ -79,8 +87,9 @@ pub struct RenderedPiece {
     pub entity_names: BTreeSet<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct RenderedPattern {
     pub parameters: BTreeMap<String, f64>,
     pub points: BTreeMap<String, Vec2>,

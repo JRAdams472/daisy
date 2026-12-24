@@ -37,15 +37,33 @@ format is `docs/pattern-schema-v0.md`.
   enforce the coverage floor
 - `cargo audit --deny warnings` — scan `Cargo.lock` against the RustSec
   advisory database and fail on vulnerabilities or warnings
+- `cd clients/web && npm ci` — install pinned web dependencies
+- `cd clients/web && npm run dev` — build the WASM kernel, sync starter
+  patterns, and start the Vite dev server
+- `cd clients/web && npm test` — run web unit/integration tests once
+- `cd clients/web && npm run test:coverage` — write client coverage to
+  `clients/web/coverage/lcov.info`
+- `node tools/covercheck.mjs clients/web/coverage/lcov.info -floor 80 -goal 90` —
+  enforce the client coverage floor from the repository root
+- `cd clients/web && npm run build` — typecheck and production-build the web
+  client and WASM kernel
+- `cd clients/web && npm audit --audit-level=high` — audit npm dependencies
+- `cd clients/web && npm run capture:evidence` — capture synthetic browser
+  screenshots and PDF evidence against a running local dev server
 - `docker run --name daisy-postgres --rm -d -e POSTGRES_USER=daisy -e POSTGRES_PASSWORD=daisy_dev_password -e POSTGRES_DB=daisy -p 55432:5432 postgres:16-alpine` —
   start disposable local Postgres for backend work
 - `DAISY_TEST_DATABASE_URL=postgres://daisy:daisy_dev_password@127.0.0.1:55432/daisy cargo test -p daisy-server` —
   run backend integration tests against local Postgres
 - Backend runtime configuration: `DAISY_DATABASE_URL`, `DAISY_OIDC_ISSUER`,
-  `DAISY_OIDC_AUDIENCE`, `DAISY_OIDC_JWKS_URL`, and issuer-scoped
-  `DAISY_ADMIN_IDENTITIES` entries in `issuer|subject` form. `daisy-server`
+  `DAISY_OIDC_AUDIENCE`, `DAISY_OIDC_JWKS_URL`, issuer-scoped
+  `DAISY_ADMIN_IDENTITIES` entries in `issuer|subject` form, and optional
+  exact-origin `DAISY_CORS_ORIGINS` for browser clients. `daisy-server`
   applies embedded migrations at startup and fails closed if required auth or
-  database settings are absent.
+  database settings are absent. CORS is disabled when no origins are configured
+  and wildcard credentialed access is never allowed.
+- Web runtime configuration: copy `clients/web/.env.example` to
+  `clients/web/.env.local` and set the public OIDC client values. Tokens must
+  never be logged or committed.
 
 ## Proof of completion (required before approval)
 
@@ -108,8 +126,9 @@ A major stage is not complete until this comment exists.
 - `rust/crates/pattern-schema/` — serde schema types and `ts-rs` exports
 - `rust/crates/pattern-kernel/` — evaluator and geometry kernel (N1 onward)
 - `rust/crates/server/` — axum/sqlx backend service: auth, pattern CRUD, lifecycle review, and edit proposals
-- `clients/web/` — future React/TypeScript client; generated schema bindings
-  live in `src/types/generated/`
+- `clients/web/` — React/TypeScript/Vite drafting client; generated schema
+  bindings live in `src/types/generated/` and generated wasm-pack output in
+  `src/kernel-wasm/` is intentionally untracked
 - `data/patterns/` — canonical schema-v0 pattern definitions (N2 onward)
 - `data/migrations/` — database migrations (N3 onward)
 - `docs/specification.md` — system specification and phase plan
@@ -138,4 +157,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 — Foundation, N1 — Kernel port, N2 — Definitions, and N3 — Backend are merged. N4 — Web client is next.
+N0 — Foundation, N1 — Kernel port, N2 — Definitions, and N3 — Backend are merged. N4 — Web client is in progress. See GitHub issue #14.

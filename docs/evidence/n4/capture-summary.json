@@ -1,0 +1,34 @@
+{
+  "capturedAt": "2026-12-24T21:00:59.499Z",
+  "screenshots": [
+    {
+      "file": "target\\n4-evidence\\01-board-library-signed-out.png",
+      "bytes": 242688
+    },
+    {
+      "file": "target\\n4-evidence\\02-measurement-editing.png",
+      "bytes": 241347
+    },
+    {
+      "file": "target\\n4-evidence\\03-print-export.png",
+      "bytes": 241357
+    },
+    {
+      "file": "target\\n4-evidence\\04-alteration-mode.png",
+      "bytes": 246600
+    },
+    {
+      "file": "target\\n4-evidence\\05-mobile-layout.png",
+      "bytes": 68852
+    },
+    {
+      "file": "target\\n4-evidence\\06-error-state.png",
+      "bytes": 122733
+    }
+  ],
+  "browserDownloadedPdf": {
+    "file": "target\\n4-evidence\\downloads\\daisy-pattern-a4.pdf",
+    "bytes": 85381,
+    "pages": 21
+  }
+}

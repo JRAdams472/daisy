@@ -6,18 +6,21 @@ use crate::geometry::{
 use pattern_schema::{EdgeRef, PatternDefinition};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use ts_rs::TS;
 
 const MAX_EVALUATION_DEPTH: usize = 256;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum UnitSystem {
     Metric,
     Imperial,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
+#[ts(export)]
 pub struct EvaluationOptions {
     pub units: UnitSystem,
     pub overrides: BTreeMap<String, f64>,
@@ -34,7 +37,8 @@ impl Default for EvaluationOptions {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Evaluation {
     pub parameters: BTreeMap<String, f64>,
     pub points: BTreeMap<String, Vec2>,

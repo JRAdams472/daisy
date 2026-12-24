@@ -1,9 +1,9 @@
 use pattern_kernel::evaluate::{evaluate_pattern, EvaluationOptions};
 use pattern_kernel::geometry::Vec2;
 use pattern_kernel::print::{
-    a0_orientation, compute_bounds, compute_tiles, content_size_mm, pack_for_print, tile_label,
-    A0Orientation, BoundsMm, PageFormat, PrintPrimitive, PrintableContent, DEFAULT_MARGIN_MM,
-    DEFAULT_OVERLAP_MM,
+    a0_orientation, compute_bounds, compute_tiles, content_size_mm, pack_for_print, page_spec,
+    tile_label, A0Orientation, BoundsMm, PageFormat, PrintPrimitive, PrintableContent,
+    DEFAULT_MARGIN_MM, DEFAULT_OVERLAP_MM,
 };
 use pattern_kernel::render::render_pattern;
 use pattern_schema::PatternDefinition;
@@ -209,6 +209,9 @@ fn kernel_work_json_evaluates_renders_and_packs_in_one_bulk_result() {
 fn kernel_work_json_rejects_invalid_requests_and_pieceless_print_has_no_spans() {
     let error = pattern_kernel::api::perform_kernel_work_json("{").unwrap_err();
     assert!(error.contains("invalid kernel work request"));
+    let oversized = " ".repeat(pattern_kernel::api::MAX_KERNEL_WORK_JSON_BYTES + 1);
+    let error = pattern_kernel::api::perform_kernel_work_json(&oversized).unwrap_err();
+    assert!(error.contains("too large"));
 
     let mut definition = skirt_definition();
     definition.pieces.clear();
@@ -224,6 +227,23 @@ fn kernel_work_json_rejects_invalid_requests_and_pieceless_print_has_no_spans() 
         pattern_kernel::api::perform_kernel_work_json(&request.to_string()).unwrap();
     let response: serde_json::Value = serde_json::from_str(&response_json).unwrap();
     assert!(response["print"]["content"]["pieceSpans"].is_null());
+}
+
+#[test]
+fn tiled_print_rejects_oversized_tile_counts() {
+    let error = compute_tiles(
+        pattern_kernel::print::BoundsMm {
+            min_x: 0.0,
+            min_y: 0.0,
+            max_x: 5000.0,
+            max_y: 5000.0,
+        },
+        page_spec(PageFormat::A4),
+        DEFAULT_MARGIN_MM,
+        DEFAULT_OVERLAP_MM,
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("safety limit"));
 }
 
 #[test]

@@ -7,20 +7,24 @@ use crate::geometry::{
 use pattern_schema::{EdgeRef, PatternDefinition, Piece};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use ts_rs::TS;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct SegmentGeometry {
     pub a: Vec2,
     pub b: Vec2,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct SeamAllowanceBoundary {
     pub segments: Vec<SegmentGeometry>,
     pub curves: Vec<Cubic>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct EdgePath {
     pub is_curve: bool,
     pub polyline: Vec<Vec2>,
@@ -32,7 +36,8 @@ pub struct EdgePath {
     pub point_names: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct BoundaryPointFrame {
     pub pos: Vec2,
     pub tangent: Vec2,

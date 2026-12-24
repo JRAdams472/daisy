@@ -60,3 +60,41 @@ jobs:
         run: node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
       - name: RustSec dependency audit
         run: cargo audit --deny warnings
+
+  web:
+    name: Web — build, tests, coverage, npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: clients/web/package-lock.json
+      - name: Install WebAssembly target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Install dependencies
+        working-directory: clients/web
+        run: npm ci
+      - name: Build web client and Rust WASM kernel
+        working-directory: clients/web
+        run: npm run build
+      - name: Web tests
+        working-directory: clients/web
+        run: npm test
+      - name: Web coverage
+        working-directory: clients/web
+        run: npm run test:coverage
+      - name: Upload web coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-lcov
+          path: clients/web/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
+      - name: Web coverage floor
+        run: node tools/covercheck.mjs clients/web/coverage/lcov.info -floor 80 -goal 90
+      - name: npm dependency audit
+        working-directory: clients/web
+        run: npm audit --audit-level=high

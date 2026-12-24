@@ -52,6 +52,10 @@ function normalizePath(rawPath) {
     const index = path.lastIndexOf(marker);
     if (index !== -1) return path.slice(index + 1);
   }
+  // Vitest writes client paths relative to clients/web rather than the repo.
+  // Anchor those paths so the web client is measured as one code area and can
+  // be merged with Rust coverage without colliding with unrelated src roots.
+  if (path.startsWith("src/")) return `clients/web/${path}`;
   return path;
 }
 

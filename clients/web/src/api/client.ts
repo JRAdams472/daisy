@@ -1,0 +1,115 @@
+import type { PatternDefinition } from '../types';
+
+export interface PatternResponse {
+  id: number;
+  authorUserId: number;
+  ownerUserId: number | null;
+  status: string;
+  name: string;
+  definition: PatternDefinition;
+  rejectReason: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedByUserId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MeResponse {
+  id: number;
+  issuer: string;
+  subject: string;
+  isAdmin: boolean;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export interface DaisyApiClient {
+  me(): Promise<MeResponse>;
+  listPatterns(): Promise<PatternResponse[]>;
+  getPattern(id: number): Promise<PatternResponse>;
+  createPattern(definition: PatternDefinition): Promise<PatternResponse>;
+  updatePattern(id: number, definition: PatternDefinition): Promise<PatternResponse>;
+  deletePattern(id: number): Promise<void>;
+}
+
+function normalizeBaseUrl(baseUrl: string): string {
+  if (!baseUrl.trim()) throw new Error('Daisy API URL is not configured');
+  return baseUrl.replace(/\/+$/, '');
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
+}
+
+export function validateApiBaseUrl(baseUrl: string): void {
+  let url: URL;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new Error('Daisy API URL is not a valid absolute URL');
+  }
+  if (url.username || url.password) throw new Error('Daisy API URL must not contain credentials');
+  if (url.search || url.hash) throw new Error('Daisy API URL must not contain a query or fragment');
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopbackHostname(url.hostname))) {
+    throw new Error('Daisy API URL must use HTTPS outside loopback development');
+  }
+}
+
+async function errorMessage(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as unknown;
+    if (typeof body === 'object' && body !== null) {
+      const record = body as Record<string, unknown>;
+      if (typeof record.error === 'string') return record.error;
+      if (typeof record.message === 'string') return record.message;
+    }
+  } catch {
+    // Fall through to status text.
+  }
+  return response.statusText || `HTTP ${response.status}`;
+}
+
+/**
+ * Authenticated API client. The bearer token is attached only when the request
+ * origin is exactly the configured Daisy API origin; it is never sent to a
+ * third-party or logged.
+ */
+export function createApiClient(baseUrlInput: string, getAccessToken: () => Promise<string | null>): DaisyApiClient {
+  const baseUrl = normalizeBaseUrl(baseUrlInput);
+  validateApiBaseUrl(baseUrl);
+  const apiOrigin = new URL(baseUrl, window.location.origin).origin;
+
+  async function request<T>(path: string, init: RequestInit = {}, expectEmpty = false): Promise<T> {
+    const url = new URL(`${baseUrl}${path}`, window.location.origin);
+    const headers = new Headers(init.headers);
+    if (init.body !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/json');
+    if (url.origin === apiOrigin) {
+      const token = await getAccessToken();
+      if (!token) throw new ApiError(401, 'Sign in is required');
+      headers.set('authorization', `Bearer ${token}`);
+    }
+    const response = await fetch(url, { ...init, headers });
+    if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
+    if (expectEmpty || response.status === 204) return undefined as T;
+    return (await response.json()) as T;
+  }
+
+  return {
+    me: () => request<MeResponse>('/auth/me'),
+    listPatterns: () => request<PatternResponse[]>('/patterns'),
+    getPattern: (id) => request<PatternResponse>(`/patterns/${id}`),
+    createPattern: (definition) => request<PatternResponse>('/patterns', { method: 'POST', body: JSON.stringify({ definition }) }),
+    updatePattern: (id, definition) =>
+      request<PatternResponse>(`/patterns/${id}`, { method: 'PATCH', body: JSON.stringify({ definition }) }),
+    deletePattern: (id) => request<void>(`/patterns/${id}`, { method: 'DELETE' }, true),
+  };
+}
