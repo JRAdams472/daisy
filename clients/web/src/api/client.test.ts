@@ -18,6 +18,14 @@ describe('authenticated API client', () => {
     expect(calls[0].url).toBe('http://127.0.0.1:3000/patterns');
   });
 
+  it('sets an abort signal for bounded API requests', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([]), { status: 200 })));
+    const client = createApiClient('http://127.0.0.1:3000', async () => 'token');
+    await client.listPatterns();
+    const init = vi.mocked(fetch).mock.calls[0][1];
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it('creates, updates, reads, and deletes private patterns', async () => {
     const seen: Array<{ method: string; url: string; body: string | null; authorization: string | null }> = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -35,6 +43,19 @@ describe('authenticated API client', () => {
     expect(seen.map((call) => call.method)).toEqual(['POST', 'PATCH', 'GET', 'DELETE']);
     expect(seen.every((call) => call.authorization === 'Bearer token')).toBe(true);
     expect(seen[0].body).toContain('Untitled pattern');
+  });
+
+  it('turns aborted slow requests into controlled timeout errors', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    })));
+    const client = createApiClient('http://127.0.0.1:3000', async () => 'token');
+    const pending = client.listPatterns();
+    const assertion = expect(pending).rejects.toThrow(/timed out/i);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await assertion;
+    vi.useRealTimers();
   });
 
   it('rejects credentialed, malformed, and non-loopback plain-HTTP API URLs', () => {

@@ -97,7 +97,17 @@ export function createApiClient(baseUrlInput: string, getAccessToken: () => Prom
       if (!token) throw new ApiError(401, 'Sign in is required');
       headers.set('authorization', `Bearer ${token}`);
     }
-    const response = await fetch(url, { ...init, headers });
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, headers, signal: controller.signal });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw new ApiError(408, 'Daisy API request timed out');
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
     if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
     if (expectEmpty || response.status === 204) return undefined as T;
     return (await response.json()) as T;
