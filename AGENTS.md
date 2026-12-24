@@ -37,6 +37,15 @@ format is `docs/pattern-schema-v0.md`.
   enforce the coverage floor
 - `cargo audit --deny warnings` — scan `Cargo.lock` against the RustSec
   advisory database and fail on vulnerabilities or warnings
+- `docker run --name daisy-postgres --rm -d -e POSTGRES_USER=daisy -e POSTGRES_PASSWORD=daisy_dev_password -e POSTGRES_DB=daisy -p 55432:5432 postgres:16-alpine` —
+  start disposable local Postgres for backend work
+- `DAISY_TEST_DATABASE_URL=postgres://daisy:daisy_dev_password@127.0.0.1:55432/daisy cargo test -p daisy-server` —
+  run backend integration tests against local Postgres
+- Backend runtime configuration: `DAISY_DATABASE_URL`, `DAISY_OIDC_ISSUER`,
+  `DAISY_OIDC_AUDIENCE`, `DAISY_OIDC_JWKS_URL`, and issuer-scoped
+  `DAISY_ADMIN_IDENTITIES` entries in `issuer|subject` form. `daisy-server`
+  applies embedded migrations at startup and fails closed if required auth or
+  database settings are absent.
 
 ## Proof of completion (required before approval)
 
@@ -129,4 +138,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 — Foundation, N1 — Kernel port, and N2 — Definitions are merged. N3 — Backend is the next planned phase.
+N0 — Foundation, N1 — Kernel port, and N2 — Definitions are merged. N3 — Backend is in progress. See GitHub issue #11.
