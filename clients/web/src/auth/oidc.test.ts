@@ -114,6 +114,18 @@ describe('DaisyAuth browser token behavior', () => {
     expect(manager.signinSilent).toHaveBeenCalledTimes(2);
   });
 
+
+  it('shares one callback completion across strict-mode effect invocations', async () => {
+    const auth = new DaisyAuth(config());
+    const manager = managerState.instances[0];
+    manager.user = { expired: false, access_token: 'token-current', profile: { sub: 'subject' } };
+    window.history.replaceState({}, '', 'http://localhost:3000/auth/callback?code=abc&state=xyz');
+    const [first, second] = await Promise.all([auth.completeSignIn(), auth.completeSignIn()]);
+    expect(first).toEqual(expect.objectContaining({ access_token: 'token-current' }));
+    expect(second).toEqual(expect.objectContaining({ access_token: 'token-current' }));
+    expect(manager.signinRedirectCallback).toHaveBeenCalledTimes(1);
+  });
+
   it('falls back to local sign-out when provider logout is unsupported', async () => {
     const auth = new DaisyAuth(config());
     const manager = managerState.instances[0];

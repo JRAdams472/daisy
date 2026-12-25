@@ -1196,6 +1196,27 @@ async fn cors_is_exact_origin_opt_in_and_never_wildcard() {
         .client
         .request(
             reqwest::Method::OPTIONS,
+            format!("{}/patterns/1/delta", app.base_url),
+        )
+        .header(ORIGIN, allowed)
+        .header(ACCESS_CONTROL_REQUEST_METHOD, "PUT")
+        .header(
+            ACCESS_CONTROL_REQUEST_HEADERS,
+            "authorization, content-type",
+        )
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_success());
+    assert_eq!(
+        response.headers().get(ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+        allowed
+    );
+
+    let response = app
+        .client
+        .request(
+            reqwest::Method::OPTIONS,
             format!("{}/auth/me", app.base_url),
         )
         .header(ORIGIN, "https://evil.example.test")
@@ -1208,4 +1229,234 @@ async fn cors_is_exact_origin_opt_in_and_never_wildcard() {
         .headers()
         .get(ACCESS_CONTROL_ALLOW_ORIGIN)
         .is_none());
+}
+
+#[tokio::test]
+async fn canonical_deltas_validate_isolate_rebase_and_become_stale_end_to_end() {
+    let app = spawn_app().await;
+    let author_token = token(&app, "delta-author");
+    let second_token = token(&app, "delta-second-user");
+    let admin_token = token(&app, ADMIN_SUBJECT);
+
+    let created = create_pattern(&app, &author_token, &unique_name("delta-target")).await;
+    let pattern_id = created["id"].as_i64().unwrap();
+    let delta_payload = serde_json::json!({
+        "pointDeltas": {
+            "CB Waist": { "x": 3.5, "y": -2.0 },
+            "Front Side Waist": { "x": -4.0, "y": 1.25 }
+        }
+    });
+    for stage in ["private", "pending"] {
+        for (token, expected) in [
+            (&author_token, StatusCode::CONFLICT),
+            (&second_token, StatusCode::NOT_FOUND),
+        ] {
+            let response = app
+                .client
+                .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+                .header("authorization", auth(token))
+                .json(&delta_payload)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status(), expected, "{stage} target delta status");
+        }
+        if stage == "private" {
+            submit_pattern(&app, &author_token, pattern_id).await;
+        }
+    }
+    approve_submission(&app, &admin_token, pattern_id).await;
+
+    let unknown = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .json(&serde_json::json!({
+            "pointDeltas": { "Missing Point": { "x": 1.0, "y": 0.0 } }
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unknown.status(), StatusCode::BAD_REQUEST);
+
+    let excessive = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .json(&serde_json::json!({
+            "pointDeltas": { "CB Waist": { "x": 1000.1, "y": 0.0 } }
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(excessive.status(), StatusCode::BAD_REQUEST);
+
+    let nonfinite = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .header("content-type", "application/json")
+        .body(r#"{"pointDeltas":{"CB Waist":{"x":1e999,"y":0}}}"#)
+        .send()
+        .await
+        .unwrap();
+    assert!(nonfinite.status().is_client_error());
+    let malformed = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .json(&serde_json::json!({
+            "pointDeltas": { "CB Waist": { "x": "large", "y": 0.0 } }
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert!(malformed.status().is_client_error());
+
+    let mut oversized = serde_json::Map::new();
+    for index in 0..257 {
+        oversized.insert(
+            format!("Synthetic Point {index}"),
+            serde_json::json!({ "x": 1.0, "y": 0.0 }),
+        );
+    }
+    let too_many = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .json(&serde_json::json!({ "pointDeltas": Value::Object(oversized) }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(too_many.status(), StatusCode::BAD_REQUEST);
+
+    let oversized_body = format!("{{\"pointDeltas\":{{}}}}{}", " ".repeat(1024 * 1024));
+    let too_large = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .header("content-type", "application/json")
+        .body(oversized_body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(too_large.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    let put = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .json(&delta_payload)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(put.status(), StatusCode::OK);
+    let stored: Value = put.json().await.unwrap();
+    assert_eq!(stored["stale"], false);
+    assert_eq!(stored["pointDeltas"]["CB Waist"]["x"], 3.5);
+    assert_eq!(stored["pointDeltas"]["Front Side Waist"]["y"], 1.25);
+
+    let author_read = app
+        .client
+        .get(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&author_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(author_read.status(), StatusCode::NOT_FOUND);
+    let second_read = app
+        .client
+        .get(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(second_read.status(), StatusCode::OK);
+
+    let mut proposal_payload = skirt_definition(&unique_name("delta-proposal"));
+    proposal_payload
+        .parameters
+        .get_mut("waistEase")
+        .unwrap()
+        .default_mm = Some(33.0);
+    let proposal_response = app
+        .client
+        .post(format!("{}/patterns/{pattern_id}/proposals", app.base_url))
+        .header("authorization", auth(&second_token))
+        .json(&serde_json::json!({ "definition": proposal_payload.clone() }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(proposal_response.status(), StatusCode::CREATED);
+    let proposal_id = proposal_response.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let approve = app
+        .client
+        .post(format!(
+            "{}/admin/proposals/{proposal_id}/approve",
+            app.base_url
+        ))
+        .header("authorization", auth(&admin_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(approve.status(), StatusCode::OK);
+
+    let updated: Value = app
+        .client
+        .get(format!("{}/patterns/{pattern_id}", app.base_url))
+        .header("authorization", auth(&second_token))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        updated["definition"]["parameters"]["waistEase"]["defaultMm"],
+        33.0
+    );
+    assert_eq!(
+        updated["definition"]["meta"]["name"],
+        proposal_payload.meta.name
+    );
+
+    let stale_read = app
+        .client
+        .get(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stale_read.status(), StatusCode::OK);
+    assert_eq!(stale_read.json::<Value>().await.unwrap()["stale"], true);
+
+    let refresh = app
+        .client
+        .put(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .json(&delta_payload)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(refresh.status(), StatusCode::OK);
+    assert_eq!(refresh.json::<Value>().await.unwrap()["stale"], false);
+
+    let delete = app
+        .client
+        .delete(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(delete.status(), StatusCode::NO_CONTENT);
+    let missing = app
+        .client
+        .get(format!("{}/patterns/{pattern_id}/delta", app.base_url))
+        .header("authorization", auth(&second_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }

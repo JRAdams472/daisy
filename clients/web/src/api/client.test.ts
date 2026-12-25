@@ -45,6 +45,60 @@ describe('authenticated API client', () => {
     expect(seen[0].body).toContain('Untitled pattern');
   });
 
+
+  it('serializes lifecycle, proposal, admin review, and delta requests', async () => {
+    const seen: Array<{ method: string; url: string; body: string | null }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push({ method: init?.method ?? 'GET', url: String(input), body: typeof init?.body === 'string' ? init.body : null });
+      if ((init?.method ?? 'GET') === 'DELETE') return new Response(null, { status: 204 });
+      if (String(input).endsWith('/submissions') || String(input).endsWith('/proposals')) {
+        return new Response(JSON.stringify([]), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ id: 7 }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    const client = createApiClient('http://127.0.0.1:3000', async () => 'token');
+    const definition = createBlankPattern();
+    await client.submitPattern(7);
+    await client.rescindPattern(7);
+    await client.createProposal(7, definition);
+    await client.listSubmissionQueue();
+    await client.approveSubmission(7);
+    await client.rejectSubmission(7, 'not ready');
+    await client.listProposalQueue();
+    await client.approveProposal(11);
+    await client.rejectProposal(11, 'not an improvement');
+    await client.getPatternDelta(7);
+    await client.putPatternDelta(7, { 'CB Waist': { x: 2, y: -1 } });
+    await client.deletePatternDelta(7);
+
+    expect(seen.map((call) => `${call.method} ${call.url.replace('http://127.0.0.1:3000', '')}`)).toEqual([
+      'POST /patterns/7/submit',
+      'POST /patterns/7/rescind',
+      'POST /patterns/7/proposals',
+      'GET /admin/submissions',
+      'POST /admin/submissions/7/approve',
+      'POST /admin/submissions/7/reject',
+      'GET /admin/proposals',
+      'POST /admin/proposals/11/approve',
+      'POST /admin/proposals/11/reject',
+      'GET /patterns/7/delta',
+      'PUT /patterns/7/delta',
+      'DELETE /patterns/7/delta',
+    ]);
+    expect(seen[5].body).toBe(JSON.stringify({ reason: 'not ready' }));
+    expect(seen[8].body).toBe(JSON.stringify({ reason: 'not an improvement' }));
+    expect(seen[10].body).toBe(JSON.stringify({ pointDeltas: { 'CB Waist': { x: 2, y: -1 } } }));
+  });
+
+  it('treats a missing alteration overlay as empty but preserves other delta errors', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'alteration overlay not found' }), { status: 404 })));
+    const client = createApiClient('http://127.0.0.1:3000', async () => 'token');
+    await expect(client.getPatternDelta(7)).resolves.toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'validation failed' }), { status: 409 })));
+    await expect(client.getPatternDelta(7)).rejects.toThrow('validation failed');
+  });
+
   it('turns aborted slow requests into controlled timeout errors', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise((_resolve, reject) => {

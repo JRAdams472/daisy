@@ -52,6 +52,10 @@ format is `docs/pattern-schema-v0.md`.
 - `cd clients/web && npm audit --audit-level=high` - audit npm dependencies
 - `cd clients/web && npm run capture:evidence` - capture synthetic browser
   screenshots and PDF evidence against a running local dev server
+- `cd clients/web && npm run capture:sharing-evidence` - start isolated mock
+  OIDC/backend/browser services and capture the synthetic sharing workflow into
+  `target/n5-evidence/`; use `DAISY_EVIDENCE_DATABASE_URL` for a disposable
+  database when repeating it
 - `docker run --name daisy-postgres --rm -d -e POSTGRES_USER=daisy -e POSTGRES_PASSWORD=daisy_dev_password -e POSTGRES_DB=daisy -p 55432:5432 postgres:16-alpine` -
   start disposable local Postgres for backend work
 - `DAISY_TEST_DATABASE_URL=postgres://daisy:daisy_dev_password@127.0.0.1:55432/daisy cargo test -p daisy-server` -
@@ -66,6 +70,15 @@ format is `docs/pattern-schema-v0.md`.
 - Web runtime configuration: copy `clients/web/.env.example` to
   `clients/web/.env.local` and set the public OIDC client values. Tokens must
   never be logged or committed.
+- Sharing behavior: approved canonical patterns support owner-scoped
+  `GET/PUT/DELETE /patterns/{id}/delta` overlays. Deltas are post-evaluation
+  point offsets, validate target points and finite bounded millimetre values,
+  store the canonical `updated_at` base, and become stale after canonical edit
+  approval. Explicit PUT rebases; DELETE discards. Private/pending targets are
+  rejected. The additive `pattern_deltas` migration uses cascading foreign
+  keys, a JSONB object check, unique `(pattern_id, user_id)` ownership, and
+  lookup indexes. Admin submission/proposal queues are oldest-first, admin-only,
+  and require bounded non-empty rejection reasons.
 
 ## Proof of completion (required before approval)
 
@@ -159,4 +172,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, and N4 - Web client are merged. N5 - Sharing workflows is next.
+N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, and N4 - Web client are merged. N5 - Sharing workflows is in progress. See GitHub issue #18.

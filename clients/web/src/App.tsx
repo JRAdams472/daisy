@@ -22,7 +22,7 @@ import {
   saveAutosaveProject,
   serializeProjectEnvelope,
 } from './project/envelope';
-import { createApiClient, DaisyApiClient, validateApiBaseUrl } from './api/client';
+import { createApiClient, DaisyApiClient, DeltaResponse, PatternResponse, validateApiBaseUrl } from './api/client';
 import { DaisyAuth, loadOidcConfig, oidcConfigProblems } from './auth/oidc';
 
 interface BootState {
@@ -91,11 +91,13 @@ export function App() {
   const [activeProfileId, setActiveProfileId] = useState('profile-default');
   const [activeLayer, setActiveLayer] = useState('main');
   const [serverPatternId, setServerPatternId] = useState<number | null>(null);
+  const [serverPattern, setServerPattern] = useState<PatternResponse | null>(null);
+  const [serverDelta, setServerDelta] = useState<DeltaResponse | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [projectMessage, setProjectMessage] = useState<string | null>(null);
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
-  const [authState, setAuthState] = useState({ configured: false, signedIn: false, loading: true, error: null as string | null, subject: null as string | null });
+  const [authState, setAuthState] = useState({ configured: false, signedIn: false, loading: true, error: null as string | null, subject: null as string | null, isAdmin: false });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const snapshot = history.present;
@@ -167,12 +169,12 @@ export function App() {
 
   useEffect(() => {
     if (!oidcConfig) {
-      setAuthState({ configured: false, signedIn: false, loading: false, error: null, subject: null });
+      setAuthState({ configured: false, signedIn: false, loading: false, error: null, subject: null, isAdmin: false });
       return;
     }
     const problems = oidcConfigProblems(oidcConfig);
     if (problems.length > 0 || !authRef.current) {
-      setAuthState({ configured: true, signedIn: false, loading: false, error: problems.join('; ') || 'OIDC is not configured correctly', subject: null });
+      setAuthState({ configured: true, signedIn: false, loading: false, error: problems.join('; ') || 'OIDC is not configured correctly', subject: null, isAdmin: false });
       return;
     }
     let cancelled = false;
@@ -181,16 +183,40 @@ export function App() {
         await authRef.current!.completeSignIn();
         const user = await authRef.current!.currentUser();
         if (!cancelled) {
-          setAuthState({ configured: true, signedIn: !!user, loading: false, error: authRef.current!.silentRenewError(), subject: user?.profile.sub ?? null });
+          setAuthState({ configured: true, signedIn: !!user, loading: false, error: authRef.current!.silentRenewError(), subject: user?.profile.sub ?? null, isAdmin: false });
         }
       } catch (error) {
-        if (!cancelled) setAuthState({ configured: true, signedIn: false, loading: false, error: error instanceof Error ? error.message : String(error), subject: null });
+        if (!cancelled) setAuthState({ configured: true, signedIn: false, loading: false, error: error instanceof Error ? error.message : String(error), subject: null, isAdmin: false });
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [oidcConfig]);
+
+  useEffect(() => {
+    if (!authState.signedIn || !apiRef.current) {
+      setAuthState((current) => (current.isAdmin ? { ...current, isAdmin: false } : current));
+      return;
+    }
+    let cancelled = false;
+    apiRef.current.me()
+      .then((user) => {
+        if (!cancelled) setAuthState((current) => ({ ...current, isAdmin: user.isAdmin }));
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setAuthState((current) => ({
+            ...current,
+            isAdmin: false,
+            error: error instanceof Error ? error.message : String(error),
+          }));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authState.signedIn]);
 
   useEffect(() => {
     if (profiles.length > 0) saveProfiles(profiles);
@@ -293,7 +319,13 @@ export function App() {
   }, [doRedo, doUndo]);
 
   const replacePattern = useCallback(
-    (definition: PatternDefinition, nextServerPatternId: number | null, deltas: Record<string, Vec2> = {}) => {
+    (
+      definition: PatternDefinition,
+      nextServerPatternId: number | null,
+      deltas: Record<string, Vec2> = {},
+      nextServerPattern: PatternResponse | null = null,
+      nextServerDelta: DeltaResponse | null = null,
+    ) => {
       const next = { definition, pointDeltas: deltas };
       const error = validateCandidate(next);
       if (error) throw new Error(error);
@@ -301,6 +333,8 @@ export function App() {
       setHistory(createHistory(next));
       setSelection([]);
       setServerPatternId(nextServerPatternId);
+      setServerPattern(nextServerPattern);
+      setServerDelta(nextServerDelta);
       setActiveLayer(activeLayerId(definition));
       setProfiles((current) => {
         const merged = current.length > 0 ? current.map((profile) => mergeProfileDefaults(definition, profile)) : [createDefaultProfile(definition)];
@@ -391,6 +425,7 @@ export function App() {
     loading: authState.loading,
     error: [authState.error, apiConfigError].filter(Boolean).join('; ') || null,
     subject: authState.subject,
+    isAdmin: authState.isAdmin,
     signIn: async () => {
       if (!authRef.current) throw new Error('OIDC is not configured');
       await authRef.current.signIn();
@@ -398,7 +433,7 @@ export function App() {
     signOut: async () => {
       if (!authRef.current) return;
       await authRef.current.signOut();
-      setAuthState((current) => ({ ...current, signedIn: false, subject: null }));
+      setAuthState((current) => ({ ...current, signedIn: false, subject: null, isAdmin: false }));
     },
   };
 
@@ -562,16 +597,28 @@ export function App() {
             auth={authControls}
             api={apiRef.current}
             currentDefinition={snapshot.definition}
+            currentPointDeltas={snapshot.pointDeltas}
             serverPatternId={serverPatternId}
-            onOpenServerPattern={(id, definition) => {
+            serverPattern={serverPattern}
+            serverDelta={serverDelta}
+            onOpenServerPattern={(pattern, pointDeltas, delta) => {
               try {
-                replacePattern(definition, id);
-                setProjectMessage('Library pattern opened');
+                replacePattern(pattern.definition, pattern.id, pointDeltas, pattern, delta);
+                setProjectMessage(pattern.ownerUserId === null ? 'Canonical pattern opened' : 'Private copy opened');
               } catch (error) {
                 setProjectMessage(error instanceof Error ? error.message : String(error));
               }
             }}
-            onServerPatternSaved={setServerPatternId}
+            onServerPatternSaved={(pattern) => {
+              setServerPatternId(pattern.id);
+              setServerPattern(pattern);
+              setServerDelta(null);
+            }}
+            onDeltaStateChange={setServerDelta}
+            onDiscardDeltas={() => {
+              commitSnapshot({ ...snapshot, pointDeltas: {} });
+              setServerDelta(null);
+            }}
           />
         </aside>
       </div>

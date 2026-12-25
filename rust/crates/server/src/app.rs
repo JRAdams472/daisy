@@ -271,6 +271,12 @@ pub fn build_router(state: AppState) -> Router {
         .route("/patterns/{id}/submit", post(patterns::submit_pattern))
         .route("/patterns/{id}/rescind", post(patterns::rescind_pattern))
         .route("/patterns/{id}/proposals", post(patterns::create_proposal))
+        .route(
+            "/patterns/{id}/delta",
+            get(patterns::get_pattern_delta)
+                .put(patterns::put_pattern_delta)
+                .delete(patterns::delete_pattern_delta),
+        )
         .route("/admin/submissions", get(patterns::list_submission_queue))
         .route(
             "/admin/submissions/{id}/approve",
@@ -296,6 +302,7 @@ pub fn build_router(state: AppState) -> Router {
         .allow_methods([
             Method::GET,
             Method::POST,
+            Method::PUT,
             Method::PATCH,
             Method::DELETE,
             Method::OPTIONS,

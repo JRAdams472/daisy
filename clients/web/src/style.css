@@ -383,6 +383,49 @@ input[type="checkbox"], input[type="radio"] { accent-color: #2f6690; }
 .status-approved { background: rgba(49,95,70,0.13); color: #315f46; }
 .status-private { background: rgba(47,102,144,0.13); color: #2f6690; }
 .status-pending { background: rgba(138,90,19,0.14); color: #8a5a13; }
+.canonical-workflow {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid rgba(49,95,70,0.18);
+  border-radius: 12px;
+  background: rgba(240,247,240,0.72);
+}
+.canonical-workflow h3, .admin-queues h3, .library-group h3, .library-group h4 { margin: 0 0 6px; }
+.canonical-workflow p {
+  margin: 0;
+  color: #5d6248;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.delta-state-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  color: #4c654f;
+  font-size: 11px;
+  font-weight: 700;
+}
+.library-group { display: grid; gap: 8px; margin-top: 10px; }
+.library-group h3, .library-group h4 {
+  color: #6b5d48;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.admin-queues {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(75,62,42,0.14);
+}
+.review-item { background: #fffdf7; }
+.reject-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-top: 8px;
+}
+.reject-row input { min-width: 0; font-size: 11px; }
 
 @media (max-width: 1120px) {
   .workspace-grid { grid-template-columns: 250px minmax(360px, 1fr) 270px; }

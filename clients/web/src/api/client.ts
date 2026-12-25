@@ -1,4 +1,4 @@
-import type { PatternDefinition } from '../types';
+import type { PatternDefinition, Vec2 } from '../types';
 
 export interface PatternResponse {
   id: number;
@@ -22,6 +22,28 @@ export interface MeResponse {
   isAdmin: boolean;
 }
 
+export interface ProposalResponse {
+  id: number;
+  patternId: number;
+  proposerUserId: number;
+  definition: PatternDefinition;
+  status: string;
+  rejectReason: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewedByUserId: number | null;
+}
+
+export interface DeltaResponse {
+  id: number;
+  patternId: number;
+  pointDeltas: Record<string, Vec2>;
+  baseUpdatedAt: string;
+  stale: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -39,6 +61,18 @@ export interface DaisyApiClient {
   createPattern(definition: PatternDefinition): Promise<PatternResponse>;
   updatePattern(id: number, definition: PatternDefinition): Promise<PatternResponse>;
   deletePattern(id: number): Promise<void>;
+  submitPattern(id: number): Promise<PatternResponse>;
+  rescindPattern(id: number): Promise<PatternResponse>;
+  createProposal(id: number, definition: PatternDefinition): Promise<ProposalResponse>;
+  listSubmissionQueue(): Promise<PatternResponse[]>;
+  approveSubmission(id: number): Promise<PatternResponse>;
+  rejectSubmission(id: number, reason: string): Promise<PatternResponse>;
+  listProposalQueue(): Promise<ProposalResponse[]>;
+  approveProposal(id: number): Promise<ProposalResponse>;
+  rejectProposal(id: number, reason: string): Promise<ProposalResponse>;
+  getPatternDelta(id: number): Promise<DeltaResponse | null>;
+  putPatternDelta(id: number, pointDeltas: Record<string, Vec2>): Promise<DeltaResponse>;
+  deletePatternDelta(id: number): Promise<void>;
 }
 
 function normalizeBaseUrl(baseUrl: string): string {
@@ -121,5 +155,28 @@ export function createApiClient(baseUrlInput: string, getAccessToken: () => Prom
     updatePattern: (id, definition) =>
       request<PatternResponse>(`/patterns/${id}`, { method: 'PATCH', body: JSON.stringify({ definition }) }),
     deletePattern: (id) => request<void>(`/patterns/${id}`, { method: 'DELETE' }, true),
+    submitPattern: (id) => request<PatternResponse>(`/patterns/${id}/submit`, { method: 'POST' }),
+    rescindPattern: (id) => request<PatternResponse>(`/patterns/${id}/rescind`, { method: 'POST' }),
+    createProposal: (id, definition) =>
+      request<ProposalResponse>(`/patterns/${id}/proposals`, { method: 'POST', body: JSON.stringify({ definition }) }),
+    listSubmissionQueue: () => request<PatternResponse[]>('/admin/submissions'),
+    approveSubmission: (id) => request<PatternResponse>(`/admin/submissions/${id}/approve`, { method: 'POST' }),
+    rejectSubmission: (id, reason) =>
+      request<PatternResponse>(`/admin/submissions/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+    listProposalQueue: () => request<ProposalResponse[]>('/admin/proposals'),
+    approveProposal: (id) => request<ProposalResponse>(`/admin/proposals/${id}/approve`, { method: 'POST' }),
+    rejectProposal: (id, reason) =>
+      request<ProposalResponse>(`/admin/proposals/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+    getPatternDelta: async (id) => {
+      try {
+        return await request<DeltaResponse>(`/patterns/${id}/delta`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    putPatternDelta: (id, pointDeltas) =>
+      request<DeltaResponse>(`/patterns/${id}/delta`, { method: 'PUT', body: JSON.stringify({ pointDeltas }) }),
+    deletePatternDelta: (id) => request<void>(`/patterns/${id}/delta`, { method: 'DELETE' }, true),
   };
 }
