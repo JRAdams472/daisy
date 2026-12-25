@@ -172,4 +172,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, and N4 - Web client are merged. N5 - Sharing workflows is in progress. See GitHub issue #18.
+N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, N4 - Web client, and N5 - Sharing workflows are merged. N6 - Ops library port is next.
