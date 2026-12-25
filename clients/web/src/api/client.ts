@@ -1,10 +1,14 @@
 import type { PatternDefinition, Vec2 } from '../types';
 
-export interface PatternResponse {
+export interface ServerPatternReference {
   id: number;
-  authorUserId: number;
-  ownerUserId: number | null;
+  ownerUserId?: number | null;
   status: string;
+}
+
+export interface PatternResponse extends ServerPatternReference {
+  ownerUserId: number | null;
+  authorUserId: number;
   name: string;
   definition: PatternDefinition;
   rejectReason: string | null;
@@ -34,12 +38,15 @@ export interface ProposalResponse {
   reviewedByUserId: number | null;
 }
 
-export interface DeltaResponse {
+export interface ServerDeltaReference {
+  stale: boolean;
+}
+
+export interface DeltaResponse extends ServerDeltaReference {
   id: number;
   patternId: number;
   pointDeltas: Record<string, Vec2>;
   baseUpdatedAt: string;
-  stale: boolean;
   createdAt: string;
   updatedAt: string;
 }

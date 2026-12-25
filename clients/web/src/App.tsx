@@ -22,7 +22,7 @@ import {
   saveAutosaveProject,
   serializeProjectEnvelope,
 } from './project/envelope';
-import { createApiClient, DaisyApiClient, DeltaResponse, PatternResponse, validateApiBaseUrl } from './api/client';
+import { createApiClient, DaisyApiClient, ServerDeltaReference, ServerPatternReference, validateApiBaseUrl } from './api/client';
 import { DaisyAuth, loadOidcConfig, oidcConfigProblems } from './auth/oidc';
 
 interface BootState {
@@ -91,8 +91,8 @@ export function App() {
   const [activeProfileId, setActiveProfileId] = useState('profile-default');
   const [activeLayer, setActiveLayer] = useState('main');
   const [serverPatternId, setServerPatternId] = useState<number | null>(null);
-  const [serverPattern, setServerPattern] = useState<PatternResponse | null>(null);
-  const [serverDelta, setServerDelta] = useState<DeltaResponse | null>(null);
+  const [serverPattern, setServerPattern] = useState<ServerPatternReference | null>(null);
+  const [serverDelta, setServerDelta] = useState<ServerDeltaReference | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [projectMessage, setProjectMessage] = useState<string | null>(null);
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
@@ -154,6 +154,8 @@ export function App() {
         setActiveProfileId(selectedProfile?.id ?? 'profile-default');
         setUnits(initialUnits);
         setServerPatternId(autosave?.serverPatternId ?? null);
+        setServerPattern(autosave?.serverPattern ?? null);
+        setServerDelta(autosave?.serverDelta ?? null);
         setActiveLayer(activeLayerId(definition));
         setBoot({ kernel, snapshot: initialSnapshot, units: initialUnits, serverPatternId: autosave?.serverPatternId ?? null, render });
         setHistory(createHistory(initialSnapshot));
@@ -231,10 +233,12 @@ export function App() {
         activeProfileId,
         units,
         serverPatternId,
+        serverPattern,
+        serverDelta,
       }));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [activeProfileId, boot, serverPatternId, snapshot, units]);
+  }, [activeProfileId, boot, serverDelta, serverPattern, serverPatternId, snapshot, units]);
 
   const evaluated = useMemo(() => {
     if (!boot) return { response: null, error: null as string | null };
@@ -323,8 +327,8 @@ export function App() {
       definition: PatternDefinition,
       nextServerPatternId: number | null,
       deltas: Record<string, Vec2> = {},
-      nextServerPattern: PatternResponse | null = null,
-      nextServerDelta: DeltaResponse | null = null,
+      nextServerPattern: ServerPatternReference | null = null,
+      nextServerDelta: ServerDeltaReference | null = null,
     ) => {
       const next = { definition, pointDeltas: deltas };
       const error = validateCandidate(next);
@@ -366,7 +370,7 @@ export function App() {
   };
 
   const saveProjectFile = () => {
-    const envelope = createProjectEnvelope({ pattern: snapshot.definition, pointDeltas: snapshot.pointDeltas, activeProfileId, units, serverPatternId });
+    const envelope = createProjectEnvelope({ pattern: snapshot.definition, pointDeltas: snapshot.pointDeltas, activeProfileId, units, serverPatternId, serverPattern, serverDelta });
     const blob = new Blob([serializeProjectEnvelope(envelope)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -383,7 +387,7 @@ export function App() {
       const envelope = parseProjectEnvelope(await file.text());
       setUnits(envelope.units);
       setActiveProfileId(envelope.activeProfileId);
-      replacePattern(envelope.pattern, envelope.serverPatternId, envelope.pointDeltas);
+      replacePattern(envelope.pattern, envelope.serverPatternId, envelope.pointDeltas, envelope.serverPattern, envelope.serverDelta);
       setProjectMessage('Project opened');
     } catch (error) {
       setProjectMessage(error instanceof Error ? error.message : String(error));

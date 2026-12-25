@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DaisyApiClient, DeltaResponse, PatternResponse, ProposalResponse } from '../api/client';
+import type { DaisyApiClient, DeltaResponse, PatternResponse, ProposalResponse, ServerDeltaReference, ServerPatternReference } from '../api/client';
 import type { PatternDefinition, Vec2 } from '../types';
 
 export interface AuthControls {
@@ -19,15 +19,15 @@ export interface LibraryPanelProps {
   currentDefinition: PatternDefinition;
   currentPointDeltas: Record<string, Vec2>;
   serverPatternId: number | null;
-  serverPattern: PatternResponse | null;
-  serverDelta: DeltaResponse | null;
+  serverPattern: ServerPatternReference | null;
+  serverDelta: ServerDeltaReference | null;
   onOpenServerPattern(pattern: PatternResponse, pointDeltas: Record<string, Vec2>, delta: DeltaResponse | null): void;
   onServerPatternSaved(pattern: PatternResponse): void;
   onDeltaStateChange(delta: DeltaResponse | null): void;
   onDiscardDeltas(): void;
 }
 
-function isCanonical(pattern: PatternResponse): boolean {
+function isCanonical(pattern: ServerPatternReference): boolean {
   return pattern.ownerUserId === null && pattern.status === 'approved';
 }
 

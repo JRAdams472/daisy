@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-24T22:46:14.924Z",
+  "capturedAt": "2026-12-25T13:39:52.478Z",
   "syntheticUsers": [
     "author-subject",
     "admin-subject",
@@ -9,7 +9,7 @@
   "screenshots": [
     {
       "file": "target\\n5-evidence\\01-author-submission-pending.png",
-      "bytes": 241045
+      "bytes": 242648
     },
     {
       "file": "target\\n5-evidence\\02-admin-submission-queue.png",
@@ -41,11 +41,11 @@
     },
     {
       "file": "target\\n5-evidence\\09-sharing-mobile-layout.png",
-      "bytes": 77308
+      "bytes": 77264
     },
     {
       "file": "target\\n5-evidence\\10-controlled-error-state.png",
-      "bytes": 248646
+      "bytes": 171487
     }
   ]
 }
