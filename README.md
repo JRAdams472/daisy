@@ -78,6 +78,21 @@ and applied by `daisy-server` at startup;
 the integration-test harness applies the same migrations before exercising the
 API. The example issuer values are placeholders, not credentials.
 
+The sharing API uses the N3 lifecycle endpoints for private pattern submission,
+rescind, admin approval/rejection, and canonical edit proposals. Approved
+canonical patterns also expose owner-scoped alteration overlays at
+`GET/PUT/DELETE /patterns/{id}/delta`. Overlay writes validate target point
+names, finite bounded millimetre offsets, object count, and request-body size;
+they never edit the canonical definition. Each overlay records the canonical
+row `updated_at` timestamp as its base and reports `stale` after a canonical
+edit is approved. Rebasing is therefore explicit: another `PUT` stores the same
+post-evaluation offsets against the new canonical base, while `DELETE` discards
+the overlay. The additive migration creates `pattern_deltas` with cascading
+pattern/user foreign keys, a JSONB object check, a unique `(pattern_id,
+user_id)` overlay key, and lookup indexes for both access directions. Admin
+submission and proposal queues are oldest-first and reject reasons are required
+and bounded.
+
 ## Web client
 
 The browser client lives in `clients/web` and uses the Rust kernel compiled to
@@ -95,6 +110,7 @@ npm run test:coverage
 npm run build
 npm audit --audit-level=high
 npm run capture:evidence
+npm run capture:sharing-evidence
 ```
 
 `npm run dev`, `npm test`, and `npm run build` first run
@@ -116,6 +132,23 @@ synthetic-data desktop/mobile/error screenshots into `target/n4-evidence/` and
 verifies that the browser-downloaded A4 PDF has the expected page count. Raw
 `target/n4-evidence/` output remains local and ignored; reviewed synthetic
 captures for N4 are committed under `docs/evidence/n4/`.
+
+`npm run capture:sharing-evidence` starts an isolated mock OIDC provider,
+backend, Vite server, and headless Chrome browser. It uses synthetic author,
+administrator, and second-user subjects to capture the complete sharing flow:
+submission, admin review, canonical browsing, per-user alteration overlay,
+proposal review, stale/rebase states, mobile layout, and a controlled backend
+error. Raw output is written to ignored `target/n5-evidence/`; reviewed
+synthetic captures are committed under `docs/evidence/n5/`. Set
+`DAISY_EVIDENCE_DATABASE_URL` to a disposable database when repeating the
+capture so prior synthetic rows do not accumulate.
+
+The library panel separates approved canonical patterns from personal private
+or pending copies. Opening a canonical pattern does not mutate it server-side.
+Fitting changes remain post-evaluation point-delta overlays owned by the
+signed-in user; construction changes can be sent as edit proposals. Private owners
+can submit or rescind review requests, and administrators see submission and
+proposal queues only when `/auth/me` marks the identity as an administrator.
 
 Client coverage is written to `clients/web/coverage/lcov.info` and can be
 checked from the repository root:
@@ -151,12 +184,13 @@ credentials.
 
 - `rust/crates/pattern-schema/` - schema types and TypeScript binding exports
 - `rust/crates/pattern-kernel/` - portable evaluator, geometry, pieces, render model, print packing/tiling, and WASM boundary
-- `rust/crates/server/` - axum/sqlx backend for auth, pattern CRUD, lifecycle review, and edit proposals
+- `rust/crates/server/` - axum/sqlx backend for auth, pattern CRUD, lifecycle review, edit proposals, and canonical alteration overlays
 - `data/patterns/` - canonical schema-v0 pattern definitions (N2 onward)
 - `data/migrations/` - database migrations (N3 onward)
 - `clients/web/` - React/TypeScript/Vite drafting client; committed generated schema bindings live in `src/types/generated/`
 - `docs/evidence/n4/` - reviewed synthetic N4 browser screenshots and PDF evidence
+- `docs/evidence/n5/` - reviewed synthetic N5 sharing-workflow browser screenshots
 
 ## Status
 
-N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, and N4 - Web client are merged. N5 - Sharing workflows is next.
+N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, and N4 - Web client are merged. N5 - Sharing workflows is in progress. See GitHub issue #18.

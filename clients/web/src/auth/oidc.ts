@@ -67,6 +67,7 @@ export function isSignInCallbackUrl(url: URL = new URL(window.location.href)): b
 export class DaisyAuth {
   private readonly manager: UserManager;
   private renewError: string | null = null;
+  private signInCompletion: Promise<User | null> | null = null;
 
   constructor(config: OidcRuntimeConfig) {
     const settings: UserManagerSettings = {
@@ -88,18 +89,28 @@ export class DaisyAuth {
   }
 
   async signIn(): Promise<void> {
+    this.signInCompletion = null;
     await this.manager.signinRedirect();
   }
 
   async completeSignIn(): Promise<User | null> {
-    if (!isSignInCallbackUrl()) return null;
-    const user = await this.manager.signinRedirectCallback();
-    const url = new URL(window.location.href);
-    window.history.replaceState({}, document.title, url.origin === window.location.origin ? '/' : url.pathname);
-    return user;
+    if (!isSignInCallbackUrl()) {
+      this.signInCompletion = null;
+      return null;
+    }
+    if (!this.signInCompletion) {
+      this.signInCompletion = (async () => {
+        const user = await this.manager.signinRedirectCallback();
+        const url = new URL(window.location.href);
+        window.history.replaceState({}, document.title, url.origin === window.location.origin ? '/' : url.pathname);
+        return user;
+      })();
+    }
+    return this.signInCompletion;
   }
 
   async signOut(): Promise<void> {
+    this.signInCompletion = null;
     try {
       await this.manager.signoutRedirect();
     } catch {

@@ -27,6 +27,25 @@ describe('project envelopes', () => {
     });
   });
 
+  it('round-trips canonical server and alteration linkage metadata', () => {
+    const envelope = createProjectEnvelope({
+      pattern: createBlankPattern('Canonical fixture'),
+      serverPattern: { id: 42, ownerUserId: null, status: 'approved' },
+      serverDelta: { stale: true },
+    });
+    expect(parseProjectEnvelope(serializeProjectEnvelope(envelope))).toMatchObject({
+      serverPatternId: 42,
+      serverPattern: { id: 42, ownerUserId: null, status: 'approved' },
+      serverDelta: { stale: true },
+    });
+  });
+
+  it('rejects malformed server linkage metadata with controlled errors', () => {
+    const valid = JSON.parse(serializeProjectEnvelope(createProjectEnvelope({ pattern: createBlankPattern() }))) as Record<string, unknown>;
+    expect(() => parseProjectEnvelope(JSON.stringify({ ...valid, serverPattern: { id: '42', status: 'approved' } }))).toThrow(/server pattern linkage/i);
+    expect(() => parseProjectEnvelope(JSON.stringify({ ...valid, serverDelta: { stale: 'yes' } }))).toThrow(/server alteration linkage/i);
+  });
+
   it('autosaves to local storage', () => {
     const envelope = createProjectEnvelope({ pattern: createBlankPattern() });
     saveAutosaveProject(envelope);

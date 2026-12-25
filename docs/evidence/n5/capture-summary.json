@@ -1,0 +1,51 @@
+{
+  "capturedAt": "2026-12-25T13:39:52.478Z",
+  "syntheticUsers": [
+    "author-subject",
+    "admin-subject",
+    "second-subject"
+  ],
+  "canonicalPatternId": 1,
+  "screenshots": [
+    {
+      "file": "target\\n5-evidence\\01-author-submission-pending.png",
+      "bytes": 242648
+    },
+    {
+      "file": "target\\n5-evidence\\02-admin-submission-queue.png",
+      "bytes": 242286
+    },
+    {
+      "file": "target\\n5-evidence\\03-approved-canonical-library.png",
+      "bytes": 240216
+    },
+    {
+      "file": "target\\n5-evidence\\04-second-user-canonical-overlay.png",
+      "bytes": 250793
+    },
+    {
+      "file": "target\\n5-evidence\\05-edit-proposal-created.png",
+      "bytes": 250236
+    },
+    {
+      "file": "target\\n5-evidence\\06-admin-proposal-review.png",
+      "bytes": 240583
+    },
+    {
+      "file": "target\\n5-evidence\\07-stale-overlay-warning.png",
+      "bytes": 255810
+    },
+    {
+      "file": "target\\n5-evidence\\08-overlay-rebased.png",
+      "bytes": 250207
+    },
+    {
+      "file": "target\\n5-evidence\\09-sharing-mobile-layout.png",
+      "bytes": 77264
+    },
+    {
+      "file": "target\\n5-evidence\\10-controlled-error-state.png",
+      "bytes": 171487
+    }
+  ]
+}

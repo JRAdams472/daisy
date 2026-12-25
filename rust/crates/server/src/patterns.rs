@@ -2,6 +2,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use pattern_kernel::evaluate::{evaluate_pattern, validate_definition, EvaluationOptions};
+use pattern_kernel::geometry::Vec2;
 use pattern_schema::PatternDefinition;
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json as SqlJson;
@@ -564,4 +565,167 @@ pub async fn reject_proposal(
         "proposal state changed during rejection",
     ))?;
     Ok(Json(updated.into()))
+}
+
+const MAX_DELTA_POINTS: usize = 256;
+const MAX_DELTA_ABS_MM: f64 = 1000.0;
+
+#[derive(FromRow)]
+pub struct DeltaRow {
+    pub id: i64,
+    pub pattern_id: i64,
+    pub user_id: i64,
+    pub point_deltas: SqlJson<BTreeMap<String, Vec2>>,
+    pub base_updated_at: OffsetDateTime,
+    pub created_at: OffsetDateTime,
+    pub updated_at: OffsetDateTime,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeltaResponse {
+    pub id: i64,
+    pub pattern_id: i64,
+    pub point_deltas: BTreeMap<String, Vec2>,
+    pub base_updated_at: String,
+    pub stale: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl DeltaResponse {
+    fn for_pattern(row: DeltaRow, pattern: &PatternRow) -> Self {
+        Self {
+            id: row.id,
+            pattern_id: row.pattern_id,
+            stale: row.base_updated_at != pattern.updated_at,
+            base_updated_at: timestamp(row.base_updated_at),
+            point_deltas: row.point_deltas.0,
+            created_at: timestamp(row.created_at),
+            updated_at: timestamp(row.updated_at),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeltaRequest {
+    pub point_deltas: BTreeMap<String, Vec2>,
+}
+
+fn validate_delta_payload(
+    target: &PatternDefinition,
+    deltas: &BTreeMap<String, Vec2>,
+) -> Result<(), ApiError> {
+    if deltas.len() > MAX_DELTA_POINTS {
+        return Err(ApiError::BadRequest(format!(
+            "alteration overlays are limited to {MAX_DELTA_POINTS} points"
+        )));
+    }
+    for (name, delta) in deltas {
+        if !target.points.contains_key(name) {
+            return Err(ApiError::BadRequest(format!(
+                "alteration delta targets unknown point {name}"
+            )));
+        }
+        if !delta.x.is_finite() || !delta.y.is_finite() {
+            return Err(ApiError::BadRequest(format!(
+                "alteration delta for {name} must be finite"
+            )));
+        }
+        if delta.x.abs() > MAX_DELTA_ABS_MM || delta.y.abs() > MAX_DELTA_ABS_MM {
+            return Err(ApiError::BadRequest(format!(
+                "alteration delta for {name} exceeds the {MAX_DELTA_ABS_MM} mm fitting limit"
+            )));
+        }
+    }
+    Ok(())
+}
+
+async fn fetch_visible_canonical_pattern(
+    pool: &PgPool,
+    id: i64,
+    user: &AuthUser,
+) -> Result<PatternRow, ApiError> {
+    let row = fetch_pattern(pool, id)
+        .await?
+        .filter(|row| visible_to(row, user))
+        .ok_or(ApiError::NotFound("pattern not found"))?;
+    if row.status != "approved" {
+        return Err(ApiError::Conflict(
+            "alteration overlays require an approved canonical pattern",
+        ));
+    }
+    Ok(row)
+}
+
+async fn fetch_delta(
+    pool: &PgPool,
+    pattern_id: i64,
+    user_id: i64,
+) -> Result<Option<DeltaRow>, ApiError> {
+    sqlx::query_as::<_, DeltaRow>(
+        "SELECT * FROM pattern_deltas WHERE pattern_id = $1 AND user_id = $2",
+    )
+    .bind(pattern_id)
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(ApiError::from)
+}
+
+pub async fn get_pattern_delta(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
+    Path(id): Path<i64>,
+) -> Result<Json<DeltaResponse>, ApiError> {
+    let target = fetch_visible_canonical_pattern(&state.pool, id, &user).await?;
+    let row = fetch_delta(&state.pool, id, user.id)
+        .await?
+        .ok_or(ApiError::NotFound("alteration overlay not found"))?;
+    Ok(Json(DeltaResponse::for_pattern(row, &target)))
+}
+
+pub async fn put_pattern_delta(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
+    Path(id): Path<i64>,
+    Json(request): Json<DeltaRequest>,
+) -> Result<Json<DeltaResponse>, ApiError> {
+    let target = fetch_visible_canonical_pattern(&state.pool, id, &user).await?;
+    validate_delta_payload(&target.definition.0, &request.point_deltas)?;
+    let row = sqlx::query_as::<_, DeltaRow>(
+        "INSERT INTO pattern_deltas (pattern_id, user_id, point_deltas, base_updated_at) \
+         VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (pattern_id, user_id) DO UPDATE SET \
+         point_deltas = EXCLUDED.point_deltas, \
+         base_updated_at = EXCLUDED.base_updated_at, \
+         updated_at = now() \
+         RETURNING *",
+    )
+    .bind(id)
+    .bind(user.id)
+    .bind(SqlJson(request.point_deltas))
+    .bind(target.updated_at)
+    .fetch_one(&state.pool)
+    .await?;
+    Ok(Json(DeltaResponse::for_pattern(row, &target)))
+}
+
+pub async fn delete_pattern_delta(
+    State(state): State<AppState>,
+    Extension(user): Extension<AuthUser>,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+    fetch_visible_canonical_pattern(&state.pool, id, &user).await?;
+    let result = sqlx::query("DELETE FROM pattern_deltas WHERE pattern_id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user.id)
+        .execute(&state.pool)
+        .await?;
+    if result.rows_affected() == 1 {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError::NotFound("alteration overlay not found"))
+    }
 }
