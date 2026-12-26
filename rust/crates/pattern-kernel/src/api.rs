@@ -5,7 +5,7 @@ use crate::print::{
     PageFormat, PageSpec, PrintableContent, Tile, A0_MARGIN_MM, DEFAULT_MARGIN_MM,
     DEFAULT_OVERLAP_MM,
 };
-use crate::render::{render_pattern, RenderedPattern};
+use crate::render::{render_expanded_pattern, RenderedPattern};
 use pattern_schema::PatternDefinition;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -62,16 +62,14 @@ pub struct KernelWorkResponse {
 }
 
 pub fn perform_kernel_work(request: KernelWorkRequest) -> KernelResult<KernelWorkResponse> {
-    let evaluation = evaluate_pattern(&request.pattern, &request.evaluation)?;
-    let render = render_pattern(&request.pattern, &request.evaluation)?;
+    let expanded = crate::ops::expand_pattern_ops(&request.pattern, &request.evaluation)?;
+    let evaluation = evaluate_pattern(&expanded, &request.evaluation)?;
+    let render = render_expanded_pattern(&expanded, &request.evaluation)?;
     let print = request
         .print
         .map(|print_request| -> KernelResult<KernelPrintResult> {
-            let content = collect_printable(
-                &request.pattern,
-                &render,
-                print_request.include_seam_allowance,
-            );
+            let content =
+                collect_printable(&expanded, &render, print_request.include_seam_allowance);
             let mut packed = false;
             let content = if print_request.pack {
                 if let Some(format) = print_request.format {

@@ -1460,3 +1460,118 @@ async fn canonical_deltas_validate_isolate_rebase_and_become_stale_end_to_end() 
         .unwrap();
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }
+
+fn ops_definition(name: &str, ops: Value) -> Value {
+    let mut definition = skirt_definition(name);
+    definition.ops = serde_json::from_value(ops).unwrap();
+    serde_json::json!({ "definition": definition })
+}
+
+async fn create_raw(app: &TestApp, user_token: &str, payload: &Value) -> reqwest::Response {
+    app.client
+        .post(format!("{}/patterns", app.base_url))
+        .header("authorization", auth(user_token))
+        .json(payload)
+        .send()
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn patterns_with_valid_ops_are_accepted_and_stored() {
+    let app = spawn_app().await;
+    let user_token = token(&app, "ops-author");
+    let payload = ops_definition(
+        &unique_name("ops-valid"),
+        serde_json::json!([
+            { "kind": "slit", "params": { "piece": "Back" } },
+            { "kind": "boxPleat", "params": { "piece": "Back" } }
+        ]),
+    );
+    let response = create_raw(&app, &user_token, &payload).await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let created: Value = response.json().await.unwrap();
+    let ops = created["definition"]["ops"].as_array().unwrap();
+    assert_eq!(ops.len(), 2);
+    assert_eq!(ops[0]["kind"], "slit");
+}
+
+#[tokio::test]
+async fn patterns_with_unknown_op_kinds_are_rejected() {
+    let app = spawn_app().await;
+    let user_token = token(&app, "ops-author-unknown");
+    let payload = ops_definition(
+        &unique_name("ops-unknown"),
+        serde_json::json!([{ "kind": "gathering", "params": {} }]),
+    );
+    let response = create_raw(&app, &user_token, &payload).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body: Value = response.json().await.unwrap();
+    assert!(body["message"]
+        .as_str()
+        .unwrap()
+        .contains("Unknown op kind"));
+}
+
+#[tokio::test]
+async fn patterns_with_invalid_op_params_are_rejected() {
+    let app = spawn_app().await;
+    let user_token = token(&app, "ops-author-invalid");
+    for (params, fragment) in [
+        (
+            serde_json::json!({"piece": "Back", "surprise": 1}),
+            "unsupported param",
+        ),
+        (
+            serde_json::json!({"piece": "Back", "slitDepthMm": 100_001}),
+            "platform limit",
+        ),
+    ] {
+        let payload = ops_definition(
+            &unique_name("ops-invalid"),
+            serde_json::json!([{ "kind": "slit", "params": params }]),
+        );
+        let response = create_raw(&app, &user_token, &payload).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = response.json().await.unwrap();
+        assert!(
+            body["message"].as_str().unwrap().contains(fragment),
+            "expected {fragment:?} in {body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn patterns_with_too_many_ops_are_rejected() {
+    let app = spawn_app().await;
+    let user_token = token(&app, "ops-author-budget");
+    let ops = serde_json::json!((0..33)
+        .map(|_| serde_json::json!({ "kind": "slit", "params": { "piece": "Back" } }))
+        .collect::<Vec<_>>());
+    let payload = ops_definition(&unique_name("ops-budget"), ops);
+    let response = create_raw(&app, &user_token, &payload).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body: Value = response.json().await.unwrap();
+    assert!(body["message"]
+        .as_str()
+        .unwrap()
+        .contains("limited to 32 ops"));
+}
+
+#[tokio::test]
+async fn op_patterns_pass_validation_on_submit() {
+    let app = spawn_app().await;
+    let user_token = token(&app, "ops-author-submit");
+    let payload = ops_definition(
+        &unique_name("ops-submit"),
+        serde_json::json!([
+            { "kind": "ruffle", "params": { "piece": "Back", "fullness": 2, "depthMm": 60 } }
+        ]),
+    );
+    let response = create_raw(&app, &user_token, &payload).await;
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let created: Value = response.json().await.unwrap();
+    let id = created["id"].as_i64().unwrap();
+    let submitted = submit_pattern(&app, &user_token, id).await;
+    assert_eq!(submitted["status"], "pending");
+}
