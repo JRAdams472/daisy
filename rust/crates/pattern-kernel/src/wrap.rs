@@ -8,6 +8,7 @@ use crate::form::{
 };
 use crate::geometry::Vec2;
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -18,6 +19,7 @@ pub struct PreviewOptions {
     pub seam_samples: usize,
     pub section_steps: usize,
     pub form_ring_steps: usize,
+    pub shoulder_alignment_radius_mm: f64,
 }
 
 impl Default for PreviewOptions {
@@ -28,6 +30,7 @@ impl Default for PreviewOptions {
             seam_samples: 32,
             section_steps: 128,
             form_ring_steps: 48,
+            shoulder_alignment_radius_mm: 140.0,
         }
     }
 }
@@ -46,7 +49,11 @@ pub struct PieceParameterization {
     pub rows: usize,
     pub columns: usize,
     pub retessellatable: bool,
-    pub uv_vertices: Vec<Vec2>,
+    pub centre_point: Vec2,
+    pub horizontal_axis: Vec2,
+    pub min_y_mm: f64,
+    pub max_y_mm: f64,
+    pub row_widths_mm: Vec<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -105,9 +112,21 @@ pub struct WidthModelSample {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ShoulderAlignmentDiagnostics {
+    pub side: PreviewSide,
+    pub radius_mm: f64,
+    pub back_mean_displacement_mm: f64,
+    pub back_max_displacement_mm: f64,
+    pub front_mean_displacement_mm: f64,
+    pub front_max_displacement_mm: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PreviewDiagnostics {
     pub width_samples: Vec<WidthModelSample>,
     pub piece_triangle_counts: BTreeMap<String, usize>,
+    pub shoulder_alignment: Vec<ShoulderAlignmentDiagnostics>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -195,6 +214,92 @@ struct WrapContext<'a> {
     form: &'a DressForm,
     ease_ratio: f64,
     arc_lookup: &'a HalfSectionLookup,
+    width_pair_cache: RefCell<BTreeMap<u64, (f64, f64)>>,
+}
+
+fn add3(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(a.x + b.x, a.y + b.y, a.z + b.z)
+}
+
+fn sub3(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(a.x - b.x, a.y - b.y, a.z - b.z)
+}
+
+fn scale3(a: Vec3, scale: f64) -> Vec3 {
+    Vec3::new(a.x * scale, a.y * scale, a.z * scale)
+}
+
+fn lerp3(a: Vec3, b: Vec3, t: f64) -> Vec3 {
+    add3(a, scale3(sub3(b, a), t))
+}
+
+struct ShoulderDisplacementField {
+    displacements: Vec<Vec3>,
+    min_u_mm: f64,
+    max_u_mm: f64,
+    min_y_mm: f64,
+    max_y_mm: f64,
+}
+
+struct ShoulderAlignment {
+    radius_mm: f64,
+    fields: BTreeMap<(PieceRegion, PreviewSide), ShoulderDisplacementField>,
+    diagnostics: Vec<ShoulderAlignmentDiagnostics>,
+}
+
+fn closest_polyline_parameter(point: Vec2, polyline: &[Vec2]) -> Option<(f64, f64)> {
+    if polyline.len() < 2 {
+        return None;
+    }
+    let total = polyline
+        .windows(2)
+        .map(|pair| crate::geometry::dist(pair[0], pair[1]))
+        .sum::<f64>();
+    if total <= crate::geometry::EPSILON {
+        return None;
+    }
+
+    let mut best_distance = f64::INFINITY;
+    let mut best_position = 0.0;
+    let mut segment_start = 0.0;
+    for pair in polyline.windows(2) {
+        let a = pair[0];
+        let b = pair[1];
+        let ab = crate::geometry::sub(b, a);
+        let length_squared = crate::geometry::dot(ab, ab);
+        let segment_length = length_squared.sqrt();
+        if segment_length > crate::geometry::EPSILON {
+            let t = (crate::geometry::dot(crate::geometry::sub(point, a), ab) / length_squared)
+                .clamp(0.0, 1.0);
+            let closest = crate::geometry::add(a, crate::geometry::scale(ab, t));
+            let distance = crate::geometry::dist(point, closest);
+            if distance < best_distance {
+                best_distance = distance;
+                best_position = (segment_start + t * segment_length) / total;
+            }
+        }
+        segment_start += segment_length;
+    }
+    best_distance
+        .is_finite()
+        .then_some((best_position, best_distance))
+}
+
+fn displacement_at(displacements: &[Vec3], position: f64) -> Vec3 {
+    if displacements.is_empty() {
+        return Vec3::default();
+    }
+    if displacements.len() == 1 {
+        return displacements[0];
+    }
+    let scaled = position.clamp(0.0, 1.0) * (displacements.len() - 1) as f64;
+    let index = scaled.floor() as usize;
+    let fraction = scaled - index as f64;
+    if index + 1 >= displacements.len() {
+        displacements[displacements.len() - 1]
+    } else {
+        lerp3(displacements[index], displacements[index + 1], fraction)
+    }
 }
 
 fn wrap_uv(
@@ -207,7 +312,18 @@ fn wrap_uv(
     let assembly = context.assembly;
     let form = context.form;
     let z_mm = assembly.waist_y_mm - y_mm;
-    let (back_width, front_width) = width_pair_at_y(assembly, y_mm);
+    let cache_key = y_mm.to_bits();
+    let cached_widths = context.width_pair_cache.borrow().get(&cache_key).copied();
+    let (back_width, front_width) = if let Some(widths) = cached_widths {
+        widths
+    } else {
+        let widths = width_pair_at_y(assembly, y_mm);
+        context
+            .width_pair_cache
+            .borrow_mut()
+            .insert(cache_key, widths);
+        widths
+    };
     let reference_width = (back_width + front_width).max(1.0);
     // Piece widths distribute fabric around the section, but the section size
     // itself follows the measurement-driven form plus the reference ease ratio.
@@ -225,11 +341,189 @@ fn wrap_uv(
     Vec3::new(x * side_sign(side), y, z_mm)
 }
 
+fn wrap_uv_with_shoulder_alignment(
+    piece: &PieceAssembly,
+    u_mm: f64,
+    y_mm: f64,
+    side: PreviewSide,
+    context: &WrapContext<'_>,
+    alignment: Option<&ShoulderAlignment>,
+) -> Vec3 {
+    let base = wrap_uv(piece, u_mm, y_mm, side, context);
+    let Some(alignment) = alignment else {
+        return base;
+    };
+    let Some(field) = alignment
+        .fields
+        .get(&(piece.region, side))
+        .filter(|field| !field.displacements.is_empty())
+    else {
+        return base;
+    };
+    let radius = alignment.radius_mm.abs().max(1.0);
+    if u_mm < field.min_u_mm - radius
+        || u_mm > field.max_u_mm + radius
+        || y_mm < field.min_y_mm - radius
+        || y_mm > field.max_y_mm + radius
+    {
+        return base;
+    }
+    let Some(span) = piece
+        .seam_spans
+        .iter()
+        .find(|span| span.kind == SeamKind::Shoulder)
+    else {
+        return base;
+    };
+    let Some((position, distance)) =
+        closest_polyline_parameter(Vec2::new(u_mm, y_mm), &span.uv_polyline)
+    else {
+        return base;
+    };
+    if distance >= radius {
+        return base;
+    }
+    let weight = 0.5 * (1.0 + (std::f64::consts::PI * distance / radius).cos());
+    add3(
+        base,
+        scale3(displacement_at(&field.displacements, position), weight),
+    )
+}
+
+fn shoulder_positions(
+    piece: &PieceAssembly,
+    side: PreviewSide,
+    options: PreviewOptions,
+    context: &WrapContext<'_>,
+) -> KernelResult<Option<Vec<Vec3>>> {
+    let Some(span) = piece
+        .seam_spans
+        .iter()
+        .find(|span| span.kind == SeamKind::Shoulder)
+    else {
+        return Ok(None);
+    };
+    let samples = sample_polyline(&span.flat_polyline, options.seam_samples)?;
+    let mut positions = Vec::with_capacity(samples.len());
+    for flat in samples {
+        let u = crate::geometry::dot(
+            crate::geometry::sub(flat, piece.centre_point),
+            piece.horizontal_axis,
+        );
+        positions.push(wrap_uv(piece, u, flat.y, side, context));
+    }
+    Ok(Some(positions))
+}
+
+fn displacement_field(
+    piece: &PieceAssembly,
+    displacements: Vec<Vec3>,
+) -> ShoulderDisplacementField {
+    let span = piece
+        .seam_spans
+        .iter()
+        .find(|span| span.kind == SeamKind::Shoulder);
+    let (min_u_mm, max_u_mm, min_y_mm, max_y_mm) = span
+        .map(|span| {
+            span.uv_polyline.iter().fold(
+                (
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                ),
+                |(min_u, max_u, min_y, max_y), point| {
+                    (
+                        min_u.min(point.x),
+                        max_u.max(point.x),
+                        min_y.min(point.y),
+                        max_y.max(point.y),
+                    )
+                },
+            )
+        })
+        .unwrap_or((0.0, 0.0, 0.0, 0.0));
+    ShoulderDisplacementField {
+        displacements,
+        min_u_mm,
+        max_u_mm,
+        min_y_mm,
+        max_y_mm,
+    }
+}
+
+fn plan_shoulder_alignment(
+    assembly: &GarmentAssembly,
+    options: PreviewOptions,
+    context: &WrapContext<'_>,
+) -> KernelResult<ShoulderAlignment> {
+    let mut fields = BTreeMap::new();
+    let mut diagnostics = Vec::new();
+    let back = &assembly.pieces[assembly.back_index];
+    let front = &assembly.pieces[assembly.front_index];
+    for side in [PreviewSide::Right, PreviewSide::Left] {
+        let (Some(back_positions), Some(front_positions)) = (
+            shoulder_positions(back, side, options, context)?,
+            shoulder_positions(front, side, options, context)?,
+        ) else {
+            continue;
+        };
+        if back_positions.len() != front_positions.len() || back_positions.is_empty() {
+            continue;
+        }
+        let mut back_displacements = Vec::with_capacity(back_positions.len());
+        let mut front_displacements = Vec::with_capacity(front_positions.len());
+        for (back_position, front_position) in back_positions.iter().zip(front_positions.iter()) {
+            let midpoint = scale3(add3(*back_position, *front_position), 0.5);
+            back_displacements.push(sub3(midpoint, *back_position));
+            front_displacements.push(sub3(midpoint, *front_position));
+        }
+        let displacement_stats = |values: &[Vec3]| {
+            let mean = values
+                .iter()
+                .map(|value| dist3(*value, Vec3::default()))
+                .sum::<f64>()
+                / values.len() as f64;
+            let max = values
+                .iter()
+                .map(|value| dist3(*value, Vec3::default()))
+                .fold(0.0, f64::max);
+            (mean, max)
+        };
+        let (back_mean_displacement_mm, back_max_displacement_mm) =
+            displacement_stats(&back_displacements);
+        let (front_mean_displacement_mm, front_max_displacement_mm) =
+            displacement_stats(&front_displacements);
+        diagnostics.push(ShoulderAlignmentDiagnostics {
+            side,
+            radius_mm: options.shoulder_alignment_radius_mm,
+            back_mean_displacement_mm,
+            back_max_displacement_mm,
+            front_mean_displacement_mm,
+            front_max_displacement_mm,
+        });
+        fields.insert(
+            (PieceRegion::Back, side),
+            displacement_field(back, back_displacements),
+        );
+        fields.insert(
+            (PieceRegion::Front, side),
+            displacement_field(front, front_displacements),
+        );
+    }
+    Ok(ShoulderAlignment {
+        radius_mm: options.shoulder_alignment_radius_mm,
+        fields,
+        diagnostics,
+    })
+}
+
 fn build_piece_instance(
     piece: &PieceAssembly,
     side: PreviewSide,
     options: PreviewOptions,
     context: &WrapContext<'_>,
+    alignment: Option<&ShoulderAlignment>,
 ) -> KernelResult<PreviewPieceMesh> {
     if options.grid_rows < 2 || options.grid_columns < 2 {
         return Err(KernelError::validation(
@@ -240,13 +534,17 @@ fn build_piece_instance(
     let columns = options.grid_columns;
     let mut vertices = Vec::with_capacity((rows + 1) * (columns + 1));
     let mut uv_vertices = Vec::with_capacity(vertices.capacity());
+    let mut row_widths_mm = Vec::with_capacity(rows + 1);
     for row in 0..=rows {
         let y = piece.min_y_mm + (piece.max_y_mm - piece.min_y_mm) * row as f64 / rows as f64;
         let width = piece.raw_width_at_y(y);
+        row_widths_mm.push(width);
         for column in 0..=columns {
             let u = width * column as f64 / columns as f64;
             uv_vertices.push(Vec2::new(u, y));
-            vertices.push(wrap_uv(piece, u, y, side, context));
+            vertices.push(wrap_uv_with_shoulder_alignment(
+                piece, u, y, side, context, alignment,
+            ));
         }
     }
 
@@ -278,7 +576,8 @@ fn build_piece_instance(
                 crate::geometry::sub(flat, piece.centre_point),
                 piece.horizontal_axis,
             );
-            let wrapped = wrap_uv(piece, u, flat.y, side, context);
+            let wrapped =
+                wrap_uv_with_shoulder_alignment(piece, u, flat.y, side, context, alignment);
             indices.push(vertices.len());
             vertices.push(wrapped);
         }
@@ -303,7 +602,11 @@ fn build_piece_instance(
             rows,
             columns,
             retessellatable: true,
-            uv_vertices,
+            centre_point: piece.centre_point,
+            horizontal_axis: piece.horizontal_axis,
+            min_y_mm: piece.min_y_mm,
+            max_y_mm: piece.max_y_mm,
+            row_widths_mm,
         },
         seam_vertex_indices,
     })
@@ -422,11 +725,19 @@ pub fn wrap_garment(
         form,
         ease_ratio,
         arc_lookup: &arc_lookup,
+        width_pair_cache: RefCell::new(BTreeMap::new()),
     };
+    let shoulder_alignment = plan_shoulder_alignment(assembly, options, &context)?;
     let mut pieces = Vec::new();
     for piece in &assembly.pieces {
         for side in [PreviewSide::Right, PreviewSide::Left] {
-            pieces.push(build_piece_instance(piece, side, options, &context)?);
+            pieces.push(build_piece_instance(
+                piece,
+                side,
+                options,
+                &context,
+                Some(&shoulder_alignment),
+            )?);
         }
     }
     let topology = build_topology(&pieces);
@@ -441,6 +752,7 @@ pub fn wrap_garment(
         diagnostics: PreviewDiagnostics {
             width_samples: width_diagnostics(assembly, form, 16, ease_ratio),
             piece_triangle_counts,
+            shoulder_alignment: shoulder_alignment.diagnostics,
         },
     })
 }
@@ -514,7 +826,11 @@ mod tests {
                     rows: 1,
                     columns: 1,
                     retessellatable: true,
-                    uv_vertices: vec![],
+                    centre_point: Vec2::default(),
+                    horizontal_axis: Vec2::new(1.0, 0.0),
+                    min_y_mm: 0.0,
+                    max_y_mm: 1.0,
+                    row_widths_mm: vec![1.0, 1.0],
                 },
                 seam_vertex_indices: BTreeMap::new(),
             }],
@@ -524,6 +840,7 @@ mod tests {
             diagnostics: PreviewDiagnostics {
                 width_samples: vec![],
                 piece_triangle_counts: BTreeMap::new(),
+                shoulder_alignment: vec![],
             },
         };
         let obj = preview_to_obj(&preview);

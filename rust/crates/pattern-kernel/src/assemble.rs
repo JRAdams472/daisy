@@ -6,7 +6,7 @@ use pattern_schema::{EdgeRef, PatternDefinition, Piece};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PieceRegion {
     Back,
@@ -34,6 +34,7 @@ pub struct SeamSpan {
     pub kind: SeamKind,
     pub edge_indices: Vec<usize>,
     pub flat_polyline: Vec<Vec2>,
+    pub uv_polyline: Vec<Vec2>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,6 +43,41 @@ pub struct DartIntake {
     pub width_mm: f64,
     pub root_y_mm: f64,
     pub tip_y_mm: f64,
+    pub inner_root_u_mm: f64,
+    pub outer_root_u_mm: f64,
+    pub tip_u_mm: f64,
+}
+
+impl DartIntake {
+    /// Crosswise intake interval at a flat-pattern vertical position. The two
+    /// legs converge at the tip, so the width is largest at the root and
+    /// approaches zero at the tip regardless of whether the drafted legs point
+    /// upwards or downwards.
+    fn span_at_y(&self, y_mm: f64) -> Option<(f64, f64, f64)> {
+        let span = self.tip_y_mm - self.root_y_mm;
+        if span.abs() <= EPSILON {
+            return None;
+        }
+        let raw_position = (y_mm - self.root_y_mm) / span;
+        let position = if raw_position < 0.0 {
+            // Curved waistlines can run a few millimetres beyond the nominal
+            // root. Treat that small boundary zone as fully open, but do not
+            // let the dart subtract width through the rest of the garment.
+            if (y_mm - self.root_y_mm).abs() <= 15.0 {
+                0.0
+            } else {
+                return None;
+            }
+        } else if raw_position > 1.0 {
+            return None;
+        } else {
+            raw_position
+        };
+        let inner = self.inner_root_u_mm + (self.tip_u_mm - self.inner_root_u_mm) * position;
+        let outer = self.outer_root_u_mm + (self.tip_u_mm - self.outer_root_u_mm) * position;
+        let width = (outer - inner).max(0.0);
+        (width > EPSILON).then_some((inner, outer, width))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -335,27 +371,8 @@ impl PieceAssembly {
     pub fn dart_intake_at_y(&self, y_mm: f64) -> f64 {
         self.dart_intakes
             .iter()
-            .map(|dart| {
-                let span = dart.tip_y_mm - dart.root_y_mm;
-                if span.abs() <= EPSILON {
-                    return 0.0;
-                }
-                let position = (y_mm - dart.root_y_mm) / span;
-                if position < 0.0 {
-                    // Waistlines curve a few millimetres beyond the nominal dart
-                    // root. Preserve absorption across that edge, but do not let a
-                    // waist dart subtract width through the skirt/hip below it.
-                    if (y_mm - dart.root_y_mm).abs() <= 15.0 {
-                        dart.width_mm
-                    } else {
-                        0.0
-                    }
-                } else if position > 1.0 {
-                    0.0
-                } else {
-                    dart.width_mm * (1.0 - position)
-                }
-            })
+            .filter_map(|dart| dart.span_at_y(y_mm))
+            .map(|(_, _, width)| width)
             .sum()
     }
 
@@ -364,10 +381,33 @@ impl PieceAssembly {
         (raw - self.dart_intake_at_y(y_mm)).max(raw * 0.35).max(1.0)
     }
 
+    /// Maps a flat crosswise coordinate into the sewn coordinate model. Dart
+    /// intake is removed at the dart's actual crosswise location rather than
+    /// smeared proportionally across the piece. Fabric inside the intake
+    /// interval collapses towards its inner root; fabric outside it shifts in
+    /// by the intake width. This is the projection approximation of closing a
+    /// dart, and it matters most for darts that intersect a seam boundary
+    /// such as the bodice shoulder dart.
     pub fn sewn_u_at(&self, u_mm: f64, y_mm: f64) -> f64 {
-        let raw = self.raw_width_at_y(y_mm);
-        let sewn = self.sewn_width_at_y(y_mm);
-        (u_mm.max(0.0) * sewn / raw).clamp(0.0, sewn)
+        let u_mm = u_mm.max(0.0);
+        let mut spans = self
+            .dart_intakes
+            .iter()
+            .filter_map(|dart| dart.span_at_y(y_mm))
+            .collect::<Vec<_>>();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+
+        let sewn_width = self.sewn_width_at_y(y_mm);
+        let mut removed_before = 0.0;
+        for (inner, outer, width) in spans {
+            if u_mm > inner && u_mm < outer {
+                return (inner - removed_before).clamp(0.0, sewn_width);
+            }
+            if u_mm >= outer {
+                removed_before += width;
+            }
+        }
+        (u_mm - removed_before).clamp(0.0, sewn_width)
     }
 }
 
@@ -377,22 +417,36 @@ fn extract_darts(
     piece: &Piece,
     u_of: &dyn Fn(Vec2) -> f64,
 ) -> Vec<DartIntake> {
-    let mut by_tip = BTreeMap::<String, Vec<(String, String)>>::new();
+    // Intake legs are authored as independent segment references. Their stored
+    // direction is not reliable metadata: canonical waist darts point root -> tip,
+    // while one leg of the bodice shoulder dart is oriented tip -> root so the
+    // piece boundary can be written as a continuous chain. Connectivity is the
+    // stable information, so pair the two legs that share an endpoint and treat
+    // that endpoint as the tip.
+    let mut by_endpoint = BTreeMap::<String, Vec<String>>::new();
     for segment_name in &piece.dart_intakes {
         if let Some(segment) = definition.segments.get(segment_name) {
-            by_tip
+            if segment.from == segment.to {
+                continue;
+            }
+            by_endpoint
+                .entry(segment.from.clone())
+                .or_default()
+                .push(segment.to.clone());
+            by_endpoint
                 .entry(segment.to.clone())
                 .or_default()
-                .push((segment.from.clone(), segment.to.clone()));
+                .push(segment.from.clone());
         }
     }
+
     let mut darts = Vec::new();
-    for (tip, legs) in by_tip {
-        if legs.len() != 2 {
+    for (tip, roots) in by_endpoint {
+        if roots.len() != 2 {
             continue;
         }
-        let root_a = legs[0].0.clone();
-        let root_b = legs[1].0.clone();
+        let root_a = roots[0].clone();
+        let root_b = roots[1].clone();
         let (Some(root_a_pos), Some(root_b_pos), Some(tip_pos)) = (
             evaluation.points.get(&root_a),
             evaluation.points.get(&root_b),
@@ -400,11 +454,21 @@ fn extract_darts(
         ) else {
             continue;
         };
+        let root_a_u = u_of(*root_a_pos);
+        let root_b_u = u_of(*root_b_pos);
+        let (inner_root_u_mm, outer_root_u_mm) = if root_a_u <= root_b_u {
+            (root_a_u, root_b_u)
+        } else {
+            (root_b_u, root_a_u)
+        };
         darts.push(DartIntake {
             tip_point: tip,
-            width_mm: (u_of(*root_a_pos) - u_of(*root_b_pos)).abs(),
+            width_mm: outer_root_u_mm - inner_root_u_mm,
             root_y_mm: (root_a_pos.y + root_b_pos.y) / 2.0,
             tip_y_mm: tip_pos.y,
+            inner_root_u_mm,
+            outer_root_u_mm,
+            tip_u_mm: u_of(*tip_pos),
         });
     }
     darts
@@ -436,10 +500,15 @@ fn extract_seam_spans(
     if reverse {
         polyline.reverse();
     }
+    let uv_polyline = polyline
+        .iter()
+        .map(|point| Vec2::new(u_of(*point), point.y))
+        .collect();
     Ok(Some(SeamSpan {
         kind,
         edge_indices,
         flat_polyline: polyline,
+        uv_polyline,
     }))
 }
 

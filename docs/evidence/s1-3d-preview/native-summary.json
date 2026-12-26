@@ -4,36 +4,36 @@
     "profile": "size12",
     "json": "target/preview-spike\\bodice-size12.json",
     "obj": "target/preview-spike\\bodice-size12.obj",
-    "nativeElapsedMs": 21.9852,
+    "nativeElapsedMs": 37.9153,
     "pieceCount": 4,
     "triangleCount": 7208,
     "seams": [
       {
         "kind": "SideSeam",
         "side": "Right",
-        "meanDistanceMm": 1.2225178287219908e-14,
-        "maxDistanceMm": 4.1469467965984394e-14,
+        "meanDistanceMm": 1.4227519181294232e-14,
+        "maxDistanceMm": 4.0194366942304644e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "Shoulder",
         "side": "Right",
-        "meanDistanceMm": 66.69479769188615,
-        "maxDistanceMm": 78.86670281147877,
+        "meanDistanceMm": 4.454559568502787e-15,
+        "maxDistanceMm": 1.464821375527116e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "SideSeam",
         "side": "Left",
-        "meanDistanceMm": 1.2225178287219908e-14,
-        "maxDistanceMm": 4.1469467965984394e-14,
+        "meanDistanceMm": 1.4227519181294232e-14,
+        "maxDistanceMm": 4.0194366942304644e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "Shoulder",
         "side": "Left",
-        "meanDistanceMm": 66.69479769188615,
-        "maxDistanceMm": 78.86670281147877,
+        "meanDistanceMm": 4.454559568502787e-15,
+        "maxDistanceMm": 1.464821375527116e-14,
         "correspondenceCount": 32
       }
     ]
@@ -43,36 +43,36 @@
     "profile": "large24",
     "json": "target/preview-spike\\bodice-large24.json",
     "obj": "target/preview-spike\\bodice-large24.obj",
-    "nativeElapsedMs": 20.4116,
+    "nativeElapsedMs": 36.8424,
     "pieceCount": 4,
     "triangleCount": 7012,
     "seams": [
       {
         "kind": "SideSeam",
         "side": "Right",
-        "meanDistanceMm": 9.43689570931383e-15,
-        "maxDistanceMm": 3.907985046680551e-14,
+        "meanDistanceMm": 1.638705510273291e-14,
+        "maxDistanceMm": 4.832213032818602e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "Shoulder",
         "side": "Right",
-        "meanDistanceMm": 94.97603345525226,
-        "maxDistanceMm": 111.74804951081211,
+        "meanDistanceMm": 5.683132509009435e-15,
+        "maxDistanceMm": 4.7664655742347644e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "SideSeam",
         "side": "Left",
-        "meanDistanceMm": 9.43689570931383e-15,
-        "maxDistanceMm": 3.907985046680551e-14,
+        "meanDistanceMm": 1.638705510273291e-14,
+        "maxDistanceMm": 4.832213032818602e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "Shoulder",
         "side": "Left",
-        "meanDistanceMm": 94.97603345525226,
-        "maxDistanceMm": 111.74804951081211,
+        "meanDistanceMm": 5.683132509009435e-15,
+        "maxDistanceMm": 4.7664655742347644e-14,
         "correspondenceCount": 32
       }
     ]
@@ -82,22 +82,22 @@
     "profile": "size12",
     "json": "target/preview-spike\\skirt-size12.json",
     "obj": "target/preview-spike\\skirt-size12.obj",
-    "nativeElapsedMs": 28.5918,
+    "nativeElapsedMs": 30.5788,
     "pieceCount": 4,
     "triangleCount": 8080,
     "seams": [
       {
         "kind": "SideSeam",
         "side": "Right",
-        "meanDistanceMm": 1.2537290572812226e-14,
-        "maxDistanceMm": 4.707345624410664e-14,
+        "meanDistanceMm": 1.3823941226373968e-14,
+        "maxDistanceMm": 5.197930934883577e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "SideSeam",
         "side": "Left",
-        "meanDistanceMm": 1.2537290572812226e-14,
-        "maxDistanceMm": 4.707345624410664e-14,
+        "meanDistanceMm": 1.3823941226373968e-14,
+        "maxDistanceMm": 5.197930934883577e-14,
         "correspondenceCount": 32
       }
     ]
@@ -107,21 +107,21 @@
     "profile": "large24",
     "json": "target/preview-spike\\skirt-large24.json",
     "obj": "target/preview-spike\\skirt-large24.obj",
-    "nativeElapsedMs": 29.703400000000002,
+    "nativeElapsedMs": 33.3262,
     "pieceCount": 4,
     "triangleCount": 8088,
     "seams": [
       {
         "kind": "SideSeam",
         "side": "Right",
-        "meanDistanceMm": 1.6412945175973934e-14,
+        "meanDistanceMm": 1.752316820059909e-14,
         "maxDistanceMm": 8.316689495813723e-14,
         "correspondenceCount": 32
       },
       {
         "kind": "SideSeam",
         "side": "Left",
-        "meanDistanceMm": 1.6412945175973934e-14,
+        "meanDistanceMm": 1.752316820059909e-14,
         "maxDistanceMm": 8.316689495813723e-14,
         "correspondenceCount": 32
       }
