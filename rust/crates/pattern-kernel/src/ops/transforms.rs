@@ -1,6 +1,4 @@
-use super::{
-    number_expr, offset_expr, point_expr, shifted_expr, OpBuilder,
-};
+use super::{number_expr, offset_expr, point_expr, shifted_expr, OpBuilder};
 use crate::error::KernelResult;
 use crate::evaluate::{Evaluation, EvaluationOptions, UnitSystem};
 use crate::geometry::{
@@ -53,7 +51,9 @@ pub fn apply_op(
 ) -> KernelResult<PatternDefinition> {
     match op.kind.as_str() {
         "shiftPoints" => apply_shift_points(definition, op, op_index),
-        "bodiceWaistDarts" => apply_bodice_waist_darts(definition, op, op_index, evaluation, options),
+        "bodiceWaistDarts" => {
+            apply_bodice_waist_darts(definition, op, op_index, evaluation, options)
+        }
         "sleeve" => apply_sleeve(definition, op, op_index, evaluation, options),
         "neckline" => apply_neckline(definition, op, op_index, evaluation),
         "standCollar" => apply_stand_collar(definition, op, op_index, evaluation),
@@ -66,7 +66,10 @@ pub fn apply_op(
 }
 
 fn num_param(op: &OpInvocation, key: &str, default: f64) -> f64 {
-    op.params.get(key).and_then(|value| value.as_f64()).unwrap_or(default)
+    op.params
+        .get(key)
+        .and_then(|value| value.as_f64())
+        .unwrap_or(default)
 }
 
 fn string_param<'a>(op: &'a OpInvocation, key: &str) -> Option<&'a str> {
@@ -158,16 +161,17 @@ fn unique_role_edge_index(
         .filter(|(_, boundary_edge)| edge_has_role(definition, &boundary_edge.edge, role))
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    if matches.len() == 1 { Some(matches[0]) } else { None }
+    if matches.len() == 1 {
+        Some(matches[0])
+    } else {
+        None
+    }
 }
 
 fn shared_centre_role(definition: &PatternDefinition, a: &str, b: &str) -> Option<&'static str> {
-    for role in ["centre-back", "centre-front"] {
-        if point_has_role(definition, a, role) && point_has_role(definition, b, role) {
-            return Some(role);
-        }
-    }
-    None
+    ["centre-back", "centre-front"]
+        .into_iter()
+        .find(|role| point_has_role(definition, a, role) && point_has_role(definition, b, role))
 }
 
 fn role_centre_edge_index(
@@ -188,7 +192,8 @@ fn role_centre_edge_index(
         if shared_centre_role(definition, &a_name, &b_name).is_none() {
             return false;
         }
-        let (Some(a), Some(b)) = (position(evaluation, &a_name), position(evaluation, &b_name)) else {
+        let (Some(a), Some(b)) = (position(evaluation, &a_name), position(evaluation, &b_name))
+        else {
             return false;
         };
         if (a.x - b.x).abs() > 1e-6 || (a.y - b.y).abs() < EPSILON {
@@ -197,11 +202,7 @@ fn role_centre_edge_index(
         let bottom = if a.y >= b.y { a_name } else { b_name };
         point_has_role(definition, &bottom, "hem")
     };
-    if piece
-        .boundary
-        .first()
-        .is_some_and(|boundary_edge| qualifies(boundary_edge))
-    {
+    if piece.boundary.first().is_some_and(qualifies) {
         return Some(0);
     }
     let candidates = piece
@@ -221,9 +222,10 @@ fn edge_shape(definition: &PatternDefinition, edge: &EdgeRef) -> Option<(bool, f
             .curves
             .get(curve)
             .map(|curve| (true, curve.tension)),
-        EdgeRef::InlinePoints { points, tension } => {
-            Some((points.len() > 2 || tension.is_some(), tension.unwrap_or(1.0)))
-        }
+        EdgeRef::InlinePoints { points, tension } => Some((
+            points.len() > 2 || tension.is_some(),
+            tension.unwrap_or(1.0),
+        )),
     }
 }
 
@@ -266,7 +268,12 @@ fn piece_index_by_target(definition: &PatternDefinition, target: &str) -> Option
         .pieces
         .iter()
         .position(|piece| piece.name == target)
-        .or_else(|| definition.pieces.iter().position(|piece| piece.id == target))
+        .or_else(|| {
+            definition
+                .pieces
+                .iter()
+                .position(|piece| piece.id == target)
+        })
 }
 
 fn boundary_point_names(definition: &PatternDefinition, piece: &Piece) -> BTreeSet<String> {
@@ -313,7 +320,11 @@ fn center_piece_index(definition: &PatternDefinition, role: &str) -> Option<usiz
         .filter(|(_, piece)| piece_has_center_role(definition, piece, role))
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    if matches.len() == 1 { Some(matches[0]) } else { None }
+    if matches.len() == 1 {
+        Some(matches[0])
+    } else {
+        None
+    }
 }
 
 fn centre_edge_index(
@@ -375,13 +386,16 @@ fn neck_edge_index(
         .enumerate()
         .filter(|(index, boundary_edge)| {
             *index != centre_index
-                && edge_endpoints(definition, &boundary_edge.edge).is_some_and(|(a, b)| {
-                    a == centre_top || b == centre_top
-                })
+                && edge_endpoints(definition, &boundary_edge.edge)
+                    .is_some_and(|(a, b)| a == centre_top || b == centre_top)
         })
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    if matches.len() == 1 { Some(matches[0]) } else { None }
+    if matches.len() == 1 {
+        Some(matches[0])
+    } else {
+        None
+    }
 }
 
 fn remap_boundary_points(
@@ -490,7 +504,9 @@ fn apply_bodice_waist_darts(
 
     let waist = evaluation.parameters.get("waist").copied().unwrap_or(0.0);
     let unit_step = drafting_increment_mm(options.units == UnitSystem::Imperial);
-    let drafted = position(evaluation, cf_bust_point).map(|p| p.x).unwrap_or(0.0);
+    let drafted = position(evaluation, cf_bust_point)
+        .map(|p| p.x)
+        .unwrap_or(0.0);
     let required = ((waist / 2.0 + 25.0) / unit_step).round() * unit_step;
     let s_measured = drafted - required;
     if waist <= 0.0 || s_measured <= 0.0 {
@@ -550,7 +566,12 @@ fn apply_bodice_waist_darts(
         &back_root_cb,
         &["dart-intake"],
     );
-    let back_fold = builder.add_segment("back waist dart fold", &back_tip, back_guide, &["dart-fold"]);
+    let back_fold = builder.add_segment(
+        "back waist dart fold",
+        &back_tip,
+        back_guide,
+        &["dart-fold"],
+    );
 
     let front_root_side = builder.add_point(
         "Front Waist Dart Root Side",
@@ -588,7 +609,12 @@ fn apply_bodice_waist_darts(
         &front_root_cf,
         &["dart-intake"],
     );
-    let front_fold = builder.add_segment("front waist dart fold", &front_tip, front_guide, &["dart-fold"]);
+    let front_fold = builder.add_segment(
+        "front waist dart fold",
+        &front_tip,
+        front_guide,
+        &["dart-fold"],
+    );
 
     let side_hem = points_with_all_roles(&builder.definition, &["side-seam", "hem"]);
     let side_arm = points_with_all_roles(&builder.definition, &["side-seam", "armscye"]);
@@ -623,14 +649,18 @@ fn apply_bodice_waist_darts(
             piece.boundary[edge_index].edge = inline_edge(points, Some(CURVE_TENSION));
         }
         if role == "centre-back" {
-            piece.dart_intakes.extend([back_intake_a.clone(), back_intake_b.clone()]);
+            piece
+                .dart_intakes
+                .extend([back_intake_a.clone(), back_intake_b.clone()]);
             piece.dart_folds.push(back_fold.clone());
             piece.drill_holes.push(DrillHole {
                 center: back_drill.clone(),
                 radius_mm: DRILL_RADIUS_MM,
             });
         } else {
-            piece.dart_intakes.extend([front_intake_a.clone(), front_intake_b.clone()]);
+            piece
+                .dart_intakes
+                .extend([front_intake_a.clone(), front_intake_b.clone()]);
             piece.dart_folds.push(front_fold.clone());
             piece.drill_holes.push(DrillHole {
                 center: front_drill.clone(),
@@ -664,8 +694,8 @@ fn curve_span_length(
         .collect::<Option<Vec<_>>>()?;
     let cubics = crate::geometry::catmull_rom_to_cubics(&through, curve.tension).ok()?;
     let mut total = 0.0;
-    for k in i.min(j)..i.max(j) {
-        total += cubic_length(cubics[k], 16).ok()?;
+    for cubic in &cubics[i.min(j)..i.max(j)] {
+        total += cubic_length(*cubic, 16).ok()?;
     }
     Some(total)
 }
@@ -679,13 +709,25 @@ fn armscye_anchors(
     let mut notch = Vec::new();
     let mut side = Vec::new();
     for point in &curve.through {
-        if point_has_all_roles(definition, point, &["shoulder".to_string(), "armscye".to_string()]) {
+        if point_has_all_roles(
+            definition,
+            point,
+            &["shoulder".to_string(), "armscye".to_string()],
+        ) {
             shoulder.push(point.clone());
         }
-        if point_has_all_roles(definition, point, &["notch".to_string(), "armscye".to_string()]) {
+        if point_has_all_roles(
+            definition,
+            point,
+            &["notch".to_string(), "armscye".to_string()],
+        ) {
             notch.push(point.clone());
         }
-        if point_has_all_roles(definition, point, &["side-seam".to_string(), "armscye".to_string()]) {
+        if point_has_all_roles(
+            definition,
+            point,
+            &["side-seam".to_string(), "armscye".to_string()],
+        ) {
             side.push(point.clone());
         }
     }
@@ -696,21 +738,18 @@ fn armscye_anchors(
     }
 }
 
-fn guide_point(
-    a: Vec2,
-    b: Vec2,
-    t: f64,
-    interior: Vec2,
-    distance_mm: f64,
-    inward: bool,
-) -> Vec2 {
+fn guide_point(a: Vec2, b: Vec2, t: f64, interior: Vec2, distance_mm: f64, inward: bool) -> Vec2 {
     let delta = sub(b, a);
     let length = len(delta).max(1e-9);
     let mut normal = scale(perp(delta), 1.0 / length);
     let base = lerp(a, b, t);
     let toward = dot(normal, sub(interior, base));
     let sign = if inward {
-        if toward >= 0.0 { 1.0 } else { -1.0 }
+        if toward >= 0.0 {
+            1.0
+        } else {
+            -1.0
+        }
     } else if toward >= 0.0 {
         -1.0
     } else {
@@ -744,22 +783,44 @@ fn apply_sleeve(
     }
     let front_curve = &front_curves[0];
     let back_curve = &back_curves[0];
-    let Some((front_shoulder, front_notch, front_side)) = armscye_anchors(&definition, front_curve) else {
+    let Some((front_shoulder, front_notch, front_side)) = armscye_anchors(&definition, front_curve)
+    else {
         return Ok(definition);
     };
-    let Some((back_shoulder, back_notch, back_side)) = armscye_anchors(&definition, back_curve) else {
+    let Some((back_shoulder, back_notch, back_side)) = armscye_anchors(&definition, back_curve)
+    else {
         return Ok(definition);
     };
-    let Some(front_upper) = curve_span_length(&definition, evaluation, front_curve, &front_notch, &front_shoulder) else {
+    let Some(front_upper) = curve_span_length(
+        &definition,
+        evaluation,
+        front_curve,
+        &front_notch,
+        &front_shoulder,
+    ) else {
         return Ok(definition);
     };
-    let Some(front_lower) = curve_span_length(&definition, evaluation, front_curve, &front_notch, &front_side) else {
+    let Some(front_lower) = curve_span_length(
+        &definition,
+        evaluation,
+        front_curve,
+        &front_notch,
+        &front_side,
+    ) else {
         return Ok(definition);
     };
-    let Some(back_upper) = curve_span_length(&definition, evaluation, back_curve, &back_notch, &back_shoulder) else {
+    let Some(back_upper) = curve_span_length(
+        &definition,
+        evaluation,
+        back_curve,
+        &back_notch,
+        &back_shoulder,
+    ) else {
         return Ok(definition);
     };
-    let Some(back_lower) = curve_span_length(&definition, evaluation, back_curve, &back_notch, &back_side) else {
+    let Some(back_lower) =
+        curve_span_length(&definition, evaluation, back_curve, &back_notch, &back_side)
+    else {
         return Ok(definition);
     };
     let armscye = front_upper + front_lower + back_upper + back_lower;
@@ -776,7 +837,7 @@ fn apply_sleeve(
     let yb = h / 2.0;
     let r1 = front_upper + ease;
     let r2 = back_upper + ease;
-    if !(armscye > 0.0) || r1 <= yb || r2 <= yb {
+    if armscye <= 0.0 || r1 <= yb || r2 <= yb {
         return Ok(definition);
     }
 
@@ -813,11 +874,26 @@ fn apply_sleeve(
     let live_len = "sleeveLength".to_string();
     let yb_expr = n(yb);
     let p7 = builder.add_point("S7", "0", "0", &["sleeve", "armscye", "notch"]);
-    let p5 = builder.add_point("S5", n(x5), yb_expr.clone(), &["sleeve", "armscye", "notch"]);
-    let p9 = builder.add_point("S9", n(x9), yb_expr.clone(), &["sleeve", "armscye", "notch"]);
+    let p5 = builder.add_point(
+        "S5",
+        n(x5),
+        yb_expr.clone(),
+        &["sleeve", "armscye", "notch"],
+    );
+    let p9 = builder.add_point(
+        "S9",
+        n(x9),
+        yb_expr.clone(),
+        &["sleeve", "armscye", "notch"],
+    );
     let p11 = builder.add_point("S11", n(x11), yb_expr.clone(), &["sleeve", "armscye"]);
     let p12 = builder.add_point("S12", n(x12), yb_expr, &["sleeve", "armscye"]);
-    let p13 = builder.add_point("S13", "0", live_len.clone(), &["sleeve", "hem", "grainline"]);
+    let p13 = builder.add_point(
+        "S13",
+        "0",
+        live_len.clone(),
+        &["sleeve", "hem", "grainline"],
+    );
     let p14 = builder.add_point("S14", n(x11), live_len.clone(), &["sleeve", "hem"]);
     let p15 = builder.add_point("S15", n(x12), live_len, &["sleeve", "hem"]);
 
@@ -883,9 +959,24 @@ fn apply_sleeve(
         g_wrist_hollow.clone(),
         p15.clone(),
     ];
-    builder.add_curve("sleeve cap", &cap_forward, CURVE_TENSION, &["sleeve", "armscye"]);
-    builder.add_curve("sleeve wrist", &wrist_forward, CURVE_TENSION, &["sleeve", "hem"]);
-    builder.add_segment("sleeve front underarm", &p11, &p14, &["sleeve", "side-seam"]);
+    builder.add_curve(
+        "sleeve cap",
+        &cap_forward,
+        CURVE_TENSION,
+        &["sleeve", "armscye"],
+    );
+    builder.add_curve(
+        "sleeve wrist",
+        &wrist_forward,
+        CURVE_TENSION,
+        &["sleeve", "hem"],
+    );
+    builder.add_segment(
+        "sleeve front underarm",
+        &p11,
+        &p14,
+        &["sleeve", "side-seam"],
+    );
     builder.add_segment("sleeve back underarm", &p12, &p15, &["sleeve", "side-seam"]);
 
     let mut cap_reverse = cap_forward.clone();
@@ -1018,12 +1109,11 @@ fn apply_neckline(
     if front_width > 0.0 {
         if let Some(ctx) = &front {
             let piece = &definition.pieces[ctx.piece_index];
-            let roots = piece_points_with_all_roles(&definition, piece, &["shoulder", "dart-intake"]);
+            let roots =
+                piece_points_with_all_roles(&definition, piece, &["shoulder", "dart-intake"]);
             if let (Some(side), Some(root)) = (
                 position(evaluation, &ctx.side_point),
-                roots
-                    .iter()
-                    .find_map(|name| position(evaluation, name))
+                roots.iter().find_map(|name| position(evaluation, name)),
             ) {
                 let max = (side.x - root.x - NECKLINE_DART_CLEARANCE_MM).max(0.0);
                 front_width = front_width.min(max);
@@ -1033,9 +1123,10 @@ fn apply_neckline(
     if back_width > 0.0 {
         if let Some(ctx) = &back {
             let piece = &definition.pieces[ctx.piece_index];
-            let shoulder_tip = piece_points_with_all_roles(&definition, piece, &["shoulder", "armscye"])
-                .into_iter()
-                .find(|name| *name != ctx.side_point);
+            let shoulder_tip =
+                piece_points_with_all_roles(&definition, piece, &["shoulder", "armscye"])
+                    .into_iter()
+                    .find(|name| *name != ctx.side_point);
             if let Some(shoulder_tip) = shoulder_tip {
                 if let (Some(side), Some(tip)) = (
                     position(evaluation, &ctx.side_point),
@@ -1048,7 +1139,8 @@ fn apply_neckline(
                     let mut best_t = f64::INFINITY;
                     for root in roots {
                         if let Some(root_pos) = position(evaluation, &root) {
-                            let t = ((root_pos.x - side.x) * ux + (root_pos.y - side.y) * uy) / length;
+                            let t =
+                                ((root_pos.x - side.x) * ux + (root_pos.y - side.y) * uy) / length;
                             if t > 0.0 && t < best_t {
                                 best_t = t;
                             }
@@ -1082,10 +1174,25 @@ fn apply_neckline(
         let y_side = point_expr(&ctx.side_point, "y");
         let x_control = format!("({x_neck}) - (({x_neck}) - ({x_side})) * 0.3");
         let y_control = format!("({y_side}) + (({y_neck}) - ({y_side})) * 0.7");
-        let side = builder.add_point("N Front Neck Side", x_side, y_side, &["neckline", "shoulder"]);
-        let neck = builder.add_point("N Front Neck", x_neck, y_neck, &["centre-front", "neckline"]);
+        let side = builder.add_point(
+            "N Front Neck Side",
+            x_side,
+            y_side,
+            &["neckline", "shoulder"],
+        );
+        let neck = builder.add_point(
+            "N Front Neck",
+            x_neck,
+            y_neck,
+            &["centre-front", "neckline"],
+        );
         let control = (style == "curve").then(|| {
-            builder.add_point("N Front Neck Control", x_control, y_control, &["curve-control", "neckline"])
+            builder.add_point(
+                "N Front Neck Control",
+                x_control,
+                y_control,
+                &["curve-control", "neckline"],
+            )
         });
         remap.insert(ctx.side_point.clone(), side.clone());
         remap.insert(ctx.centre_point.clone(), neck.clone());
@@ -1107,9 +1214,10 @@ fn apply_neckline(
         let mut y_offset = 0.0;
         if back_width != 0.0 {
             let piece = &builder.definition.pieces[ctx.piece_index];
-            let shoulder_tip = piece_points_with_all_roles(&builder.definition, piece, &["shoulder", "armscye"])
-                .into_iter()
-                .find(|name| *name != ctx.side_point);
+            let shoulder_tip =
+                piece_points_with_all_roles(&builder.definition, piece, &["shoulder", "armscye"])
+                    .into_iter()
+                    .find(|name| *name != ctx.side_point);
             if let Some(shoulder_tip) = shoulder_tip {
                 if let (Some(side), Some(tip)) = (
                     position(evaluation, &ctx.side_point),
@@ -1125,9 +1233,19 @@ fn apply_neckline(
         let y_side = offset_expr(&point_expr(&ctx.side_point, "y"), y_offset);
         let x_control = format!("0.3 * ({x_side})");
         let y_control = format!("({y_side})");
-        let side = builder.add_point("N Back Neck Side", x_side, y_side, &["neckline", "shoulder"]);
+        let side = builder.add_point(
+            "N Back Neck Side",
+            x_side,
+            y_side,
+            &["neckline", "shoulder"],
+        );
         let neck = builder.add_point("N Back Neck", x_neck, y_neck, &["centre-back", "neckline"]);
-        let control = Some(builder.add_point("N Back Neck Control", x_control, y_control, &["curve-control", "neckline"]));
+        let control = Some(builder.add_point(
+            "N Back Neck Control",
+            x_control,
+            y_control,
+            &["curve-control", "neckline"],
+        ));
         remap.insert(ctx.side_point.clone(), side.clone());
         remap.insert(ctx.centre_point.clone(), neck.clone());
         if ctx.points.len() > 2 {
@@ -1148,8 +1266,14 @@ fn apply_neckline(
         .map(|(name, segment)| {
             (
                 name.clone(),
-                remap.get(&segment.from).cloned().unwrap_or_else(|| segment.from.clone()),
-                remap.get(&segment.to).cloned().unwrap_or_else(|| segment.to.clone()),
+                remap
+                    .get(&segment.from)
+                    .cloned()
+                    .unwrap_or_else(|| segment.from.clone()),
+                remap
+                    .get(&segment.to)
+                    .cloned()
+                    .unwrap_or_else(|| segment.to.clone()),
             )
         })
         .collect::<Vec<_>>();
@@ -1270,11 +1394,15 @@ fn apply_stand_collar(
     let (Some(front), Some(back)) = (front, back) else {
         return Ok(definition);
     };
-    let front_edge = definition.pieces[front.piece_index].boundary[front.edge_index].edge.clone();
-    let back_edge = definition.pieces[back.piece_index].boundary[back.edge_index].edge.clone();
+    let front_edge = definition.pieces[front.piece_index].boundary[front.edge_index]
+        .edge
+        .clone();
+    let back_edge = definition.pieces[back.piece_index].boundary[back.edge_index]
+        .edge
+        .clone();
     let front_len = edge_length(&definition, evaluation, &front_edge)?;
     let back_len = edge_length(&definition, evaluation, &back_edge)?;
-    if !(front_len > 0.0) || !(back_len > 0.0) {
+    if front_len <= 0.0 || back_len <= 0.0 {
         return Ok(definition);
     }
     let total_len = front_len + back_len;
@@ -1285,7 +1413,12 @@ fn apply_stand_collar(
     let y_outer = format!("({y_top} - standHeight)");
     let y_mid = format!("({y_top} - standHeight / 2)");
     let c0 = builder.add_point("C0", "0", y_top.clone(), &["stand-collar", "neckline"]);
-    let c1 = builder.add_point("C1", number_expr(total_len), y_top.clone(), &["stand-collar", "neckline"]);
+    let c1 = builder.add_point(
+        "C1",
+        number_expr(total_len),
+        y_top.clone(),
+        &["stand-collar", "neckline"],
+    );
     let c0_top = builder.add_point("C0 Top", "0", y_outer.clone(), &["stand-collar"]);
     let c1_top = builder.add_point("C1 Top", number_expr(total_len), y_outer, &["stand-collar"]);
     let c_join = builder.add_point(
@@ -1294,7 +1427,12 @@ fn apply_stand_collar(
         y_top,
         &["stand-collar", "notch"],
     );
-    let grain_cb = builder.add_point("C Grain CB", "0", y_mid.clone(), &["stand-collar", "grainline"]);
+    let grain_cb = builder.add_point(
+        "C Grain CB",
+        "0",
+        y_mid.clone(),
+        &["stand-collar", "grainline"],
+    );
     let grain_cf = builder.add_point(
         "C Grain CF",
         number_expr(total_len),
@@ -1356,10 +1494,7 @@ fn unit_or_zero(v: Vec2) -> Vec2 {
 }
 
 fn polyline_length(points: &[Vec2]) -> f64 {
-    points
-        .windows(2)
-        .map(|pair| dist(pair[0], pair[1]))
-        .sum()
+    points.windows(2).map(|pair| dist(pair[0], pair[1])).sum()
 }
 
 fn polyline_at(points: &[Vec2], distance_mm: f64) -> Vec2 {
@@ -1423,9 +1558,17 @@ fn oriented_edge_polyline(
     curve_steps: usize,
 ) -> KernelResult<Vec<Vec2>> {
     let path = resolve_edge_path(definition, evaluation, edge, curve_steps)?;
-    if path.point_names.first().is_some_and(|name| name == start_name) {
+    if path
+        .point_names
+        .first()
+        .is_some_and(|name| name == start_name)
+    {
         Ok(path.polyline)
-    } else if path.point_names.last().is_some_and(|name| name == start_name) {
+    } else if path
+        .point_names
+        .last()
+        .is_some_and(|name| name == start_name)
+    {
         let mut reversed = path.polyline;
         reversed.reverse();
         Ok(reversed)
@@ -1449,14 +1592,18 @@ fn apply_flat_collar(
     ) else {
         return Ok(definition);
     };
-    if !(cb_width > 0.0) || !(cf_width > 0.0) {
+    if cb_width <= 0.0 || cf_width <= 0.0 {
         return Ok(definition);
     }
-    let front_edge = definition.pieces[front.piece_index].boundary[front.edge_index].edge.clone();
-    let back_edge = definition.pieces[back.piece_index].boundary[back.edge_index].edge.clone();
+    let front_edge = definition.pieces[front.piece_index].boundary[front.edge_index]
+        .edge
+        .clone();
+    let back_edge = definition.pieces[back.piece_index].boundary[back.edge_index]
+        .edge
+        .clone();
     let front_len = edge_length(&definition, evaluation, &front_edge)?;
     let back_len = edge_length(&definition, evaluation, &back_edge)?;
-    if !(front_len > 0.0) || !(back_len > 0.0) {
+    if front_len <= 0.0 || back_len <= 0.0 {
         return Ok(definition);
     }
     let overlap = overlap_param.clamp(0.0, 2.0 * front_len.min(back_len) - 1e-3);
@@ -1519,12 +1666,14 @@ fn apply_flat_collar(
     }
     let arcs = polyline_arc_positions(&inner);
     let inner_len = *arcs.last().unwrap_or(&0.0);
-    if !(inner_len > 0.0) {
+    if inner_len <= 0.0 {
         return Ok(definition);
     }
 
     let centroid = scale(
-        inner.iter().fold(Vec2::new(0.0, 0.0), |acc, point| add(acc, *point)),
+        inner
+            .iter()
+            .fold(Vec2::new(0.0, 0.0), |acc, point| add(acc, *point)),
         1.0 / inner.len() as f64,
     );
     let outer = inner
@@ -1535,7 +1684,11 @@ fn apply_flat_collar(
             let b = inner[(index + 1).min(inner.len() - 1)];
             let tangent = unit_or_zero(sub(b, a));
             let normal = perp(tangent);
-            let sign = if dot(normal, sub(*point, centroid)) >= 0.0 { 1.0 } else { -1.0 };
+            let sign = if dot(normal, sub(*point, centroid)) >= 0.0 {
+                1.0
+            } else {
+                -1.0
+            };
             let width = cb_width + ((cf_width - cb_width) * arcs[index]) / inner_len;
             add(*point, scale(normal, sign * width))
         })
@@ -1616,15 +1769,30 @@ fn apply_flat_collar(
     let inner_cf_id = inner_ids[inner_ids.len() - 1].clone();
     let outer_cb_id = outer_ids[0].clone();
     let outer_cf_id = outer_ids[outer_ids.len() - 1].clone();
-    builder.add_curve("flat collar inner", &inner_ids, CURVE_TENSION, &["flat-collar", "collar-inner"]);
-    builder.add_curve("flat collar outer", &outer_ids, CURVE_TENSION, &["flat-collar", "collar-outer"]);
+    builder.add_curve(
+        "flat collar inner",
+        &inner_ids,
+        CURVE_TENSION,
+        &["flat-collar", "collar-inner"],
+    );
+    builder.add_curve(
+        "flat collar outer",
+        &outer_ids,
+        CURVE_TENSION,
+        &["flat-collar", "collar-outer"],
+    );
     builder.add_curve(
         "flat collar cf cap",
         &[inner_cf_id.clone(), cap_mid_id.clone(), outer_cf_id.clone()],
         CURVE_TENSION,
         &["flat-collar"],
     );
-    builder.add_segment("flat collar cb end", &outer_cb_id, &inner_cb_id, &["flat-collar"]);
+    builder.add_segment(
+        "flat collar cb end",
+        &outer_cb_id,
+        &inner_cb_id,
+        &["flat-collar"],
+    );
 
     let mut ring = inner.clone();
     let mut outer_reverse = outer.clone();
@@ -1715,16 +1883,20 @@ fn apply_ruffle(
     };
     let fullness = num_param(op, "fullness", RUFFLE_FULLNESS_DEFAULT);
     let depth = num_param(op, "depthMm", RUFFLE_DEPTH_DEFAULT_MM);
-    if !(fullness > 0.0) || !(depth > 0.0) || definition.pieces[piece_index].boundary.is_empty() {
+    if fullness <= 0.0 || depth <= 0.0 || definition.pieces[piece_index].boundary.is_empty() {
         return Ok(definition);
     }
 
-    let Some(hem_index) = unique_role_edge_index(&definition, &definition.pieces[piece_index], "hem") else {
+    let Some(hem_index) =
+        unique_role_edge_index(&definition, &definition.pieces[piece_index], "hem")
+    else {
         return Ok(definition);
     };
-    let hem_edge = definition.pieces[piece_index].boundary[hem_index].edge.clone();
+    let hem_edge = definition.pieces[piece_index].boundary[hem_index]
+        .edge
+        .clone();
     let hem_len = edge_length(&definition, evaluation, &hem_edge)?;
-    if !(hem_len > 0.0) {
+    if hem_len <= 0.0 {
         return Ok(definition);
     }
     let length = fullness * hem_len;
@@ -1739,8 +1911,18 @@ fn apply_ruffle(
 
     let mut builder = OpBuilder::new(definition, op, op_index);
     let tl = builder.add_point("R Seam L", "0", number_expr(y0), &["ruffle", "hem"]);
-    let tr = builder.add_point("R Seam R", number_expr(length), number_expr(y0), &["ruffle", "hem"]);
-    let br = builder.add_point("R Hem R", number_expr(length), number_expr(y1), &["ruffle", "hem"]);
+    let tr = builder.add_point(
+        "R Seam R",
+        number_expr(length),
+        number_expr(y0),
+        &["ruffle", "hem"],
+    );
+    let br = builder.add_point(
+        "R Hem R",
+        number_expr(length),
+        number_expr(y1),
+        &["ruffle", "hem"],
+    );
     let bl = builder.add_point("R Hem L", "0", number_expr(y1), &["ruffle", "hem"]);
     let gather_notch = builder.add_point(
         "R Gather Notch",
@@ -1833,7 +2015,7 @@ fn apply_slit(
     let depth_param = num_param(op, "slitDepthMm", SLIT_DEPTH_DEFAULT_MM);
     let pleat_depth = num_param(op, "pleatDepthMm", SLIT_PLEAT_DEFAULT_MM);
     let piece = &definition.pieces[piece_index];
-    if piece.boundary.is_empty() || !(pleat_depth > 0.0) {
+    if piece.boundary.is_empty() || pleat_depth <= 0.0 {
         return Ok(definition);
     }
 
@@ -1870,22 +2052,24 @@ fn apply_slit(
         .filter(|(index, boundary_edge)| {
             *index != centre_index
                 && edge_has_role(&definition, &boundary_edge.edge, "hem")
-                && edge_endpoints(&definition, &boundary_edge.edge).is_some_and(|(a, b)| {
-                    a == hem_id || b == hem_id
-                })
+                && edge_endpoints(&definition, &boundary_edge.edge)
+                    .is_some_and(|(a, b)| a == hem_id || b == hem_id)
         })
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
     if connected_hem_edges.len() != 1 {
         return Ok(definition);
     }
-    let Some((connected_a, connected_b)) = edge_endpoints(
-        &definition,
-        &piece.boundary[connected_hem_edges[0]].edge,
-    ) else {
+    let Some((connected_a, connected_b)) =
+        edge_endpoints(&definition, &piece.boundary[connected_hem_edges[0]].edge)
+    else {
         return Ok(definition);
     };
-    let other_hem = if connected_a == hem_id { connected_b } else { connected_a };
+    let other_hem = if connected_a == hem_id {
+        connected_b
+    } else {
+        connected_a
+    };
     let Some(other_pos) = position(evaluation, &other_hem) else {
         return Ok(definition);
     };
@@ -1942,10 +2126,14 @@ fn apply_slit(
     let piece = &mut builder.definition.pieces[piece_index];
     let mut boundary = Vec::with_capacity(piece.boundary.len() + detour.len() - 1);
     boundary.extend(piece.boundary[..centre_index].iter().cloned());
-    boundary.extend(detour.into_iter().map(|(points, allowance_mm)| BoundaryEdge {
-        edge: inline_edge(points, None),
-        allowance_mm,
-    }));
+    boundary.extend(
+        detour
+            .into_iter()
+            .map(|(points, allowance_mm)| BoundaryEdge {
+                edge: inline_edge(points, None),
+                allowance_mm,
+            }),
+    );
     boundary.extend(piece.boundary[centre_index + 1..].iter().cloned());
     piece.boundary = boundary;
     piece.dart_folds.push(fold);
@@ -1974,8 +2162,7 @@ struct BoxPleatSplit {
 fn same_point_sequence(a: &[String], b: &[String]) -> bool {
     a.len() == b.len()
         && (a.iter().zip(b).all(|(left, right)| left == right)
-            || a
-                .iter()
+            || a.iter()
                 .zip(b.iter().rev())
                 .all(|(left, right)| left == right))
 }
@@ -1994,7 +2181,7 @@ fn apply_box_pleat(
         return Ok(definition);
     };
     let original_piece = definition.pieces[piece_index].clone();
-    if original_piece.boundary.is_empty() || !(underlay_mm > 0.0) {
+    if original_piece.boundary.is_empty() || underlay_mm <= 0.0 {
         return Ok(definition);
     }
 
@@ -2096,9 +2283,7 @@ fn apply_box_pleat(
     referenced.extend(marking_point_names(&definition, &original_piece));
     let far_ids = referenced
         .into_iter()
-        .filter(|name| {
-            position(evaluation, name).is_some_and(|point| point.x > position_mm)
-        })
+        .filter(|name| position(evaluation, name).is_some_and(|point| point.x > position_mm))
         .collect::<BTreeSet<_>>();
 
     let mut builder = OpBuilder::new(definition, op, op_index);
@@ -2111,8 +2296,11 @@ fn apply_box_pleat(
         } else {
             "Hem"
         };
-        let original_edge = original_piece.boundary[split.crossing.edge_index].edge.clone();
-        let original_points = edge_point_names(&builder.definition, &original_edge).unwrap_or_default();
+        let original_edge = original_piece.boundary[split.crossing.edge_index]
+            .edge
+            .clone();
+        let original_points =
+            edge_point_names(&builder.definition, &original_edge).unwrap_or_default();
         let mut inherited_roles = original_points
             .first()
             .and_then(|name| builder.definition.points.get(name))
@@ -2130,7 +2318,10 @@ fn apply_box_pleat(
         if !inherited_roles.iter().any(|role| role == "box-pleat") {
             inherited_roles.push("box-pleat".to_string());
         }
-        let role_refs = inherited_roles.iter().map(String::as_str).collect::<Vec<_>>();
+        let role_refs = inherited_roles
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>();
         let left = builder.add_point(
             &format!("BP {side} Split"),
             split.x_expr.clone(),
@@ -2156,15 +2347,27 @@ fn apply_box_pleat(
     let mut stale_curves = BTreeSet::new();
     let mut replacement_edges = BTreeMap::new();
     for split in &splits {
-        let original_edge = original_piece.boundary[split.crossing.edge_index].edge.clone();
-        let original_points = edge_point_names(&builder.definition, &original_edge).unwrap_or_default();
+        let original_edge = original_piece.boundary[split.crossing.edge_index]
+            .edge
+            .clone();
+        let original_points =
+            edge_point_names(&builder.definition, &original_edge).unwrap_or_default();
         let (left, right) = split_ids
             .get(&split.crossing.edge_index)
             .expect("split point ids exist")
             .clone();
-        let first_split = if split.start_far { right.clone() } else { left.clone() };
-        let second_split = if split.start_far { left.clone() } else { right.clone() };
-        let (is_curve, tension) = edge_shape(&builder.definition, &original_edge).unwrap_or((false, 1.0));
+        let first_split = if split.start_far {
+            right.clone()
+        } else {
+            left.clone()
+        };
+        let second_split = if split.start_far {
+            left.clone()
+        } else {
+            right.clone()
+        };
+        let (is_curve, tension) =
+            edge_shape(&builder.definition, &original_edge).unwrap_or((false, 1.0));
         let first;
         let second;
         if !is_curve {
@@ -2202,13 +2405,32 @@ fn apply_box_pleat(
             second_points.extend(original_points[insert_index..].iter().cloned());
             first = inline_edge(first_points.clone(), Some(tension));
             second = inline_edge(second_points.clone(), Some(tension));
-            builder.add_curve("box pleat edge part one", &first_points, tension, &["box-pleat"]);
-            builder.add_curve("box pleat edge part two", &second_points, tension, &["box-pleat"]);
+            builder.add_curve(
+                "box pleat edge part one",
+                &first_points,
+                tension,
+                &["box-pleat"],
+            );
+            builder.add_curve(
+                "box pleat edge part two",
+                &second_points,
+                tension,
+                &["box-pleat"],
+            );
         }
-        builder.add_segment("box pleat bridge", &first_split, &second_split, &["box-pleat"]);
+        builder.add_segment(
+            "box pleat bridge",
+            &first_split,
+            &second_split,
+            &["box-pleat"],
+        );
         replacement_edges.insert(
             split.crossing.edge_index,
-            (first, inline_edge(vec![first_split, second_split], None), second),
+            (
+                first,
+                inline_edge(vec![first_split, second_split], None),
+                second,
+            ),
         );
     }
     for name in stale_segments {
@@ -2266,10 +2488,30 @@ fn apply_box_pleat(
         &["box-pleat", "dart-fold"],
     );
     let folds = vec![
-        builder.add_segment("box pleat fold left", &top_left, &bottom_left, &["box-pleat", "dart-fold"]),
-        builder.add_segment("box pleat fold inner one", &fold_top_1, &fold_bottom_1, &["box-pleat", "dart-fold"]),
-        builder.add_segment("box pleat fold inner three", &fold_top_3, &fold_bottom_3, &["box-pleat", "dart-fold"]),
-        builder.add_segment("box pleat fold right", &top_right, &bottom_right, &["box-pleat", "dart-fold"]),
+        builder.add_segment(
+            "box pleat fold left",
+            &top_left,
+            &bottom_left,
+            &["box-pleat", "dart-fold"],
+        ),
+        builder.add_segment(
+            "box pleat fold inner one",
+            &fold_top_1,
+            &fold_bottom_1,
+            &["box-pleat", "dart-fold"],
+        ),
+        builder.add_segment(
+            "box pleat fold inner three",
+            &fold_top_3,
+            &fold_bottom_3,
+            &["box-pleat", "dart-fold"],
+        ),
+        builder.add_segment(
+            "box pleat fold right",
+            &top_right,
+            &bottom_right,
+            &["box-pleat", "dart-fold"],
+        ),
     ];
 
     let piece = &mut builder.definition.pieces[piece_index];

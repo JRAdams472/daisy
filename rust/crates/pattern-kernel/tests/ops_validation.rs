@@ -3,7 +3,10 @@ use pattern_schema::{OpInvocation, PatternDefinition};
 use serde_json::json;
 
 fn asset(name: &str) -> PatternDefinition {
-    let path = format!("{}/../../../data/patterns/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../../../data/patterns/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
@@ -54,7 +57,10 @@ fn unsupported_param_key_is_rejected() {
 #[test]
 fn non_numeric_measurement_param_is_rejected() {
     expect_invalid(
-        &with_ops(vec![op("slit", json!({"piece": "Back", "slitDepthMm": "deep"}))]),
+        &with_ops(vec![op(
+            "slit",
+            json!({"piece": "Back", "slitDepthMm": "deep"}),
+        )]),
         "must be a number",
     );
 }
@@ -62,11 +68,17 @@ fn non_numeric_measurement_param_is_rejected() {
 #[test]
 fn magnitude_over_platform_limit_is_rejected() {
     expect_invalid(
-        &with_ops(vec![op("slit", json!({"piece": "Back", "slitDepthMm": 100_001}))]),
+        &with_ops(vec![op(
+            "slit",
+            json!({"piece": "Back", "slitDepthMm": 100_001}),
+        )]),
         "platform limit",
     );
     expect_invalid(
-        &with_ops(vec![op("slit", json!({"piece": "Back", "slitDepthMm": -100_001}))]),
+        &with_ops(vec![op(
+            "slit",
+            json!({"piece": "Back", "slitDepthMm": -100_001}),
+        )]),
         "platform limit",
     );
 }
@@ -109,7 +121,10 @@ fn invalid_neckline_style_is_rejected() {
 #[test]
 fn shift_points_requires_point_roles() {
     expect_invalid(
-        &with_ops(vec![op("shiftPoints", json!({"pieces": ["Back"], "dxMm": 1, "dyMm": 0}))]),
+        &with_ops(vec![op(
+            "shiftPoints",
+            json!({"pieces": ["Back"], "dxMm": 1, "dyMm": 0}),
+        )]),
         "pointRoles",
     );
 }

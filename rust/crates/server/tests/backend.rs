@@ -1507,7 +1507,10 @@ async fn patterns_with_unknown_op_kinds_are_rejected() {
     let response = create_raw(&app, &user_token, &payload).await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body: Value = response.json().await.unwrap();
-    assert!(body["message"].as_str().unwrap().contains("Unknown op kind"));
+    assert!(body["message"]
+        .as_str()
+        .unwrap()
+        .contains("Unknown op kind"));
 }
 
 #[tokio::test]
@@ -1515,8 +1518,14 @@ async fn patterns_with_invalid_op_params_are_rejected() {
     let app = spawn_app().await;
     let user_token = token(&app, "ops-author-invalid");
     for (params, fragment) in [
-        (serde_json::json!({"piece": "Back", "surprise": 1}), "unsupported param"),
-        (serde_json::json!({"piece": "Back", "slitDepthMm": 100_001}), "platform limit"),
+        (
+            serde_json::json!({"piece": "Back", "surprise": 1}),
+            "unsupported param",
+        ),
+        (
+            serde_json::json!({"piece": "Back", "slitDepthMm": 100_001}),
+            "platform limit",
+        ),
     ] {
         let payload = ops_definition(
             &unique_name("ops-invalid"),
@@ -1543,7 +1552,10 @@ async fn patterns_with_too_many_ops_are_rejected() {
     let response = create_raw(&app, &user_token, &payload).await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body: Value = response.json().await.unwrap();
-    assert!(body["message"].as_str().unwrap().contains("limited to 32 ops"));
+    assert!(body["message"]
+        .as_str()
+        .unwrap()
+        .contains("limited to 32 ops"));
 }
 
 #[tokio::test]

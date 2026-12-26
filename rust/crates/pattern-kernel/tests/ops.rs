@@ -6,7 +6,10 @@ use pattern_schema::{OpInvocation, PatternDefinition};
 use serde_json::json;
 
 fn asset(name: &str) -> PatternDefinition {
-    let path = format!("{}/../../../data/patterns/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../../../data/patterns/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
@@ -37,12 +40,7 @@ fn evaluate_default(definition: &PatternDefinition) -> pattern_kernel::evaluate:
         .unwrap_or_else(|error| panic!("evaluation failed: {error}"))
 }
 
-fn assert_point(
-    evaluation: &pattern_kernel::evaluate::Evaluation,
-    name: &str,
-    x: f64,
-    y: f64,
-) {
+fn assert_point(evaluation: &pattern_kernel::evaluate::Evaluation, name: &str, x: f64, y: f64) {
     let actual = evaluation
         .points
         .get(name)
@@ -74,9 +72,18 @@ fn waist_darts_expand_into_valid_bodice_pieces() {
     let mut definition = asset("bodice.json");
     definition.ops.push(op("bodiceWaistDarts", json!({})));
     let expanded = assert_valid_expansion(&definition);
-    assert!(expanded.points.keys().any(|name| name.starts_with("Back Waist Dart Root Side")));
-    assert!(expanded.points.keys().any(|name| name.starts_with("Front Waist Dart Root Side")));
-    assert!(expanded.pieces.iter().any(|piece| !piece.dart_folds.is_empty()));
+    assert!(expanded
+        .points
+        .keys()
+        .any(|name| name.starts_with("Back Waist Dart Root Side")));
+    assert!(expanded
+        .points
+        .keys()
+        .any(|name| name.starts_with("Front Waist Dart Root Side")));
+    assert!(expanded
+        .pieces
+        .iter()
+        .any(|piece| !piece.dart_folds.is_empty()));
 }
 
 #[test]
@@ -84,7 +91,11 @@ fn sleeve_expands_into_valid_piece() {
     let mut definition = asset("bodice.json");
     definition.ops.push(op("sleeve", json!({"sizeIndex": 12})));
     let expanded = assert_valid_expansion(&definition);
-    let sleeve = expanded.pieces.iter().find(|piece| piece.name == "Sleeve").unwrap();
+    let sleeve = expanded
+        .pieces
+        .iter()
+        .find(|piece| piece.name == "Sleeve")
+        .unwrap();
     assert_eq!(sleeve.cut_quantity, 2);
     assert!(sleeve.mirror_pair);
     assert_eq!(sleeve.boundary.len(), 4);
@@ -98,16 +109,29 @@ fn neckline_curve_expands_into_valid_bodice_pieces() {
         json!({"frontDropMm": 45, "frontWidthMm": 12, "backDropMm": 12, "backWidthMm": 8}),
     ));
     let expanded = assert_valid_expansion(&definition);
-    assert!(expanded.points.keys().any(|name| name.starts_with("N Front Neck")));
-    assert!(expanded.points.keys().any(|name| name.starts_with("N Back Neck")));
+    assert!(expanded
+        .points
+        .keys()
+        .any(|name| name.starts_with("N Front Neck")));
+    assert!(expanded
+        .points
+        .keys()
+        .any(|name| name.starts_with("N Back Neck")));
 }
 
 #[test]
 fn neckline_v_style_uses_straight_front_neck() {
     let mut definition = asset("bodice.json");
-    definition.ops.push(op("neckline", json!({"frontDropMm": 45, "frontWidthMm": 10, "style": "v"})));
+    definition.ops.push(op(
+        "neckline",
+        json!({"frontDropMm": 45, "frontWidthMm": 10, "style": "v"}),
+    ));
     let expanded = assert_valid_expansion(&definition);
-    let front = expanded.pieces.iter().find(|piece| piece.name == "Front").unwrap();
+    let front = expanded
+        .pieces
+        .iter()
+        .find(|piece| piece.name == "Front")
+        .unwrap();
     assert!(front.boundary.iter().any(|edge| matches!(
         &edge.edge,
         pattern_schema::EdgeRef::InlinePoints { points, tension: None }
@@ -122,7 +146,10 @@ fn stand_collar_expands_into_valid_piece() {
     let mut definition = asset("bodice.json");
     definition.ops.push(op("standCollar", json!({})));
     let expanded = assert_valid_expansion(&definition);
-    assert!(expanded.pieces.iter().any(|piece| piece.name == "Stand Collar"));
+    assert!(expanded
+        .pieces
+        .iter()
+        .any(|piece| piece.name == "Stand Collar"));
 }
 
 #[test]
@@ -130,15 +157,24 @@ fn flat_collar_expands_into_valid_piece() {
     let mut definition = asset("bodice.json");
     definition.ops.push(op("flatCollar", json!({})));
     let expanded = assert_valid_expansion(&definition);
-    assert!(expanded.pieces.iter().any(|piece| piece.name == "Flat Collar"));
+    assert!(expanded
+        .pieces
+        .iter()
+        .any(|piece| piece.name == "Flat Collar"));
 }
 
 #[test]
 fn ruffle_expands_into_valid_piece() {
     let mut definition = asset("skirt.json");
-    definition.ops.push(op("ruffle", json!({"piece": "Back", "fullness": 2, "depthMm": 60})));
+    definition.ops.push(op(
+        "ruffle",
+        json!({"piece": "Back", "fullness": 2, "depthMm": 60}),
+    ));
     let expanded = assert_valid_expansion(&definition);
-    assert!(expanded.pieces.iter().any(|piece| piece.name.starts_with("Ruffle")));
+    assert!(expanded
+        .pieces
+        .iter()
+        .any(|piece| piece.name.starts_with("Ruffle")));
 }
 
 #[test]
@@ -147,17 +183,31 @@ fn slit_expands_into_valid_skirt_back() {
     definition.ops.push(op("slit", json!({"piece": "Back"})));
     let expanded = assert_valid_expansion(&definition);
     assert!(expanded.points.keys().any(|name| name.starts_with("S0")));
-    let back = expanded.pieces.iter().find(|piece| piece.name == "Back").unwrap();
+    let back = expanded
+        .pieces
+        .iter()
+        .find(|piece| piece.name == "Back")
+        .unwrap();
     assert!(back.boundary.len() > asset("skirt.json").pieces[0].boundary.len());
 }
 
 #[test]
 fn box_pleat_expands_into_valid_skirt_back() {
     let mut definition = asset("skirt.json");
-    definition.ops.push(op("boxPleat", json!({"piece": "Back", "positionMm": 120, "underlayMm": 25})));
+    definition.ops.push(op(
+        "boxPleat",
+        json!({"piece": "Back", "positionMm": 120, "underlayMm": 25}),
+    ));
     let expanded = assert_valid_expansion(&definition);
-    assert!(expanded.points.keys().any(|name| name.starts_with("BP Top Split")));
-    let back = expanded.pieces.iter().find(|piece| piece.name == "Back").unwrap();
+    assert!(expanded
+        .points
+        .keys()
+        .any(|name| name.starts_with("BP Top Split")));
+    let back = expanded
+        .pieces
+        .iter()
+        .find(|piece| piece.name == "Back")
+        .unwrap();
     assert!(back.dart_folds.len() >= 4);
 }
 
@@ -224,7 +274,9 @@ fn neckline_reproduces_v1_size12_positions_and_clamps() {
     }
 
     let mut clamped = asset("bodice.json");
-    clamped.ops.push(op("neckline", json!({"frontWidthMm": 500})));
+    clamped
+        .ops
+        .push(op("neckline", json!({"frontWidthMm": 500})));
     let evaluation = evaluate_default(&clamped);
     assert_point(
         &evaluation,
@@ -294,7 +346,9 @@ fn ruffle_and_slit_reproduce_v1_size12_positions() {
 #[test]
 fn box_pleat_reproduces_v1_size12_positions() {
     let mut definition = asset("skirt.json");
-    definition.ops.push(op("boxPleat", json!({"piece": "Back"})));
+    definition
+        .ops
+        .push(op("boxPleat", json!({"piece": "Back"})));
     let evaluation = evaluate_default(&definition);
     for (name, x, y) in [
         ("BP Top Split", 120.0, -4.024080),
@@ -312,8 +366,14 @@ fn box_pleat_reproduces_v1_size12_positions() {
 fn repeated_shift_points_compose_cumulatively() {
     let mut definition = asset("trouser.json");
     definition.ops.extend([
-        op("shiftPoints", json!({"pieces": ["Front", "Back"], "pointRoles": ["hem"], "dyMm": 10})),
-        op("shiftPoints", json!({"pieces": ["Front", "Back"], "pointRoles": ["hem"], "dyMm": 20})),
+        op(
+            "shiftPoints",
+            json!({"pieces": ["Front", "Back"], "pointRoles": ["hem"], "dyMm": 10}),
+        ),
+        op(
+            "shiftPoints",
+            json!({"pieces": ["Front", "Back"], "pointRoles": ["hem"], "dyMm": 20}),
+        ),
     ]);
     let evaluation = evaluate_default(&definition);
     assert!((evaluation.points["12"].y - 1070.0).abs() <= 0.01);
@@ -325,7 +385,10 @@ fn sleeve_output_feeds_ruffle() {
     let mut definition = asset("bodice.json");
     definition.ops.extend([
         op("sleeve", json!({})),
-        op("ruffle", json!({"piece": "Sleeve", "fullness": 1.5, "depthMm": 40})),
+        op(
+            "ruffle",
+            json!({"piece": "Sleeve", "fullness": 1.5, "depthMm": 40}),
+        ),
     ]);
     let expanded = assert_valid_expansion(&definition);
     assert!(expanded
@@ -347,7 +410,10 @@ fn slit_and_box_pleat_compose_in_both_orders() {
         }
         let expanded = assert_valid_expansion(&definition);
         assert!(expanded.points.keys().any(|name| name.starts_with("S0")));
-        assert!(expanded.points.keys().any(|name| name.starts_with("BP Top Split")));
+        assert!(expanded
+            .points
+            .keys()
+            .any(|name| name.starts_with("BP Top Split")));
     }
 }
 
@@ -356,11 +422,17 @@ fn bodice_ops_compose_in_order() {
     let mut definition = asset("bodice.json");
     definition.ops.extend([
         op("bodiceWaistDarts", json!({})),
-        op("neckline", json!({"frontDropMm": 35, "frontWidthMm": 10, "backDropMm": 10, "backWidthMm": 5})),
+        op(
+            "neckline",
+            json!({"frontDropMm": 35, "frontWidthMm": 10, "backDropMm": 10, "backWidthMm": 5}),
+        ),
         op("sleeve", json!({"sizeIndex": 12})),
         op("standCollar", json!({})),
     ]);
     let expanded = assert_valid_expansion(&definition);
     assert!(expanded.pieces.iter().any(|piece| piece.name == "Sleeve"));
-    assert!(expanded.pieces.iter().any(|piece| piece.name == "Stand Collar"));
+    assert!(expanded
+        .pieces
+        .iter()
+        .any(|piece| piece.name == "Stand Collar"));
 }

@@ -62,7 +62,9 @@ fn allowed_keys(kind: &str) -> Option<&'static [&'static str]> {
 
 fn validate_string(value: &str, context: &str) -> KernelResult<()> {
     if value.trim().is_empty() {
-        return Err(KernelError::validation(format!("{context} cannot be empty")));
+        return Err(KernelError::validation(format!(
+            "{context} cannot be empty"
+        )));
     }
     if value.chars().count() > MAX_OP_STRING_CHARS {
         return Err(KernelError::validation(format!(
@@ -74,7 +76,9 @@ fn validate_string(value: &str, context: &str) -> KernelResult<()> {
 
 fn validate_number(value: &Value, context: &str) -> KernelResult<()> {
     let Some(number) = value.as_f64() else {
-        return Err(KernelError::validation(format!("{context} must be a number")));
+        return Err(KernelError::validation(format!(
+            "{context} must be a number"
+        )));
     };
     if !number.is_finite() {
         return Err(KernelError::validation(format!("{context} must be finite")));
@@ -89,7 +93,9 @@ fn validate_number(value: &Value, context: &str) -> KernelResult<()> {
 
 fn validate_string_array(value: &Value, context: &str) -> KernelResult<()> {
     let Some(items) = value.as_array() else {
-        return Err(KernelError::validation(format!("{context} must be an array of strings")));
+        return Err(KernelError::validation(format!(
+            "{context} must be an array of strings"
+        )));
     };
     if items.is_empty() || items.len() > MAX_OP_ARRAY_ITEMS {
         return Err(KernelError::validation(format!(
@@ -98,7 +104,9 @@ fn validate_string_array(value: &Value, context: &str) -> KernelResult<()> {
     }
     for item in items {
         let Some(text) = item.as_str() else {
-            return Err(KernelError::validation(format!("{context} must be an array of strings")));
+            return Err(KernelError::validation(format!(
+                "{context} must be an array of strings"
+            )));
         };
         validate_string(text, context)?;
     }
@@ -144,7 +152,9 @@ fn validate_one_op(op: &OpInvocation, index: usize) -> KernelResult<()> {
             "pieces" | "pointRoles" => validate_string_array(value, &param_context)?,
             "piece" => {
                 let Some(text) = value.as_str() else {
-                    return Err(KernelError::validation(format!("{param_context} must be a string")));
+                    return Err(KernelError::validation(format!(
+                        "{param_context} must be a string"
+                    )));
                 };
                 validate_string(text, &param_context)?;
             }

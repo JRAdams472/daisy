@@ -68,11 +68,8 @@ pub fn perform_kernel_work(request: KernelWorkRequest) -> KernelResult<KernelWor
     let print = request
         .print
         .map(|print_request| -> KernelResult<KernelPrintResult> {
-            let content = collect_printable(
-                &expanded,
-                &render,
-                print_request.include_seam_allowance,
-            );
+            let content =
+                collect_printable(&expanded, &render, print_request.include_seam_allowance);
             let mut packed = false;
             let content = if print_request.pack {
                 if let Some(format) = print_request.format {

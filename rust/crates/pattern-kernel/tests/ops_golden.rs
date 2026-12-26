@@ -36,7 +36,10 @@ fn fixture(name: &str) -> Fixture {
 }
 
 fn asset(name: &str) -> PatternDefinition {
-    let path = format!("{}/../../../data/patterns/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../../../data/patterns/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
