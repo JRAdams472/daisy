@@ -172,4 +172,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 - Foundation, N1 - Kernel port, N2 - Definitions, N3 - Backend, N4 - Web client, and N5 - Sharing workflows are merged. N6 - Ops library port is next.
+N0 - Foundation through N6 - Ops library port are merged. Every phase of the initial build in `docs/specification.md` section 5 is complete; remaining work is follow-up issues and the post-initial-build items (grading/size charts, 3D preview, collaboration) marked later in the plan.
