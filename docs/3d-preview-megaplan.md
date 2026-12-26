@@ -9,8 +9,13 @@
 - **Fidelity: geometric assembly, not cloth simulation.** Pieces are
   wrapped onto a measurement-driven dress form through deterministic
   kernel geometry. The preview shows fit silhouette and garment shape,
-  not fabric behavior. Cloth simulation may become a later phase on the
-  same foundation; nothing in this plan precludes it.
+  not fabric behavior. Cloth simulation is deliberately left out of this
+  megaplan, but it is an expected later add-on rather than an alternative
+  to it: draping pipelines need a collision body (the dress form), an
+  initial configuration (the wrapping), and seam constraints (the
+  assembly topology) — exactly what this plan builds. Physics readiness
+  is therefore a design requirement of the assembly stage (section 3),
+  not a phase of its own.
 - **Coverage: canonical bodice and skirt garments.** Trousers (crotch
   inseam assembly is the hardest case) and arbitrary user-authored pieces
   are explicitly later.
@@ -46,12 +51,25 @@ pattern-kernel/
                    measurement profile (neck/shoulder/bust/waist/hip),
                    symmetric, millimetres, deterministic
   assemble.rs    — seam-mating inference from roles; per-piece region
-                   assignment; garment-width model per vertical level
+                   assignment; garment-width model per vertical level.
+                   Emits a first-class GarmentTopology artifact: mated
+                   seam-edge pairs with vertex-level correspondence and
+                   per-piece surface parameterization metadata. The
+                   geometric viewer only renders positions, but the
+                   topology is what a future cloth solver consumes as
+                   constraints — emitting it now is nearly free because
+                   the correspondence exists by construction, while
+                   reconstructing it later from proximity would be a
+                   fragile redo
   wrap.rs        — piece wrapping: for each piece point, map vertical
                    level to a form cross-section and horizontal garment
                    position to arc position on that section, offset by
-                   the piece's ease at that level; emits triangulated
-                   meshes + seam-coincidence diagnostics
+                   the piece's ease at that level. Pieces are
+                   retessellatable surfaces: interior subdivision density
+                   is a parameter, not a boundary-only bake, so a future
+                   solver can raise mesh resolution without rework.
+                   Emits triangulated meshes + seam-coincidence
+                   diagnostics
 clients/web/
   preview3d/     — three.js viewer panel consuming kernel meshes through
                    the existing WASM work boundary (orbit camera, piece
@@ -82,7 +100,9 @@ skirt at size 12 and the sizeIndex-24 large profile?
 3. `wrap.rs` prototype: projection wrapping as above, including dart
    intake absorption (dart width is removed from the garment-width model
    at dart levels, so darts read as shape rather than bulk).
-4. Mesh emission as JSON plus OBJ for offline inspection.
+4. Mesh emission as JSON plus OBJ for offline inspection, including the
+   GarmentTopology artifact (mated edge pairs, vertex correspondence,
+   piece parameterization) even though nothing consumes it yet.
 5. Offline rendering evidence: static three.js or matplotlib renders
    committed to the spike PR as screenshots — front/side/back views of
    bodice and skirt at both measurement profiles.
@@ -119,6 +139,11 @@ report says what was learned and stops.
 - **N9 — Coverage extensions.** Ops-generated pieces in preview (sleeve
   set-in, collars as wrapped bands), dress assembly (bodice+skirt waist
   mating), then trousers feasibility assessment as its own decision.
+- **N10 (uncommitted) — Cloth simulation feasibility.** Only after N7–N9
+  ship and only by explicit user decision: XPBD-style relaxation over the
+  GarmentTopology seam constraints with the dress form as collision body,
+  initial state from the wrapping stage. This entry records intent, not
+  commitment; it is scoped by its own megaplan if it ever activates.
 
 Each phase ends with the hardening gate; new attack surface is minimal
 (read-only client visualization) but numeric-stability and
@@ -139,7 +164,9 @@ resource-bound review applies to the kernel mesh pipeline.
 
 ## 7. Explicit non-goals for the whole megaplan
 
-- No cloth simulation, physics, or fabric properties.
+- No cloth simulation, physics, or fabric properties in N7–N9 (assembly
+  must merely stay physics-ready per section 3; the solver itself is the
+  uncommitted N10).
 - No user-authored-piece generality beyond the canonical garment types.
 - No editing in 3D — the preview is read-only.
 - No server involvement, no persistence, no new schema version.
