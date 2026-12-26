@@ -1,0 +1,45 @@
+{
+  "target": "wasm32/web release",
+  "results": [
+    {
+      "garment": "bodice",
+      "profile": "size12",
+      "iterations": 12,
+      "minMs": 26.489299999999986,
+      "meanMs": 35.35085000000001,
+      "medianMs": 38.00229999999999,
+      "maxMs": 40.107699999999994,
+      "under50Ms": true
+    },
+    {
+      "garment": "bodice",
+      "profile": "large24",
+      "iterations": 12,
+      "minMs": 26.39339999999993,
+      "meanMs": 37.09835833333332,
+      "medianMs": 39.38519999999994,
+      "maxMs": 42.457899999999995,
+      "under50Ms": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "size12",
+      "iterations": 12,
+      "minMs": 24.66039999999998,
+      "meanMs": 32.75599166666666,
+      "medianMs": 35.11019999999985,
+      "maxMs": 36.54930000000013,
+      "under50Ms": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "large24",
+      "iterations": 12,
+      "minMs": 28.01369999999997,
+      "meanMs": 34.65757499999997,
+      "medianMs": 35.75229999999988,
+      "maxMs": 37.84780000000001,
+      "under50Ms": true
+    }
+  ]
+}
