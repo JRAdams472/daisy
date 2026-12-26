@@ -131,6 +131,17 @@ report says what was learned and stops.
   golden mesh fixtures (vertex positions at both profiles), wasm32
   parity, coverage, validation of degenerate inputs (missing roles,
   non-canonical pieces → controlled empty preview, never a panic).
+  The first implementation slice must use dart-aware closure geometry:
+  the S1 spike showed that removing intake only in the crosswise
+  coordinate leaves a 66 to 112 mm shoulder residual. N7 therefore needs
+  a closure model driven by the existing `dartIntakes` and `dartFolds`
+  metadata that transforms vertical as well as crosswise coordinates.
+  A deterministic seam-alignment pass may remain for diagnostics or a
+  small bounded final correction, but it must report displacement and
+  must not hide large underlying mismatches. No schema amendment is
+  currently assumed; if closure cannot be made deterministic from the
+  existing metadata, that becomes an explicit schema-convention decision
+  before implementation continues.
 - **N8 — Client viewer.** three.js preview panel in the web client:
   camera controls, piece/role coloring, form toggle, measurement-profile
   rewrap. Bundle impact planned against issue #16 (three.js is large;
