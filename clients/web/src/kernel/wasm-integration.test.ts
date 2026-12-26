@@ -48,6 +48,27 @@ describe('real Rust WASM kernel boundary', () => {
     }
   });
 
+  it('reproduces the v1 golden op fixtures through the WASM boundary', () => {
+    const fixture = readJson('../../data/golden/ops-size12.json');
+    for (const fixtureCase of fixture.cases) {
+      const pattern = readJson(`../../data/patterns/${fixtureCase.base}.json`) as PatternDefinition;
+      pattern.ops = fixtureCase.ops;
+      const response = work(request(pattern, fixtureCase.measurements));
+      for (const [name, point] of Object.entries(fixtureCase.points)) {
+        const actual = response.evaluation.points[name];
+        expect(actual, `${fixtureCase.name}:${name}`).toBeDefined();
+        expect(Math.abs(actual.x - point.x), `${fixtureCase.name}:${name}`).toBeLessThanOrEqual(0.05);
+        expect(Math.abs(actual.y - point.y), `${fixtureCase.name}:${name}`).toBeLessThanOrEqual(0.05);
+      }
+    }
+  });
+
+  it('rejects invalid op invocations with controlled errors', () => {
+    const pattern = readJson('../../data/patterns/skirt.json') as PatternDefinition;
+    pattern.ops = [{ kind: 'gathering', params: {} }];
+    expect(() => work(request(pattern))).toThrow(/Unknown op kind|error/i);
+  });
+
   it('returns controlled evaluation errors instead of panicking', () => {
     const pattern = readJson('../../data/patterns/skirt.json') as PatternDefinition;
     const first = Object.keys(pattern.points)[0];
