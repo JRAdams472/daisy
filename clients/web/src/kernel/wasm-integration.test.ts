@@ -54,11 +54,17 @@ describe('real Rust WASM kernel boundary', () => {
       const pattern = readJson(`../../data/patterns/${fixtureCase.base}.json`) as PatternDefinition;
       pattern.ops = fixtureCase.ops;
       const response = work(request(pattern, fixtureCase.measurements));
-      for (const [name, point] of Object.entries(fixtureCase.points)) {
+      for (const [name, point] of Object.entries(fixtureCase.points as Record<string, { x: number; y: number }>)) {
         const actual = response.evaluation.points[name];
         expect(actual, `${fixtureCase.name}:${name}`).toBeDefined();
-        expect(Math.abs(actual.x - point.x), `${fixtureCase.name}:${name}`).toBeLessThanOrEqual(0.05);
-        expect(Math.abs(actual.y - point.y), `${fixtureCase.name}:${name}`).toBeLessThanOrEqual(0.05);
+        expect(Math.abs(actual.x - point.x), `${fixtureCase.name}:${name}`).toBeLessThanOrEqual(0.01);
+        expect(Math.abs(actual.y - point.y), `${fixtureCase.name}:${name}`).toBeLessThanOrEqual(0.01);
+      }
+      if (fixtureCase.name === 'sleeve') {
+        expect(response.render.pieces.some((piece) => piece.name === 'Sleeve')).toBe(true);
+      }
+      if (fixtureCase.name === 'ruffle') {
+        expect(response.render.pieces.some((piece) => piece.name.includes('Ruffle'))).toBe(true);
       }
     }
   });

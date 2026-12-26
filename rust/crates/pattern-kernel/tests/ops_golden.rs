@@ -74,7 +74,7 @@ fn run_fixture(file: &str) {
             };
             let dx = (actual.x - expected.x).abs();
             let dy = (actual.y - expected.y).abs();
-            if dx > 0.05 || dy > 0.05 {
+            if dx > 0.01 || dy > 0.01 {
                 mismatched.push(format!(
                     "{name}: expected ({:.4}, {:.4}) got ({:.4}, {:.4})",
                     expected.x, expected.y, actual.x, actual.y

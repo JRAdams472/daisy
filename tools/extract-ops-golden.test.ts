@@ -30,6 +30,7 @@ interface CaseSpec {
   name: string;
   base: 'bodice' | 'skirt' | 'trouser';
   ops: Array<{ kind: string; params: Record<string, unknown> }>;
+  v1Ops?: Array<{ kind: string; params: Record<string, unknown> }>;
 }
 
 const CASES: CaseSpec[] = [
@@ -66,6 +67,14 @@ const CASES: CaseSpec[] = [
     name: 'sleeve-ruffle', base: 'bodice',
     ops: [{ kind: 'sleeve', params: {} }, { kind: 'ruffle', params: { piece: 'Sleeve', fullness: 1.5, depthMm: 40 } }],
   },
+  {
+    // v1 shiftPoints is label-targeted; Daisy is roles-targeted. The fixture
+    // stores the Daisy invocation in `ops`; `v1Ops` is the oracle invocation
+    // over the exact labels the Daisy role scope resolves to.
+    name: 'shift-points-hem', base: 'trouser',
+    ops: [{ kind: 'shiftPoints', params: { pieces: ['Front', 'Back'], pointRoles: ['hem'], dxMm: 6, dyMm: 25 } }],
+    v1Ops: [{ kind: 'shiftPoints', params: { labels: ['12', '14', '26', '28', 'Hem Dip'], dxMm: 6, dyMm: 25 } }],
+  },
 ];
 
 function makeBase(base: CaseSpec['base'], sizeIndex: number) {
@@ -83,11 +92,14 @@ function extract(profile: string, bodiceM: Record<string, number>, skirtM: Recor
     const measurements = spec.base === 'bodice' ? bodiceM : spec.base === 'skirt' ? skirtM : trouserM;
     const ctx = { measurements, units: 'metric' as const };
     const sizeIndex = measurements.sizeIndex ?? 12;
-    const profileOps = spec.ops.map((o) => ({
-      kind: o.kind,
-      params: typeof o.params.sizeIndex === 'number' ? { ...o.params, sizeIndex } : o.params,
-    }));
-    const ops: DesignOp[] = profileOps.map((o, i) => ({ id: `op-${i}`, kind: o.kind, params: o.params }));
+    const substitute = (list: Array<{ kind: string; params: Record<string, unknown> }>) =>
+      list.map((o) => ({
+        kind: o.kind,
+        params: typeof o.params.sizeIndex === 'number' ? { ...o.params, sizeIndex } : o.params,
+      }));
+    const profileOps = substitute(spec.ops);
+    const oracleOps = substitute(spec.v1Ops ?? spec.ops);
+    const ops: DesignOp[] = oracleOps.map((o, i) => ({ id: `op-${i}`, kind: o.kind, params: o.params }));
     const result = applyDesignOps(makeBase(spec.base, sizeIndex), ops, ctx);
     const evaluated = evaluateDocument(result.doc, measurements, { units: 'metric' });
     const points: Record<string, { x: number; y: number }> = {};

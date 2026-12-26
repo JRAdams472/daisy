@@ -436,3 +436,80 @@ fn bodice_ops_compose_in_order() {
         .iter()
         .any(|piece| piece.name == "Stand Collar"));
 }
+
+#[test]
+fn neckline_output_feeds_flat_collar() {
+    let mut definition = asset("bodice.json");
+    definition.ops.extend([
+        op(
+            "neckline",
+            json!({"frontDropMm": 35, "frontWidthMm": 10, "backDropMm": 10, "backWidthMm": 5}),
+        ),
+        op("flatCollar", json!({})),
+    ]);
+    let expanded = assert_valid_expansion(&definition);
+    assert!(expanded
+        .points
+        .keys()
+        .any(|name| name.starts_with("FC Inner CB")));
+    assert!(expanded
+        .pieces
+        .iter()
+        .any(|piece| piece.name.contains("Collar")));
+}
+
+#[test]
+fn sleeve_noops_on_degenerate_cap_geometry() {
+    let mut definition = asset("bodice.json");
+    definition.ops.push(op("sleeve", json!({})));
+    let mut options = EvaluationOptions::default();
+    // Deep armscye with a narrow back makes the cap diagonals shorter than
+    // the bicep depth; v1 guards this as a no-op.
+    for (key, value) in [
+        ("bust", 1240.0),
+        ("waist", 1120.0),
+        ("hip", 1280.0),
+        ("backWaistLength", 435.0),
+        ("hipDepth", 220.0),
+        ("armscyeDepth", 265.0),
+        ("neckSize", 430.0),
+        ("shoulder", 132.5),
+        ("backWidth", 430.0),
+        ("dart", 100.0),
+        ("chest", 410.0),
+        ("sizeIndex", 24.0),
+    ] {
+        options.overrides.insert(key.to_string(), value);
+    }
+    let evaluation =
+        evaluate_pattern(&definition, &options).expect("degenerate cap must not error");
+    assert!(!evaluation.points.contains_key("S7"));
+    // The default profile is non-degenerate, proving the guard is measurement-driven.
+    let baseline = evaluate_pattern(&definition, &EvaluationOptions::default()).unwrap();
+    assert!(baseline.points.contains_key("S7"));
+}
+
+#[test]
+fn non_positive_op_dimensions_noop_without_error() {
+    for (kind, params) in [
+        ("slit", json!({"piece": "Back", "pleatDepthMm": 0})),
+        (
+            "ruffle",
+            json!({"piece": "Back", "fullness": 0, "depthMm": 60}),
+        ),
+        ("boxPleat", json!({"piece": "Back", "underlayMm": -5})),
+    ] {
+        let mut definition = asset("skirt.json");
+        definition.ops.push(op(kind, params));
+        let expanded = assert_valid_expansion(&definition);
+        assert!(!expanded.points.keys().any(|name| name.starts_with("S0")));
+        assert!(!expanded
+            .points
+            .keys()
+            .any(|name| name.starts_with("R Seam")));
+        assert!(!expanded
+            .points
+            .keys()
+            .any(|name| name.starts_with("BP Top Split")));
+    }
+}

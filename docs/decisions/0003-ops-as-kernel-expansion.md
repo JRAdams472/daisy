@@ -53,6 +53,21 @@ interpreter cannot reproduce.
   wholesale; the original piece entity is not mutated in place. The
   expanded definition is an evaluation artifact only — the stored
   definition is never rewritten by expansion.
+- Measurement-sensitive ops (sleeve, collars, ruffle, slit, boxPleat)
+  internally evaluate the current expanded base to measure or sample
+  geometry — tape-on-edge curve lengths, slash intersections, hem
+  positions. Those measurements are baked into generated entity
+  expressions as literals or parametric expressions. This is not v1's
+  stale bake-and-reapply pipeline: expansion re-runs in full on every
+  evaluation, so measurement overrides always propagate through the whole
+  op sequence in one pass. No expanded pattern is ever persisted or
+  treated as authored data.
+- Post-evaluation point deltas (manual alterations) are not inputs to op
+  expansion. Expansion clears `point_deltas` from its internal measurement
+  passes, so ops always compose over the parametric base; deltas remain
+  post-evaluation overlays applied after the expanded definition is
+  evaluated. A manual alteration therefore never silently changes what an
+  op measures.
 - Expansion is bounded: at most 32 ops per definition, per-kind parameter
   allowlists, string/number/array magnitude limits, and caps on expanded
   points, edges, and pieces. Unknown op kinds and out-of-shape parameters

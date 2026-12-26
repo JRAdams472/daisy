@@ -18,6 +18,14 @@ The oracle is the archived v1 implementation. Copy
 `src/design/__tests__/`, update its output paths, and run it with vitest.
 Commit the regenerated files together with the kernel test result.
 
+## Roles-targeted shiftPoints
+
+v1 `shiftPoints` is label-targeted; Daisy is roles-targeted by design
+(schema decision 1). The `shift-points-hem` case stores the Daisy
+invocation in `ops` for replay; the extraction script's `v1Ops` field
+records the oracle invocation over the exact labels the Daisy role scope
+resolves to. Both produce identical geometry.
+
 ## Documented divergence
 
 In v1, `slit` after `boxPleat` is a no-op because v1 detects the hem edge
