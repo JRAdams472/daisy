@@ -256,6 +256,18 @@
     "backFoldLen": {
       "kind": "derived",
       "expr": "sqrt(backFoldDx * backFoldDx + backFoldDy * backFoldDy)"
+    },
+    "sleeveLength": {
+      "kind": "body",
+      "defaultMm": 585,
+      "minMm": 300,
+      "maxMm": 800
+    },
+    "standHeight": {
+      "kind": "body",
+      "defaultMm": 30,
+      "minMm": 15,
+      "maxMm": 80
     }
   },
   "layers": [
@@ -305,7 +317,8 @@
       "y": "bustY",
       "roles": [
         "construction",
-        "bustline"
+        "bustline",
+        "centre-front"
       ]
     },
     "4": {
@@ -323,7 +336,8 @@
       "y": "waistY",
       "roles": [
         "construction",
-        "waistline"
+        "waistline",
+        "centre-back"
       ]
     },
     "6": {
@@ -332,7 +346,8 @@
       "y": "waistY",
       "roles": [
         "construction",
-        "waistline"
+        "waistline",
+        "centre-front"
       ]
     },
     "7": {
@@ -365,14 +380,6 @@
     "10": {
       "layer": "construction",
       "x": "0",
-      "y": "guideY",
-      "roles": [
-        "construction"
-      ]
-    },
-    "10E": {
-      "layer": "construction",
-      "x": "cfX / 2",
       "y": "guideY",
       "roles": [
         "construction"
@@ -442,7 +449,8 @@
       "x": "backArmX / 2",
       "y": "waistY",
       "roles": [
-        "construction"
+        "construction",
+        "back-waist-dart-guide"
       ]
     },
     "19": {
@@ -493,7 +501,8 @@
       "x": "x23",
       "y": "waistY",
       "roles": [
-        "construction"
+        "construction",
+        "front-waist-dart-guide"
       ]
     },
     "25": {
@@ -571,7 +580,8 @@
       "y": "waistY",
       "roles": [
         "side-seam",
-        "construction"
+        "construction",
+        "waistline"
       ]
     },
     "34": {
@@ -581,6 +591,14 @@
       "roles": [
         "side-seam",
         "hem"
+      ]
+    },
+    "10E": {
+      "layer": "construction",
+      "x": "cfX / 2",
+      "y": "guideY",
+      "roles": [
+        "construction"
       ]
     },
     "Top CF": {
@@ -963,7 +981,8 @@
         "32"
       ],
       "roles": [
-        "armscye"
+        "armscye",
+        "back-armscye"
       ]
     },
     "front neck": {
@@ -988,7 +1007,8 @@
         "30"
       ],
       "roles": [
-        "armscye"
+        "armscye",
+        "front-armscye"
       ]
     }
   },

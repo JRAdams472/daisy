@@ -64,6 +64,17 @@ pub fn evaluate_pattern(
     definition: &PatternDefinition,
     options: &EvaluationOptions,
 ) -> KernelResult<Evaluation> {
+    if definition.ops.is_empty() {
+        return evaluate_expanded_pattern(definition, options);
+    }
+    let expanded = crate::ops::expand_pattern_ops(definition, options)?;
+    evaluate_expanded_pattern(&expanded, options)
+}
+
+pub(crate) fn evaluate_expanded_pattern(
+    definition: &PatternDefinition,
+    options: &EvaluationOptions,
+) -> KernelResult<Evaluation> {
     validate_definition(definition)?;
     let mut evaluator = Evaluator::new(definition, options);
 
@@ -256,6 +267,7 @@ pub fn validate_definition(definition: &PatternDefinition) -> KernelResult<()> {
         }
     }
 
+    crate::ops::validate_op_invocations(definition)?;
     validate_static_expression_graph(definition)?;
     Ok(())
 }

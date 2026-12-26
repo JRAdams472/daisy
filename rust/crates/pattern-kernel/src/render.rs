@@ -146,6 +146,14 @@ pub fn render_pattern(
     definition: &PatternDefinition,
     options: &EvaluationOptions,
 ) -> KernelResult<RenderedPattern> {
+    let expanded = crate::ops::expand_pattern_ops(definition, options)?;
+    render_expanded_pattern(&expanded, options)
+}
+
+pub(crate) fn render_expanded_pattern(
+    definition: &PatternDefinition,
+    options: &EvaluationOptions,
+) -> KernelResult<RenderedPattern> {
     let evaluation = evaluate_pattern(definition, options)?;
     let mut segments = BTreeMap::new();
     for name in definition.segments.keys() {
