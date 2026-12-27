@@ -1989,6 +1989,30 @@ fn triangulate_piece_input(
     }
 
     validate_no_close_positions(piece_id, &positions)?;
+    let mut triangle_edges = HashSet::<[usize; 2]>::new();
+    for triangle in &triangles {
+        for edge in [[0, 1], [1, 2], [2, 0]] {
+            let a = triangle[edge[0]];
+            let b = triangle[edge[1]];
+            triangle_edges.insert([a.min(b), a.max(b)]);
+        }
+    }
+    let missing_constraint = input.constraints.iter().any(|constraint| {
+        let a = input.positions[constraint[0]];
+        let b = input.positions[constraint[1]];
+        let Some(a_index) = index_by_position.get(&position_key(a)).copied() else {
+            return true;
+        };
+        let Some(b_index) = index_by_position.get(&position_key(b)).copied() else {
+            return true;
+        };
+        !triangle_edges.contains(&[a_index.min(b_index), a_index.max(b_index)])
+    });
+    if missing_constraint {
+        return Err(KernelError::validation(format!(
+            "Piece \"{piece_id}\" cloth triangulation dropped a required boundary constraint edge"
+        )));
+    }
     let mut input_positions_by_key = HashMap::new();
     for (position, meta) in input.positions.iter().copied().zip(input.metas.iter()) {
         input_positions_by_key.insert(position_key(position), meta.clone());
