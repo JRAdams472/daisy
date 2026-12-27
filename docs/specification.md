@@ -106,7 +106,11 @@ The v1 codebase is the executable spec:
 | N4 — Web client | board UI port, WASM kernel wiring, measurement profiles, piece rendering, print/PDF | parity with v1 interaction; PDF output matches v1 |
 | N5 — Sharing workflows | submit/approve UI, deltas on canonical, edit proposals, public library browsing | end-to-end: author → submit → admin approve → second user uses + modifies |
 | N6 — Ops library port | the nine v1 ops as platform features over schema entities, roles-targeted | op fixture reproduction; ops compose |
-| Later | grading/size charts, 3D preview (the kernel's native+wasm story is the enabler), collaboration |
+| N7 — Geometric preview kernel | fast approximate 3D preview for canonical bodice/skirt; assembly topology and diagnostics in kernel | wasm32 under 500 ms per garment; synthetic mesh/seam evidence |
+| N8 — Cloth mesh and stitch topology | boundary-conforming flat cloth meshes, dart/seam stitch correspondence, solid-form collision queries | deterministic golden topology fixtures; native+wasm parity |
+| N9 — Accurate drape kernel | asynchronous CPU cloth draping over the solid dress form | canonical skirt/bodice reach documented equilibrium and quality gates |
+| N10 — Dual-mode 3D client | browser viewer for fast preview plus explicit accurate-drape jobs, progress, cancellation, and cache behavior | browser evidence for both modes |
+| Later | grading/size charts, garment coverage extensions, cloth quality/acceleration, collaboration |
 
 Ops come *after* sharing deliberately: the base library can ship without
 them; they are the first platform-feature release exercising the

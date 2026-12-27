@@ -1,183 +1,191 @@
-# Megaplan: 3D preview
+# Megaplan: 3D preview and cloth draping
 
-> Status: draft for user approval. When approved, `docs/specification.md`
-> section 5 gains the phases defined here and the "Later" line drops
-> 3D preview.
+> Status: revised direction approved by the user on 2026-12-26. The phase
+> contracts are tracked as GitHub issues before implementation.
 
-## 1. Direction (user-approved 2026-12-26)
+## 1. Direction
 
-- **Fidelity: geometric assembly, not cloth simulation.** Pieces are
-  wrapped onto a measurement-driven dress form through deterministic
-  kernel geometry. The preview shows fit silhouette and garment shape,
-  not fabric behavior. Cloth simulation is deliberately left out of this
-  megaplan, but it is an expected later add-on rather than an alternative
-  to it: draping pipelines need a collision body (the dress form), an
-  initial configuration (the wrapping), and seam constraints (the
-  assembly topology) — exactly what this plan builds. Physics readiness
-  is therefore a design requirement of the assembly stage (section 3),
-  not a phase of its own.
-- **Coverage: canonical bodice and skirt garments.** Trousers (crotch
-  inseam assembly is the hardest case) and arbitrary user-authored pieces
-  are explicitly later.
-- **Structure: research spike first.** The assembly geometry is the
-  riskiest unknown; a timeboxed prototype proves it before the phase
-  issues are committed to.
+The 3D garment view is a core product capability. It has two modes with
+different correctness and latency goals:
+
+- **Fast geometric preview.** A deterministic geometric assembly gives an
+  immediate visual preview while measurements or pattern inputs change. It is
+  approximate fit visualization, not physical fit truth. The budget is 500 ms
+  per canonical garment in wasm32, including serialization.
+- **Accurate cloth drape.** A physically constrained cloth model drapes the
+  actual flat pattern pieces over a solid measurement-driven dress form. This
+  mode is asynchronous. Seconds are acceptable for an interactive accurate
+  preview, and minutes are acceptable for a final high-quality render.
+
+Cloth draping is a primary objective of the application. The geometric mode
+exists because it is useful immediately and because the accurate mode needs a
+deterministic initial placement. It does not replace the cloth pipeline.
 
 ## 2. Conformance to governing documents
 
-- `docs/specification.md` section 3, commitment 1 (one kernel, two
-  targets): all preview geometry — dress form, assembly inference,
-  wrapping — lives in `pattern-kernel` and compiles to native and
-  wasm32. Rendering lives in the web client; no DOM or GPU dependency
-  enters the kernel.
-- Commitment 2 (schema single source of truth): this plan requires **no
-  schema change**. Assembly is inferred from the semantic roles the
-  canonical definitions already carry (`side-seam`, `centre-back`,
-  `centre-front`, `shoulder`, `armscye`, `neckline`, `hem`, `waistline`).
-  If the spike proves inference insufficient, that is a schema amendment
-  decision requiring explicit user approval, not a silent addition.
-- Commitment 3/4: the server is untouched; the client keeps its
-  interaction model. The preview is a read-only visualization surface.
-- `docs/pattern-schema-v0.md`: patterns remain data; preview computation
-  is a pure function of evaluated pattern output.
-- ADR 0003: op-generated pieces are ordinary schema pieces after
-  expansion, so ops output previews with no special casing.
+- `docs/specification.md` section 3, commitment 1 (one kernel, two targets):
+  the correctness-reference cloth implementation lives in portable Rust and
+  compiles to native and wasm32. Rendering lives in the web client. Optional
+  acceleration may exist later, but it cannot be the only correctness path.
+- Commitment 2 (schema single source of truth): this plan assumes no schema
+  amendment. Assembly uses the semantic roles, `dartIntakes`, and `dartFolds`
+  already present in canonical definitions. If those data cannot determine
+  stitching unambiguously, implementation stops for an explicit schema
+  convention decision.
+- `docs/pattern-schema-v0.md`: patterns remain data. Preview and drape
+  computation are pure functions of evaluated pattern output, measurement
+  input, solver settings, and fabric settings.
+- ADR 0003: op-generated pieces are ordinary schema pieces after expansion.
+  Coverage for non-canonical pieces remains phased rather than assumed.
+- Measurements and project content are sensitive. Evidence uses synthetic
+  profiles only.
 
 ## 3. Architecture sketch
 
 ```
 pattern-kernel/
-  form.rs        — parametric dress form: cross-sections lofted from
-                   measurement profile (neck/shoulder/bust/waist/hip),
-                   symmetric, millimetres, deterministic
-  assemble.rs    — seam-mating inference from roles; per-piece region
-                   assignment; garment-width model per vertical level.
-                   Emits a first-class GarmentTopology artifact: mated
-                   seam-edge pairs with vertex-level correspondence and
-                   per-piece surface parameterization metadata. The
-                   geometric viewer only renders positions, but the
-                   topology is what a future cloth solver consumes as
-                   constraints — emitting it now is nearly free because
-                   the correspondence exists by construction, while
-                   reconstructing it later from proximity would be a
-                   fragile redo
-  wrap.rs        — piece wrapping: for each piece point, map vertical
-                   level to a form cross-section and horizontal garment
-                   position to arc position on that section, offset by
-                   the piece's ease at that level. Pieces are
-                   retessellatable surfaces: interior subdivision density
-                   is a parameter, not a boundary-only bake, so a future
-                   solver can raise mesh resolution without rework.
-                   Emits triangulated meshes + seam-coincidence
-                   diagnostics
+  form.rs        measurement-driven solid dress form and collision queries
+  assemble.rs    role-inferred pieces, seams, dart pairs, stitch topology
+  mesh3d.rs      boundary-conforming flat cloth meshes and rest geometry
+  wrap.rs        fast geometric wrapping and accurate-mode initial placement
+  drape.rs       asynchronous cloth solve, equilibrium detection, diagnostics
+  api.rs         portable work boundary and bounded serialized artifacts
 clients/web/
-  preview3d/     — three.js viewer panel consuming kernel meshes through
-                   the existing WASM work boundary (orbit camera, piece
-                   coloring, form translucency)
+  preview3d/     dual-mode viewer, fast preview interaction, accurate-job
+                 progress/cancellation/cache controls
 ```
 
-Key insight the spike must validate: because canonical blocks are drafted
-to the same measurements the form is generated from, projecting both
-mates of a sewn seam through the same garment-width model makes their 3D
-positions coincide by construction. If seam coincidence holds within a
-small tolerance in practice, assembly needs no iterative solver at all.
+The accurate pipeline is:
 
-## 4. S1 — Research spike (timeboxed, one prototype PR, not merged)
+1. Evaluate the expanded pattern in canonical millimetres.
+2. Build a measurement-driven solid dress form. The form is a collision
+   volume, not a target surface onto which fabric is projected.
+3. Triangulate each flat pattern piece with boundary-conforming mesh vertices
+   on seams, dart legs, folds, necklines, armscyes, hems, and waistlines. Rest
+   lengths come from the flat pattern. Darts are openings in the rest mesh;
+   they are not subtracted from a width model.
+4. Infer assembly topology from roles. Side and shoulder seams become stitch
+   constraints. Dart intake legs become stitch constraints. Fold metadata
+   influences bending behavior where sufficient information exists.
+5. Use the geometric wrapping stage to place panels around the form. This is
+   only the initial configuration. It must be close enough that stitching and
+   collision handling can recover a plausible dressed state.
+6. Stitch with reduced or zero gravity and temporary attachments where needed.
+   Then enable gravity and solve cloth motion against the solid form with
+   thickness and friction. Self-collision is introduced as a quality milestone
+   because of its cost.
+7. Stop at a declared equilibrium or step/time limit. Emit the final mesh,
+   collision/strain/equilibrium diagnostics, solver settings, and a cache key.
 
-**Question:** does role-inferred assembly with projection wrapping produce
-a plausible, non-degenerate garment preview for the canonical bodice and
-skirt at size 12 and the sizeIndex-24 large profile?
+`rapier-cloth-core` is the initial solver candidate for the accurate-mode
+spike because it is MIT-licensed, portable to wasm32, supports f64, and has
+mesh stitches, XPBD constraints, bending, targets, and collision interfaces.
+It is young, so N8/N9 must validate it before treating it as a permanent
+dependency. If it fails those contracts, the fallback is a small kernel-owned
+XPBD implementation guided by the same published techniques.
 
-**Build:**
+GarmentCode and NVIDIA Warp remain research references. The GarmentCode Warp
+fork is restricted to non-commercial research/evaluation use, and the stack is
+Python/CUDA rather than portable Rust/wasm. Current upstream Warp is Apache
+2.0, but using it in production would still require a Python or native GPU
+runtime outside Daisy's kernel architecture.
 
-1. `form.rs` prototype: lofted cross-section form from the bodice/skirt
-   measurement profile. Cross-sections as superellipse-ish closed curves
-   parameterized by width/depth per level; vertical interpolation between
-   level heights.
-2. `assemble.rs` prototype: for the bodice definition — Back/Front side
-   seam mating, shoulder mating, centre lines on the form's sagittal
-   plane; for the skirt definition — the same minus shoulder/armscye.
-3. `wrap.rs` prototype: projection wrapping as above, including dart
-   intake absorption (dart width is removed from the garment-width model
-   at dart levels, so darts read as shape rather than bulk).
-4. Mesh emission as JSON plus OBJ for offline inspection, including the
-   GarmentTopology artifact (mated edge pairs, vertex correspondence,
-   piece parameterization) even though nothing consumes it yet.
-5. Offline rendering evidence: static three.js or matplotlib renders
-   committed to the spike PR as screenshots — front/side/back views of
-   bodice and skirt at both measurement profiles.
-6. Seam-coincidence report: max/mean distance between mated seam edges
-   in 3D, per garment, per profile. No solver, no iteration.
+## 4. What S1 established
 
-**Success criteria:**
+The S1 prototype proved several useful things:
 
-- mated side/shoulder seam edges coincide within 5 mm mean / 15 mm max;
-- no mesh self-intersection gross enough to be visible in the evidence;
-- the garment visually reads as a bodice/skirt on a form to the user
-  (the user reviews the screenshots — this is ultimately their call);
-- all computation completes in under 50 ms per garment in wasm32.
+- role-inferred side seams can coincide exactly under the shared width model;
+- wasm32 cost for the geometric prototype was comfortably below even the old
+  50 ms target;
+- the output visually reads as a bodice or skirt well enough for a fast
+  preview after seam-constrained correction;
+- shoulder geometry does not follow from horizontal cross-section projection;
+- removing dart width only in the crosswise coordinate leaves a large shoulder
+  residual;
+- rotating the shoulder dart in the flat plane does not repair the dominant
+  front/back depth error, and aggressive rotation tears the side seam.
 
-**Failure handling:** if coincidence fails, the spike report identifies
-whether the fix is metadata (schema amendment decision), better wrapping,
-or a small constraint relaxation pass — and the phase plan is revised or
-the feature descoped before any phase issues are filed.
+The conclusion is architectural. A horizontal projection can seed the cloth
+placement and power the fast mode. It cannot be the accurate garment model.
+The accurate model has to preserve flat fabric rest geometry, stitch seams and
+darts, and resolve shape against a solid form.
 
-**Timebox:** one PR. If it cannot reach a go/no-go in that scope, the
-report says what was learned and stops.
+## 5. Phases
 
-## 5. Post-spike phases (sketch — refined by spike results)
+### N7 - Geometric preview kernel
 
-- **N7 — Preview kernel.** Productionize form/assembly/wrapping with
-  golden mesh fixtures (vertex positions at both profiles), wasm32
-  parity, coverage, validation of degenerate inputs (missing roles,
-  non-canonical pieces → controlled empty preview, never a panic).
-  The first implementation slice must use dart-aware closure geometry:
-  the S1 spike showed that removing intake only in the crosswise
-  coordinate leaves a 66 to 112 mm shoulder residual. N7 therefore needs
-  a closure model driven by the existing `dartIntakes` and `dartFolds`
-  metadata that transforms vertical as well as crosswise coordinates.
-  A deterministic seam-alignment pass may remain for diagnostics or a
-  small bounded final correction, but it must report displacement and
-  must not hide large underlying mismatches. No schema amendment is
-  currently assumed; if closure cannot be made deterministic from the
-  existing metadata, that becomes an explicit schema-convention decision
-  before implementation continues.
-- **N8 — Client viewer.** three.js preview panel in the web client:
-  camera controls, piece/role coloring, form toggle, measurement-profile
-  rewrap. Bundle impact planned against issue #16 (three.js is large;
-  the viewer must lazy-load). Browser evidence per the wiki-screenshots
-  discipline.
-- **N9 — Coverage extensions.** Ops-generated pieces in preview (sleeve
-  set-in, collars as wrapped bands), dress assembly (bodice+skirt waist
-  mating), then trousers feasibility assessment as its own decision.
-- **N10 (uncommitted) — Cloth simulation feasibility.** Only after N7–N9
-  ship and only by explicit user decision: XPBD-style relaxation over the
-  GarmentTopology seam constraints with the dress form as collision body,
-  initial state from the wrapping stage. This entry records intent, not
-  commitment; it is scoped by its own megaplan if it ever activates.
+Productionize the fast geometric mode for canonical bodice and skirt:
+measurement-driven form, role-inferred assembly, deterministic wrapping,
+mirrored piece meshes, topology/diagnostic artifacts, validation, fixtures,
+native/wasm parity, and performance evidence. The 500 ms budget applies here.
+The seam-constrained shoulder correction must be documented as part of the
+approximation and must report its displacement. This phase produces a useful
+preview and the placement seed needed by cloth work.
 
-Each phase ends with the hardening gate; new attack surface is minimal
-(read-only client visualization) but numeric-stability and
-resource-bound review applies to the kernel mesh pipeline.
+### N8 - Cloth mesh and stitch topology
+
+Build the cloth-ready representation independent of dynamic simulation:
+boundary-conforming flat piece meshes, controlled mesh density, dart openings,
+seam/dart stitch correspondence, handling for unequal seam lengths and ease,
+solid-form collision queries, golden topology fixtures, and negative-case
+validation. Evaluate `spade` for constrained triangulation and validate the
+`rapier-cloth-core` mesh contract against Daisy geometry.
+
+### N9 - Accurate drape kernel
+
+Integrate the accurate CPU solver in native Rust and wasm32. Implement initial
+placement, stitching, temporary attachments, gravity activation, solid-form
+collision, equilibrium detection, strain/collision diagnostics, deterministic
+solver settings, cancellation-friendly stepping, and synthetic evidence for
+canonical skirt and bodice. This phase is asynchronous by design. Minutes are
+acceptable for final-quality output; the exact acceptance budget is set from
+measured evidence rather than the fast-preview budget.
+
+### N10 - Dual-mode client viewer
+
+Add the browser viewer: fast geometric preview during editing, accurate drape
+as an explicit asynchronous action, progress/cancellation, cache reuse, mesh
+rendering, form visibility controls, piece coloring, and clear labeling that
+fast mode is approximate. Bundle cost and lazy loading are planned against the
+existing client bundle follow-up.
+
+### N11 - Coverage extensions
+
+Extend garment coverage after the canonical bodice/skirt path is stable:
+op-generated pieces, sleeves, collars, dress assembly, and then trousers as a
+separate feasibility decision.
+
+### N12 - Cloth quality and acceleration
+
+Improve physical quality and throughput after correctness is established:
+self-collision, fabric presets, resolution scaling, solver tuning, optional
+WebGPU acceleration, and high-quality final-render settings. Any accelerated
+path must agree with the portable CPU reference within documented tolerance.
 
 ## 6. Open risks
 
-- **Ease distribution.** Blocks carry wearing ease; wrapping must place
-  fabric outside the form by the right margin per level or the garment
-  clips into the form. The spike's visual evidence is the real test.
-- **Armscye/sleeve.** Sleeve cap assembly is the least determined by
-  roles; N9 treats it as its own problem. Bodice preview must not depend
-  on it.
-- **Skirt waist-to-hip shaping** is dart-driven; dart absorption quality
-  dominates skirt realism.
-- **three.js bundle size** interacts with open issue #16; N8 plans the
-  split rather than absorbing the cost silently.
+- **Initial placement.** Cloth collision handling can prevent new penetration
+  more easily than it can untangle a badly interpenetrated initial state. The
+  geometric seed and temporary attachments need their own evidence.
+- **Meshing quality.** Seam and dart stitches require boundary-conforming
+  vertices. A loose grid inside a polygon is not enough.
+- **Unequal seam lengths.** Real patterns use ease. Stitch correspondence must
+  distribute length differences deterministically instead of assuming equal
+  sample counts imply equal material length.
+- **Solver maturity.** `rapier-cloth-core` is promising but young. N8 includes
+  a dependency validation gate rather than assuming permanent adoption.
+- **Self-collision cost.** Measured wasm cost rises by roughly an order of
+  magnitude in the simple benchmark when self-collision is enabled.
+- **Accuracy claims.** A draped mesh is still a model. Material calibration,
+  body-shape accuracy, seam allowance behavior, and fit interpretation need
+  careful user-facing language.
 
-## 7. Explicit non-goals for the whole megaplan
+## 7. Explicit non-goals
 
-- No cloth simulation, physics, or fabric properties in N7–N9 (assembly
-  must merely stay physics-ready per section 3; the solver itself is the
-  uncommitted N10).
-- No user-authored-piece generality beyond the canonical garment types.
-- No editing in 3D — the preview is read-only.
-- No server involvement, no persistence, no new schema version.
+- No Python, CUDA-only, or NVIDIA-only production runtime requirement.
+- No remote GPU service in the initial architecture.
+- No editing garment geometry in 3D.
+- No claim that fast geometric mode is physical fit truth.
+- No schema amendment without an explicit user-approved convention decision.
+- No server persistence of drape results in N7 through N10 unless a later
+  issue approves it.
