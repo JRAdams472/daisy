@@ -43,6 +43,10 @@ pub struct SeamSpan {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DartIntake {
     pub tip_point: String,
+    pub root_a_point: String,
+    pub root_b_point: String,
+    pub root_a_segment: String,
+    pub root_b_segment: String,
     pub fold_segment: String,
     pub fold_midpoint: String,
     pub fold_midpoint_u_mm: f64,
@@ -209,7 +213,7 @@ fn median(values: &mut [f64]) -> Option<f64> {
     }
     values.sort_by(f64::total_cmp);
     let middle = values.len() / 2;
-    if values.len() % 2 == 0 {
+    if values.len().is_multiple_of(2) {
         Some((values[middle - 1] + values[middle]) / 2.0)
     } else {
         Some(values[middle])
@@ -469,7 +473,7 @@ fn extract_darts(
         }
     }
 
-    if piece.dart_intakes.len() % 2 != 0 {
+    if !piece.dart_intakes.len().is_multiple_of(2) {
         return Err(KernelError::validation(format!(
             "Piece \"{}\" has an odd number of dart intake legs",
             piece.id
@@ -537,8 +541,35 @@ fn extract_darts(
                 "Dart intake tip \"{tip}\" has no vertical extent"
             )));
         }
+        let segment_for_root = |root: &str| -> KernelResult<String> {
+            let matching = piece
+                .dart_intakes
+                .iter()
+                .filter(|segment_name| {
+                    definition
+                        .segments
+                        .get(*segment_name)
+                        .is_some_and(|segment| {
+                            (segment.from == *tip && segment.to == root)
+                                || (segment.to == *tip && segment.from == root)
+                        })
+                })
+                .collect::<Vec<_>>();
+            if matching.len() != 1 {
+                return Err(KernelError::validation(format!(
+                    "Dart intake tip \"{tip}\" and root \"{root}\" require exactly one connecting leg"
+                )));
+            }
+            Ok((*matching[0]).clone())
+        };
+        let root_a_segment = segment_for_root(&root_a)?;
+        let root_b_segment = segment_for_root(&root_b)?;
         darts.push(DartIntake {
             tip_point: tip.clone(),
+            root_a_point: root_a.clone(),
+            root_b_point: root_b.clone(),
+            root_a_segment,
+            root_b_segment,
             fold_segment: String::new(),
             fold_midpoint: String::new(),
             fold_midpoint_u_mm: 0.0,
@@ -696,6 +727,24 @@ fn extract_seam_spans(
     }
     if polyline.len() < 2 {
         return Ok(None);
+    }
+    if edge_indices.len() > 1 {
+        let edge_count = piece.boundary.len();
+        let index_set = edge_indices
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>();
+        let transitions = index_set
+            .iter()
+            .filter(|index| index_set.contains(&((*index + 1) % edge_count)))
+            .count();
+        if transitions + 1 != index_set.len() {
+            return Err(KernelError::validation(format!(
+                "{} seam coverage is ambiguous: piece \"{}\" has non-contiguous boundary spans",
+                kind.role(),
+                piece.id
+            )));
+        }
     }
     let reverse = match kind {
         SeamKind::SideSeam => polyline[0].y > polyline[polyline.len() - 1].y,

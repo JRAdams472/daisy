@@ -1,0 +1,362 @@
+[
+  {
+    "garment": "bodice",
+    "profile": "size12",
+    "responseJson": "target/cloth-evidence\\bodice-size12-response.json",
+    "responseBytes": 980390,
+    "nativeElapsedMs": 14.596,
+    "pieceCount": 2,
+    "instanceCount": 4,
+    "pieces": [
+      {
+        "pieceId": "bodice-back",
+        "vertexCount": 859,
+        "triangleCount": 1498,
+        "boundaryVertexCount": 218,
+        "featureVertexCount": 106,
+        "minEdgeLengthMm": 0.7682411596896381,
+        "maxEdgeLengthMm": 20.756535533684566,
+        "minTriangleAreaMm2": 2.679851500526751,
+        "minTriangleAngleDegrees": 2.7680887867660195
+      },
+      {
+        "pieceId": "bodice-front",
+        "vertexCount": 904,
+        "triangleCount": 1561,
+        "boundaryVertexCount": 245,
+        "featureVertexCount": 132,
+        "minEdgeLengthMm": 0.7590025511760939,
+        "maxEdgeLengthMm": 20.66567760082539,
+        "minTriangleAreaMm2": 4.545127505096101,
+        "minTriangleAngleDegrees": 2.714212438206591
+      }
+    ],
+    "stitches": [
+      {
+        "kind": "SideSeam",
+        "aPieceId": "bodice-back",
+        "bPieceId": "bodice-front",
+        "dartTipPoint": null,
+        "pairCount": 28,
+        "aLengthMm": 401.0,
+        "bLengthMm": 401.0,
+        "easeMm": 0.0
+      },
+      {
+        "kind": "Shoulder",
+        "aPieceId": "bodice-back",
+        "bPieceId": "bodice-front",
+        "dartTipPoint": null,
+        "pairCount": 10,
+        "aLengthMm": 122.5,
+        "bLengthMm": 122.5,
+        "easeMm": 1.4210854715202004e-14
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "bodice-back",
+        "bPieceId": "bodice-back",
+        "dartTipPoint": "13",
+        "pairCount": 3,
+        "aLengthMm": 41.89370453058919,
+        "bLengthMm": 41.8937045305892,
+        "easeMm": -7.105427357601002e-15
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "bodice-front",
+        "bPieceId": "bodice-front",
+        "dartTipPoint": "26",
+        "pairCount": 18,
+        "aLengthMm": 257.74260416159376,
+        "bLengthMm": 257.0627355335658,
+        "easeMm": 0.6798686280279753
+      }
+    ],
+    "collisionProbeCount": 33,
+    "dependencyValidation": {
+      "spadeVersion": "2.15.1",
+      "spadeValidated": true,
+      "spadeMethod": "boundary-conforming constrained Delaunay triangulation over exact boundary/feature vertices plus a deterministic interior lattice; spade Steiner refinement is intentionally not used because platform-sensitive floating-point insertion decisions can alter topology",
+      "rapierClothCoreVersion": "0.4.0",
+      "rapierMeshValidated": true,
+      "rapierMaterialAxesValidated": true,
+      "rapierDirectionalStretchScalingValidated": true,
+      "rapierHingeScalingValidated": true,
+      "rapierStitchConsumptionValidated": true,
+      "independentShearSupport": "approximated-by-directional-edge-compliance; no calibrated independent continuum shear parameter in the XPBD path",
+      "implicitShellFeatureCompiled": false,
+      "implicitShellNote": "optional implicit-shell compile probes passed for native f64 and wasm32 during dependency evaluation, but the feature is not committed because its faer/gemm transitive tree currently imports unmaintained paste 1.0.15 and fails the strict cargo-audit gate; N9 therefore starts with the validated portable XPBD path"
+    }
+  },
+  {
+    "garment": "bodice",
+    "profile": "large24",
+    "responseJson": "target/cloth-evidence\\bodice-large24-response.json",
+    "responseBytes": 1357239,
+    "nativeElapsedMs": 17.5688,
+    "pieceCount": 2,
+    "instanceCount": 4,
+    "pieces": [
+      {
+        "pieceId": "bodice-back",
+        "vertexCount": 1171,
+        "triangleCount": 2110,
+        "boundaryVertexCount": 230,
+        "featureVertexCount": 116,
+        "minEdgeLengthMm": 0.7617833911538298,
+        "maxEdgeLengthMm": 20.963982219148896,
+        "minTriangleAreaMm2": 0.05033516589497472,
+        "minTriangleAngleDegrees": 2.489372334858938
+      },
+      {
+        "pieceId": "bodice-front",
+        "vertexCount": 1237,
+        "triangleCount": 2209,
+        "boundaryVertexCount": 263,
+        "featureVertexCount": 150,
+        "minEdgeLengthMm": 0.808664984677419,
+        "maxEdgeLengthMm": 21.436959524409573,
+        "minTriangleAreaMm2": 2.593249368821911,
+        "minTriangleAngleDegrees": 3.0509526863537357
+      }
+    ],
+    "stitches": [
+      {
+        "kind": "SideSeam",
+        "aPieceId": "bodice-back",
+        "bPieceId": "bodice-front",
+        "dartTipPoint": null,
+        "pairCount": 29,
+        "aLengthMm": 420.0,
+        "bLengthMm": 420.0,
+        "easeMm": 0.0
+      },
+      {
+        "kind": "Shoulder",
+        "aPieceId": "bodice-back",
+        "bPieceId": "bodice-front",
+        "dartTipPoint": null,
+        "pairCount": 11,
+        "aLengthMm": 132.49999999999997,
+        "bLengthMm": 132.50000000000003,
+        "easeMm": -5.684341886080803e-14
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "bodice-back",
+        "bPieceId": "bodice-back",
+        "dartTipPoint": "13",
+        "pairCount": 3,
+        "aLengthMm": 41.63541161902133,
+        "bLengthMm": 41.63541161902133,
+        "easeMm": 0.0
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "bodice-front",
+        "bPieceId": "bodice-front",
+        "dartTipPoint": "26",
+        "pairCount": 21,
+        "aLengthMm": 302.9954620122222,
+        "bLengthMm": 305.4607176053903,
+        "easeMm": -2.465255593168081
+      }
+    ],
+    "collisionProbeCount": 33,
+    "dependencyValidation": {
+      "spadeVersion": "2.15.1",
+      "spadeValidated": true,
+      "spadeMethod": "boundary-conforming constrained Delaunay triangulation over exact boundary/feature vertices plus a deterministic interior lattice; spade Steiner refinement is intentionally not used because platform-sensitive floating-point insertion decisions can alter topology",
+      "rapierClothCoreVersion": "0.4.0",
+      "rapierMeshValidated": true,
+      "rapierMaterialAxesValidated": true,
+      "rapierDirectionalStretchScalingValidated": true,
+      "rapierHingeScalingValidated": true,
+      "rapierStitchConsumptionValidated": true,
+      "independentShearSupport": "approximated-by-directional-edge-compliance; no calibrated independent continuum shear parameter in the XPBD path",
+      "implicitShellFeatureCompiled": false,
+      "implicitShellNote": "optional implicit-shell compile probes passed for native f64 and wasm32 during dependency evaluation, but the feature is not committed because its faer/gemm transitive tree currently imports unmaintained paste 1.0.15 and fails the strict cargo-audit gate; N9 therefore starts with the validated portable XPBD path"
+    }
+  },
+  {
+    "garment": "skirt",
+    "profile": "size12",
+    "responseJson": "target/cloth-evidence\\skirt-size12-response.json",
+    "responseBytes": 1034405,
+    "nativeElapsedMs": 13.0428,
+    "pieceCount": 2,
+    "instanceCount": 4,
+    "pieces": [
+      {
+        "pieceId": "skirt-back",
+        "vertexCount": 919,
+        "triangleCount": 1613,
+        "boundaryVertexCount": 223,
+        "featureVertexCount": 143,
+        "minEdgeLengthMm": 0.7632976894838623,
+        "maxEdgeLengthMm": 20.979560553408025,
+        "minTriangleAreaMm2": 2.24139665517292,
+        "minTriangleAngleDegrees": 2.7014438267866936
+      },
+      {
+        "pieceId": "skirt-front",
+        "vertexCount": 935,
+        "triangleCount": 1666,
+        "boundaryVertexCount": 202,
+        "featureVertexCount": 120,
+        "minEdgeLengthMm": 0.7632976894838719,
+        "maxEdgeLengthMm": 19.6432554559051,
+        "minTriangleAreaMm2": 2.345994645316302,
+        "minTriangleAngleDegrees": 2.867859468127035
+      }
+    ],
+    "stitches": [
+      {
+        "kind": "SideSeam",
+        "aPieceId": "skirt-back",
+        "bPieceId": "skirt-front",
+        "dartTipPoint": null,
+        "pairCount": 43,
+        "aLengthMm": 615.377464664318,
+        "bLengthMm": 615.377464664318,
+        "easeMm": 0.0
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "skirt-back",
+        "bPieceId": "skirt-back",
+        "dartTipPoint": "BD1 Tip",
+        "pairCount": 10,
+        "aLengthMm": 136.87486424518457,
+        "bLengthMm": 137.60584657497606,
+        "easeMm": -0.7309823297914875
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "skirt-back",
+        "bPieceId": "skirt-back",
+        "dartTipPoint": "BD2 Tip",
+        "pairCount": 9,
+        "aLengthMm": 120.2279321893,
+        "bLengthMm": 121.90668106998018,
+        "easeMm": -1.6787488806801747
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "skirt-front",
+        "bPieceId": "skirt-front",
+        "dartTipPoint": "FD Tip",
+        "pairCount": 8,
+        "aLengthMm": 108.3300531080963,
+        "bLengthMm": 105.61236258773802,
+        "easeMm": 2.717690520358275
+      }
+    ],
+    "collisionProbeCount": 33,
+    "dependencyValidation": {
+      "spadeVersion": "2.15.1",
+      "spadeValidated": true,
+      "spadeMethod": "boundary-conforming constrained Delaunay triangulation over exact boundary/feature vertices plus a deterministic interior lattice; spade Steiner refinement is intentionally not used because platform-sensitive floating-point insertion decisions can alter topology",
+      "rapierClothCoreVersion": "0.4.0",
+      "rapierMeshValidated": true,
+      "rapierMaterialAxesValidated": true,
+      "rapierDirectionalStretchScalingValidated": true,
+      "rapierHingeScalingValidated": true,
+      "rapierStitchConsumptionValidated": true,
+      "independentShearSupport": "approximated-by-directional-edge-compliance; no calibrated independent continuum shear parameter in the XPBD path",
+      "implicitShellFeatureCompiled": false,
+      "implicitShellNote": "optional implicit-shell compile probes passed for native f64 and wasm32 during dependency evaluation, but the feature is not committed because its faer/gemm transitive tree currently imports unmaintained paste 1.0.15 and fails the strict cargo-audit gate; N9 therefore starts with the validated portable XPBD path"
+    }
+  },
+  {
+    "garment": "skirt",
+    "profile": "large24",
+    "responseJson": "target/cloth-evidence\\skirt-large24-response.json",
+    "responseBytes": 1423800,
+    "nativeElapsedMs": 17.1779,
+    "pieceCount": 2,
+    "instanceCount": 4,
+    "pieces": [
+      {
+        "pieceId": "skirt-back",
+        "vertexCount": 1244,
+        "triangleCount": 2249,
+        "boundaryVertexCount": 237,
+        "featureVertexCount": 152,
+        "minEdgeLengthMm": 0.7571158656036305,
+        "maxEdgeLengthMm": 20.89113094229988,
+        "minTriangleAreaMm2": 2.6596579215775265,
+        "minTriangleAngleDegrees": 3.0503797267020203
+      },
+      {
+        "pieceId": "skirt-front",
+        "vertexCount": 1274,
+        "triangleCount": 2331,
+        "boundaryVertexCount": 215,
+        "featureVertexCount": 130,
+        "minEdgeLengthMm": 0.7571158656036446,
+        "maxEdgeLengthMm": 20.73194773369833,
+        "minTriangleAreaMm2": 3.387011505196451,
+        "minTriangleAngleDegrees": 2.659446465108001
+      }
+    ],
+    "stitches": [
+      {
+        "kind": "SideSeam",
+        "aPieceId": "skirt-back",
+        "bPieceId": "skirt-front",
+        "dartTipPoint": null,
+        "pairCount": 44,
+        "aLengthMm": 633.6339199722496,
+        "bLengthMm": 633.6339199722496,
+        "easeMm": 0.0
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "skirt-back",
+        "bPieceId": "skirt-back",
+        "dartTipPoint": "BD1 Tip",
+        "pairCount": 10,
+        "aLengthMm": 136.82341011232654,
+        "bLengthMm": 137.2121631144328,
+        "easeMm": -0.388753002106256
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "skirt-back",
+        "bPieceId": "skirt-back",
+        "dartTipPoint": "BD2 Tip",
+        "pairCount": 9,
+        "aLengthMm": 120.45748364189193,
+        "bLengthMm": 121.30306366732935,
+        "easeMm": -0.8455800254374566
+      },
+      {
+        "kind": "Dart",
+        "aPieceId": "skirt-front",
+        "bPieceId": "skirt-front",
+        "dartTipPoint": "FD Tip",
+        "pairCount": 8,
+        "aLengthMm": 107.65506616633672,
+        "bLengthMm": 105.82046234871298,
+        "easeMm": 1.83460381762373
+      }
+    ],
+    "collisionProbeCount": 33,
+    "dependencyValidation": {
+      "spadeVersion": "2.15.1",
+      "spadeValidated": true,
+      "spadeMethod": "boundary-conforming constrained Delaunay triangulation over exact boundary/feature vertices plus a deterministic interior lattice; spade Steiner refinement is intentionally not used because platform-sensitive floating-point insertion decisions can alter topology",
+      "rapierClothCoreVersion": "0.4.0",
+      "rapierMeshValidated": true,
+      "rapierMaterialAxesValidated": true,
+      "rapierDirectionalStretchScalingValidated": true,
+      "rapierHingeScalingValidated": true,
+      "rapierStitchConsumptionValidated": true,
+      "independentShearSupport": "approximated-by-directional-edge-compliance; no calibrated independent continuum shear parameter in the XPBD path",
+      "implicitShellFeatureCompiled": false,
+      "implicitShellNote": "optional implicit-shell compile probes passed for native f64 and wasm32 during dependency evaluation, but the feature is not committed because its faer/gemm transitive tree currently imports unmaintained paste 1.0.15 and fails the strict cargo-audit gate; N9 therefore starts with the validated portable XPBD path"
+    }
+  }
+]

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Compare native and wasm preview responses numerically within a documented tolerance. */
+/** Compare native and wasm kernel work responses numerically within a documented tolerance. */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -9,8 +9,16 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const artifactDir = process.argv[2] ?? path.join(root, 'target/preview-evidence');
 const outputPath = process.argv[3] ?? path.join(artifactDir, 'native-wasm-parity.json');
 const tolerance = 1e-6;
+const excludedDiagnosticPaths = ['diagnostics.artifactJsonBytes'];
 
 function compare(actual, expected, pathParts, differences, stats) {
+  // artifactJsonBytes is a diagnostic about serde's shortest-round-trip text
+  // length, not mesh topology. Native and wasm floats may differ slightly
+  // inside the documented tolerance and therefore serialize with different
+  // digit counts even when every compared geometric value agrees.
+  if (excludedDiagnosticPaths.includes(pathParts.join('.'))) {
+    return;
+  }
   if (typeof actual === 'number' && typeof expected === 'number') {
     const delta = Math.abs(actual - expected);
     stats.numericComparisons += 1;
@@ -71,6 +79,7 @@ for (const garment of ['bodice', 'skirt']) {
 
 const report = {
   toleranceMm: tolerance,
+  excludedDiagnosticPaths,
   withinTolerance: results.every((result) => result.withinTolerance),
   results,
 };
