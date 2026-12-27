@@ -394,6 +394,26 @@ fn cloth_options_and_missing_cloth_data_fail_with_controlled_validation() {
 }
 
 #[test]
+fn canonical_cloth_supports_interior_mesh_density_options() {
+    for target_edge_length_mm in [10.0, 20.0] {
+        let response = perform_cloth_work(request_with_options(
+            SKIRT,
+            measurements("skirt", "size12"),
+            ClothMeshOptions {
+                target_edge_length_mm,
+                ..ClothMeshOptions::default()
+            },
+        ))
+        .expect("valid cloth mesh density must build");
+        for piece in response.artifact.pieces {
+            assert!(piece.statistics.vertex_count > 0);
+            assert!(piece.statistics.triangle_count > 0);
+            assert!(piece.statistics.min_triangle_area_mm2 > 0.0);
+        }
+    }
+}
+
+#[test]
 fn tessellation_budget_and_boundary_size_are_bounded() {
     let tight = ClothMeshOptions {
         target_edge_length_mm: 4.0,

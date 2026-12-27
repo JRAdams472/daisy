@@ -420,6 +420,52 @@ fn edge_entity_roles(definition: &PatternDefinition, edge: &EdgeRef) -> Vec<Stri
     }
 }
 
+fn append_polyline_position(polyline: &mut Vec<Vec2>, position: Vec2) {
+    if polyline
+        .last()
+        .is_some_and(|last| dist(*last, position) <= 1e-8)
+    {
+        return;
+    }
+    polyline.push(position);
+}
+
+fn cloth_resolution_seam_polyline(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+    assembly_piece: &PieceAssembly,
+    kind: SeamKind,
+    curve_steps: usize,
+) -> KernelResult<Option<Vec<Vec2>>> {
+    let mut polyline = Vec::new();
+    for boundary_edge in &piece.boundary {
+        if crate::assemble::edge_has_role(definition, &boundary_edge.edge, kind.role())? {
+            let path = resolve_edge_path(definition, evaluation, &boundary_edge.edge, curve_steps)?;
+            for position in path.polyline {
+                append_polyline_position(&mut polyline, position);
+            }
+        }
+    }
+    if polyline.len() < 2 {
+        return Ok(None);
+    }
+    let u_of = |position: Vec2| {
+        dot(
+            sub(position, assembly_piece.centre_point),
+            assembly_piece.horizontal_axis,
+        )
+    };
+    let reverse = match kind {
+        SeamKind::SideSeam => polyline[0].y > polyline[polyline.len() - 1].y,
+        SeamKind::Shoulder => u_of(polyline[0]) > u_of(polyline[polyline.len() - 1]),
+    };
+    if reverse {
+        polyline.reverse();
+    }
+    Ok(Some(polyline))
+}
+
 fn merge_sample(target: &mut BoundarySample, source: &BoundarySample) {
     if target.point_name.is_none() {
         target.point_name = source.point_name.clone();
@@ -1542,6 +1588,108 @@ fn validate_no_close_positions(piece_id: &str, positions: &[Vec2]) -> KernelResu
     Ok(())
 }
 
+fn point_line_distance(point: Vec2, a: Vec2, b: Vec2) -> f64 {
+    let ab = sub(b, a);
+    let length = dot(ab, ab).sqrt();
+    if length <= EPSILON {
+        return dist(point, a);
+    }
+    ((point.x - a.x) * ab.y - (point.y - a.y) * ab.x).abs() / length
+}
+
+fn simplify_polyline_chain_indices(points: &[Vec2], tolerance_mm: f64) -> Vec<bool> {
+    let mut keep = vec![false; points.len()];
+    if points.len() <= 2 {
+        keep.fill(true);
+        return keep;
+    }
+    keep[0] = true;
+    keep[points.len() - 1] = true;
+    let mut stack = vec![(0usize, points.len() - 1)];
+    while let Some((start, end)) = stack.pop() {
+        if end <= start + 1 {
+            continue;
+        }
+        let a = points[start];
+        let b = points[end];
+        let mut farthest_index = start + 1;
+        let mut farthest_distance = 0.0f64;
+        for (offset, point) in points[start + 1..end].iter().copied().enumerate() {
+            let distance = point_line_distance(point, a, b);
+            if distance > farthest_distance {
+                farthest_distance = distance;
+                farthest_index = start + 1 + offset;
+            }
+        }
+        if farthest_distance > tolerance_mm {
+            keep[farthest_index] = true;
+            stack.push((start, farthest_index));
+            stack.push((farthest_index, end));
+        }
+    }
+    keep
+}
+
+fn simplify_nonfeature_boundary_shape(samples: &mut Vec<BoundarySample>) {
+    // Curve entities are initially sampled densely enough for stable stitch and
+    // feature projection. Cloth boundary chords only need garment-scale shape
+    // fidelity; retaining every curve sample would force sub-millimetre edges
+    // and poor-quality triangles beside the coarser interior lattice. Exact
+    // points, inserted stitch/dart features, and edge transitions remain fixed.
+    const BOUNDARY_SHAPE_TOLERANCE_MM: f64 = 0.5;
+    let len = samples.len();
+    if len <= 3 {
+        return;
+    }
+    let structural = samples
+        .iter()
+        .enumerate()
+        .map(|(index, sample)| {
+            let next_edge = samples[(index + 1) % len].edge_index;
+            sample.point_name.is_some()
+                || sample.inserted_feature.is_some()
+                || sample.edge_index != next_edge
+        })
+        .collect::<Vec<_>>();
+    let Some(start) = structural.iter().position(|value| *value) else {
+        return;
+    };
+    let mut keep = vec![false; len];
+    let mut anchor = start;
+    for offset in 1..=len {
+        let end = (start + offset) % len;
+        if !structural[end] {
+            continue;
+        }
+        let mut chain_indices = vec![anchor];
+        while *chain_indices.last().expect("non-empty chain") != end {
+            let next = (*chain_indices.last().expect("non-empty chain") + 1) % len;
+            chain_indices.push(next);
+        }
+        let chain_points = chain_indices
+            .iter()
+            .map(|index| samples[*index].position)
+            .collect::<Vec<_>>();
+        let chain_keep =
+            simplify_polyline_chain_indices(&chain_points, BOUNDARY_SHAPE_TOLERANCE_MM);
+        for (chain_offset, retained) in chain_keep.iter().copied().enumerate() {
+            if retained {
+                keep[chain_indices[chain_offset]] = true;
+            }
+        }
+        anchor = end;
+    }
+    let simplified = samples
+        .iter()
+        .cloned()
+        .enumerate()
+        .filter_map(|(index, sample)| (keep[index] || structural[index]).then_some(sample))
+        .collect::<Vec<_>>();
+    if simplified.len() >= 3 {
+        *samples = simplified;
+    }
+}
+
 fn simplify_close_nonfeature_boundary_samples(samples: &mut Vec<BoundarySample>) {
     const CLOSE_NONFEATURE_MERGE_TOLERANCE_MM: f64 = 0.75;
     let structural =
@@ -2190,13 +2338,28 @@ fn build_piece_mesh(
     let mut seam_fractions = BTreeMap::<SeamKind, Vec<f64>>::new();
     for span in &assembly_piece.seam_spans {
         if let Some(plan) = seam_plans.get(&span.kind) {
+            let seam_polyline = cloth_resolution_seam_polyline(
+                definition,
+                evaluation,
+                piece,
+                assembly_piece,
+                span.kind,
+                options.curve_steps,
+            )?
+            .ok_or_else(|| {
+                KernelError::validation(format!(
+                    "Piece \"{}\" is missing a cloth-resolution {} seam polyline",
+                    piece.id,
+                    span.kind.role()
+                ))
+            })?;
             let (sewn_length, opening_intervals) = seam_layout_with_dart_openings(
-                &span.flat_polyline,
+                &seam_polyline,
                 &dart_root_pairs,
                 options.dart_root_projection_tolerance_mm,
             )?;
             let sampled_positions = positions_at_sewn_fractions(
-                &span.flat_polyline,
+                &seam_polyline,
                 sewn_length,
                 &opening_intervals,
                 &plan.fractions,
@@ -2218,6 +2381,8 @@ fn build_piece_mesh(
         }
     }
 
+    simplify_close_nonfeature_boundary_samples(&mut boundary);
+    simplify_nonfeature_boundary_shape(&mut boundary);
     simplify_close_nonfeature_boundary_samples(&mut boundary);
     densify_boundary_samples(
         &mut boundary,

@@ -13,8 +13,8 @@ fixtures live in `rust/crates/pattern-kernel/tests/cloth_fixtures/`.
   statistics, stitch counts, collision-probe counts, and dependency-validation
   diagnostics for canonical bodice/skirt at both synthetic profiles.
 - `wasm-timing.json` records seven wasm32 release iterations per case after one
-  warmup. In this capture the slowest mean was 17.75 ms and the slowest single
-  run was 18.28 ms. Responses ranged from about 0.98 MB to 1.42 MB, below the
+  warmup. In this capture the slowest mean was 20.53 ms and the slowest single
+  run was 24.30 ms. Responses ranged from about 0.91 MB to 1.37 MB, below the
   4 MB kernel work boundary.
 - `native-wasm-parity.json` compares native and wasm responses at a 0.000001 mm
   numeric tolerance. Every compared numeric value was within tolerance; the
@@ -25,12 +25,14 @@ fixtures live in `rust/crates/pattern-kernel/tests/cloth_fixtures/`.
 
 ## Mesh-quality snapshot
 
-Minimum triangle angles in the final capture were 2.49 degrees or higher across
-all canonical pieces and profiles. Non-feature boundary samples closer than
-0.75 mm to exact feature/corner/dart/stitch vertices are merged before
-triangulation to avoid slivers; required feature vertices themselves are not
-merged away. This is a topology-quality tolerance, not a change to source
-pattern geometry.
+Minimum triangle angles in the final capture were 2.70 degrees or higher across
+all canonical pieces and profiles. Dense non-feature curve samples are
+simplified to boundary chords within 0.5 mm while exact named points, edge
+transitions, stitch positions, and dart features remain fixed. Non-feature
+boundary samples closer than 0.75 mm to exact feature/corner/dart/stitch
+vertices are merged before triangulation to avoid slivers; required feature
+vertices themselves are not merged away. These are topology-quality and
+mesh-discretization tolerances, not changes to source pattern geometry.
 
 ## Dependency decision
 

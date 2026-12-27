@@ -3,32 +3,32 @@
     "garment": "bodice",
     "profile": "size12",
     "responseJson": "target/cloth-evidence\\bodice-size12-response.json",
-    "responseBytes": 980390,
-    "nativeElapsedMs": 14.596,
+    "responseBytes": 906575,
+    "nativeElapsedMs": 14.0673,
     "pieceCount": 2,
     "instanceCount": 4,
     "pieces": [
       {
         "pieceId": "bodice-back",
-        "vertexCount": 859,
-        "triangleCount": 1498,
-        "boundaryVertexCount": 218,
-        "featureVertexCount": 106,
-        "minEdgeLengthMm": 0.7682411596896381,
+        "vertexCount": 774,
+        "triangleCount": 1414,
+        "boundaryVertexCount": 132,
+        "featureVertexCount": 110,
+        "minEdgeLengthMm": 1.7445963237975173,
         "maxEdgeLengthMm": 20.756535533684566,
-        "minTriangleAreaMm2": 2.679851500526751,
-        "minTriangleAngleDegrees": 2.7680887867660195
+        "minTriangleAreaMm2": 8.360727612166238,
+        "minTriangleAngleDegrees": 5.606772660149445
       },
       {
         "pieceId": "bodice-front",
-        "vertexCount": 904,
-        "triangleCount": 1561,
-        "boundaryVertexCount": 245,
-        "featureVertexCount": 132,
-        "minEdgeLengthMm": 0.7590025511760939,
+        "vertexCount": 814,
+        "triangleCount": 1471,
+        "boundaryVertexCount": 155,
+        "featureVertexCount": 139,
+        "minEdgeLengthMm": 1.8060169954060128,
         "maxEdgeLengthMm": 20.66567760082539,
-        "minTriangleAreaMm2": 4.545127505096101,
-        "minTriangleAngleDegrees": 2.714212438206591
+        "minTriangleAreaMm2": 10.814953793990638,
+        "minTriangleAngleDegrees": 5.864739244381235
       }
     ],
     "stitches": [
@@ -93,32 +93,32 @@
     "garment": "bodice",
     "profile": "large24",
     "responseJson": "target/cloth-evidence\\bodice-large24-response.json",
-    "responseBytes": 1357239,
-    "nativeElapsedMs": 17.5688,
+    "responseBytes": 1281744,
+    "nativeElapsedMs": 18.320800000000002,
     "pieceCount": 2,
     "instanceCount": 4,
     "pieces": [
       {
         "pieceId": "bodice-back",
-        "vertexCount": 1171,
-        "triangleCount": 2110,
-        "boundaryVertexCount": 230,
-        "featureVertexCount": 116,
-        "minEdgeLengthMm": 0.7617833911538298,
+        "vertexCount": 1084,
+        "triangleCount": 2023,
+        "boundaryVertexCount": 143,
+        "featureVertexCount": 120,
+        "minEdgeLengthMm": 1.2072763265659436,
         "maxEdgeLengthMm": 20.963982219148896,
-        "minTriangleAreaMm2": 0.05033516589497472,
-        "minTriangleAngleDegrees": 2.489372334858938
+        "minTriangleAreaMm2": 8.368381665912697,
+        "minTriangleAngleDegrees": 3.697717787492079
       },
       {
         "pieceId": "bodice-front",
-        "vertexCount": 1237,
-        "triangleCount": 2209,
-        "boundaryVertexCount": 263,
-        "featureVertexCount": 150,
-        "minEdgeLengthMm": 0.808664984677419,
+        "vertexCount": 1151,
+        "triangleCount": 2123,
+        "boundaryVertexCount": 177,
+        "featureVertexCount": 157,
+        "minEdgeLengthMm": 1.138870657223798,
         "maxEdgeLengthMm": 21.436959524409573,
-        "minTriangleAreaMm2": 2.593249368821911,
-        "minTriangleAngleDegrees": 3.0509526863537357
+        "minTriangleAreaMm2": 7.4504415058151245,
+        "minTriangleAngleDegrees": 4.662038534978428
       }
     ],
     "stitches": [
@@ -183,32 +183,32 @@
     "garment": "skirt",
     "profile": "size12",
     "responseJson": "target/cloth-evidence\\skirt-size12-response.json",
-    "responseBytes": 1034405,
-    "nativeElapsedMs": 13.0428,
+    "responseBytes": 975542,
+    "nativeElapsedMs": 13.8236,
     "pieceCount": 2,
     "instanceCount": 4,
     "pieces": [
       {
         "pieceId": "skirt-back",
-        "vertexCount": 919,
-        "triangleCount": 1613,
-        "boundaryVertexCount": 223,
-        "featureVertexCount": 143,
-        "minEdgeLengthMm": 0.7632976894838623,
+        "vertexCount": 849,
+        "triangleCount": 1543,
+        "boundaryVertexCount": 153,
+        "featureVertexCount": 152,
+        "minEdgeLengthMm": 0.7634009247124895,
         "maxEdgeLengthMm": 20.979560553408025,
-        "minTriangleAreaMm2": 2.24139665517292,
-        "minTriangleAngleDegrees": 2.7014438267866936
+        "minTriangleAreaMm2": 4.770026489565282,
+        "minTriangleAngleDegrees": 2.7017998211193066
       },
       {
         "pieceId": "skirt-front",
-        "vertexCount": 935,
-        "triangleCount": 1666,
-        "boundaryVertexCount": 202,
-        "featureVertexCount": 120,
-        "minEdgeLengthMm": 0.7632976894838719,
-        "maxEdgeLengthMm": 19.6432554559051,
-        "minTriangleAreaMm2": 2.345994645316302,
-        "minTriangleAngleDegrees": 2.867859468127035
+        "vertexCount": 865,
+        "triangleCount": 1596,
+        "boundaryVertexCount": 132,
+        "featureVertexCount": 131,
+        "minEdgeLengthMm": 0.7634009247124851,
+        "maxEdgeLengthMm": 20.53776998687917,
+        "minTriangleAreaMm2": 2.8883515711519587,
+        "minTriangleAngleDegrees": 2.868228117436744
       }
     ],
     "stitches": [
@@ -218,8 +218,8 @@
         "bPieceId": "skirt-front",
         "dartTipPoint": null,
         "pairCount": 43,
-        "aLengthMm": 615.377464664318,
-        "bLengthMm": 615.377464664318,
+        "aLengthMm": 615.3778424927784,
+        "bLengthMm": 615.3778424927784,
         "easeMm": 0.0
       },
       {
@@ -273,32 +273,32 @@
     "garment": "skirt",
     "profile": "large24",
     "responseJson": "target/cloth-evidence\\skirt-large24-response.json",
-    "responseBytes": 1423800,
-    "nativeElapsedMs": 17.1779,
+    "responseBytes": 1367445,
+    "nativeElapsedMs": 19.495700000000003,
     "pieceCount": 2,
     "instanceCount": 4,
     "pieces": [
       {
         "pieceId": "skirt-back",
-        "vertexCount": 1244,
-        "triangleCount": 2249,
-        "boundaryVertexCount": 237,
-        "featureVertexCount": 152,
-        "minEdgeLengthMm": 0.7571158656036305,
+        "vertexCount": 1177,
+        "triangleCount": 2182,
+        "boundaryVertexCount": 170,
+        "featureVertexCount": 169,
+        "minEdgeLengthMm": 2.136723202799203,
         "maxEdgeLengthMm": 20.89113094229988,
-        "minTriangleAreaMm2": 2.6596579215775265,
-        "minTriangleAngleDegrees": 3.0503797267020203
+        "minTriangleAreaMm2": 10.683616013996016,
+        "minTriangleAngleDegrees": 9.210775506363252
       },
       {
         "pieceId": "skirt-front",
-        "vertexCount": 1274,
-        "triangleCount": 2331,
-        "boundaryVertexCount": 215,
-        "featureVertexCount": 130,
-        "minEdgeLengthMm": 0.7571158656036446,
-        "maxEdgeLengthMm": 20.73194773369833,
-        "minTriangleAreaMm2": 3.387011505196451,
-        "minTriangleAngleDegrees": 2.659446465108001
+        "vertexCount": 1208,
+        "triangleCount": 2265,
+        "boundaryVertexCount": 149,
+        "featureVertexCount": 148,
+        "minEdgeLengthMm": 2.136723202799203,
+        "maxEdgeLengthMm": 20.731950833315636,
+        "minTriangleAreaMm2": 8.012712010497012,
+        "minTriangleAngleDegrees": 8.461432828964698
       }
     ],
     "stitches": [
@@ -308,8 +308,8 @@
         "bPieceId": "skirt-front",
         "dartTipPoint": null,
         "pairCount": 44,
-        "aLengthMm": 633.6339199722496,
-        "bLengthMm": 633.6339199722496,
+        "aLengthMm": 633.6341074918382,
+        "bLengthMm": 633.6341074918382,
         "easeMm": 0.0
       },
       {

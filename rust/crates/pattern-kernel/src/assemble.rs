@@ -141,7 +141,11 @@ fn edge_point_names(definition: &PatternDefinition, edge: &EdgeRef) -> KernelRes
     }
 }
 
-fn edge_has_role(definition: &PatternDefinition, edge: &EdgeRef, role: &str) -> KernelResult<bool> {
+pub(crate) fn edge_has_role(
+    definition: &PatternDefinition,
+    edge: &EdgeRef,
+    role: &str,
+) -> KernelResult<bool> {
     let entity_has_role = match edge {
         EdgeRef::Segment { segment } => definition
             .segments
