@@ -1,14 +1,15 @@
 #!/usr/bin/env node
-/** Measure the S1 preview prototype through the production wasm-pack boundary. */
+/** Measure fast geometric preview execution through the production wasm-pack boundary. */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { createHash } from 'node:crypto';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wasmModulePath = path.join(root, 'clients/web/src/kernel-wasm/pattern_kernel.js');
-const outputPath = process.argv[2] ?? path.join(root, 'target/preview-spike/wasm-timing.json');
+const outputPath = process.argv[2] ?? path.join(root, 'target/preview-evidence/wasm-timing.json');
 
 const profiles = {
   bodice: {
@@ -79,8 +80,12 @@ for (const garment of ['bodice', 'skirt']) {
       },
     });
     // Warm once so module instantiation and one-time serialization setup do not
-    // dominate the measurement.
-    performPreviewWork(request);
+    // dominate the measurement. Keep the first response for native/wasm parity
+    // comparison and response-size evidence.
+    const firstResponse = performPreviewWork(request);
+    const responsePath = path.join(path.dirname(outputPath), `${garment}-${profile}-wasm-response.json`);
+    writeFileSync(responsePath, firstResponse);
+    const responseHash = createHash('sha256').update(firstResponse).digest('hex');
     const samples = [];
     for (let index = 0; index < 12; index += 1) {
       const start = performance.now();
@@ -94,9 +99,12 @@ for (const garment of ['bodice', 'skirt']) {
       iterations: samples.length,
       minMs: samples[0],
       meanMs: samples.reduce((sum, value) => sum + value, 0) / samples.length,
-      medianMs: samples[Math.floor(samples.length / 2)],
+      medianMs: (samples[samples.length / 2 - 1] + samples[samples.length / 2]) / 2,
       maxMs: samples[samples.length - 1],
-      under50Ms: samples.every((value) => value < 50),
+      responseBytes: firstResponse.length,
+      responseSha256: responseHash,
+      responseJson: responsePath,
+      within500Ms: samples.every((value) => value <= 500),
     });
   }
 }

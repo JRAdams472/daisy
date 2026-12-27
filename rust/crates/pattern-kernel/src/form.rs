@@ -2,8 +2,10 @@ use crate::error::{KernelError, KernelResult};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
+use ts_rs::TS;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Vec3 {
     pub x: f64,
     pub y: f64,
@@ -23,7 +25,8 @@ pub fn dist3(a: Vec3, b: Vec3) -> f64 {
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Mesh {
     pub vertices: Vec<Vec3>,
     pub triangles: Vec<[usize; 3]>,
@@ -58,6 +61,31 @@ fn measurement(parameters: &BTreeMap<String, f64>, name: &str, fallback: f64) ->
 /// Builds the prototype measurement-driven form. Vertical coordinates are millimetres
 /// above the waist (positive upwards), matching the wrapping stage.
 pub fn dress_form_from_measurements(parameters: &BTreeMap<String, f64>) -> KernelResult<DressForm> {
+    const MAX_FORM_MEASUREMENT_MM: f64 = 5_000.0;
+    for name in [
+        "waist",
+        "hip",
+        "bust",
+        "neckSize",
+        "hipDepth",
+        "backWaistLength",
+        "armscyeDepth",
+        "skirtLength",
+    ] {
+        if let Some(value) = parameters.get(name).copied() {
+            if !value.is_finite() {
+                return Err(KernelError::validation(format!(
+                    "Dress-form measurement {name} must be finite"
+                )));
+            }
+            if value <= 0.0 || value > MAX_FORM_MEASUREMENT_MM {
+                return Err(KernelError::validation(format!(
+                    "Dress-form measurement {name} must be within 1..={MAX_FORM_MEASUREMENT_MM} mm"
+                )));
+            }
+        }
+    }
+
     let waist = measurement(parameters, "waist", 700.0);
     let hip = measurement(parameters, "hip", waist * 1.35);
     let bust = measurement(parameters, "bust", hip);
@@ -73,15 +101,26 @@ pub fn dress_form_from_measurements(parameters: &BTreeMap<String, f64>) -> Kerne
         .abs()
         .max(hip_depth + 20.0);
 
-    if !(waist.is_finite() && hip.is_finite() && bust.is_finite() && neck.is_finite()) {
-        return Err(KernelError::validation(
-            "Dress-form measurements must be finite",
-        ));
-    }
-    if waist <= 0.0 || hip <= 0.0 || bust <= 0.0 || neck <= 0.0 {
-        return Err(KernelError::validation(
-            "Dress-form circumferences must be positive",
-        ));
+    for (name, value) in [
+        ("waist", waist),
+        ("hip", hip),
+        ("bust", bust),
+        ("neckSize", neck),
+        ("hipDepth", hip_depth),
+        ("backWaistLength", back_waist_length),
+        ("armscyeDepth", armscye_depth),
+        ("skirtLength", lower_length),
+    ] {
+        if !value.is_finite() {
+            return Err(KernelError::validation(format!(
+                "Dress-form measurement {name} must be finite"
+            )));
+        }
+        if value <= 0.0 || value > MAX_FORM_MEASUREMENT_MM {
+            return Err(KernelError::validation(format!(
+                "Dress-form measurement {name} must be within 1..={MAX_FORM_MEASUREMENT_MM} mm"
+            )));
+        }
     }
 
     let bust_z = (back_waist_length - armscye_depth).max(back_waist_length * 0.35);
@@ -179,9 +218,9 @@ impl DressForm {
     }
 
     pub fn mesh(&self, ring_steps: usize) -> KernelResult<Mesh> {
-        if ring_steps < 8 {
+        if !(8..=256).contains(&ring_steps) {
             return Err(KernelError::validation(
-                "Dress-form meshes require at least 8 ring steps",
+                "Dress-form meshes require 8..=256 ring steps",
             ));
         }
         let mut vertices = Vec::new();
@@ -335,6 +374,13 @@ mod tests {
         let (rx, ry) = ellipse_radii(circumference, 1.0);
         assert!((rx - ry).abs() < 1e-9);
         assert!((2.0 * PI * rx - circumference).abs() < 0.5);
+    }
+
+    #[test]
+    fn direct_negative_measurements_are_validation_errors() {
+        let mut parameters = BTreeMap::new();
+        parameters.insert("hipDepth".to_string(), -1.0);
+        assert!(dress_form_from_measurements(&parameters).is_err());
     }
 
     #[test]

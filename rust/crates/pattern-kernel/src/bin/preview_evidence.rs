@@ -1,4 +1,4 @@
-use pattern_kernel::api::{perform_preview_work, PreviewWorkRequest};
+use pattern_kernel::api::{perform_preview_work_json, PreviewWorkRequest, PreviewWorkResponse};
 use pattern_kernel::evaluate::EvaluationOptions;
 use pattern_kernel::wrap::preview_to_obj;
 use pattern_schema::PatternDefinition;
@@ -26,6 +26,8 @@ struct CaseSummary {
     profile: String,
     json: String,
     obj: String,
+    response_json: String,
+    response_bytes: usize,
     native_elapsed_ms: f64,
     piece_count: usize,
     triangle_count: usize,
@@ -103,7 +105,7 @@ fn profile_measurements(garment: &str, profile: &str) -> BTreeMap<String, f64> {
                 .map(|(name, value)| (name.to_string(), value)),
             );
         }
-        _ => unreachable!("unknown prototype garment/profile"),
+        _ => unreachable!("unknown preview garment/profile"),
     }
     values
 }
@@ -119,7 +121,7 @@ fn write_text(path: &Path, content: &str) -> Result<(), Box<dyn Error>> {
 fn main() -> Result<(), Box<dyn Error>> {
     let output = std::env::args()
         .nth(1)
-        .unwrap_or_else(|| "target/preview-spike".to_string());
+        .unwrap_or_else(|| "target/preview-evidence".to_string());
     let output = Path::new(&output);
     fs::create_dir_all(output)?;
 
@@ -128,24 +130,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         let source = fs::read_to_string(format!("data/patterns/{garment}.json"))?;
         let pattern: PatternDefinition = serde_json::from_str(&source)?;
         for profile in ["size12", "large24"] {
-            let started = Instant::now();
-            let response = perform_preview_work(PreviewWorkRequest {
+            let request = PreviewWorkRequest {
                 pattern: pattern.clone(),
                 evaluation: EvaluationOptions {
                     overrides: profile_measurements(garment, profile),
                     ..EvaluationOptions::default()
                 },
                 preview: Default::default(),
-            })?;
+            };
+            let request_json = serde_json::to_string(&request)?;
+            let started = Instant::now();
+            let response_json = perform_preview_work_json(&request_json)
+                .map_err(|error| format!("{garment}/{profile} preview failed: {error}"))?;
             let native_elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+            let response: PreviewWorkResponse = serde_json::from_str(&response_json)?;
             let stem = format!("{garment}-{profile}");
             let json_path = output.join(format!("{stem}.json"));
             let obj_path = output.join(format!("{stem}.obj"));
+            let response_json_path = output.join(format!("{stem}-response.json"));
             write_text(
                 &json_path,
                 &serde_json::to_string_pretty(&response.preview)?,
             )?;
             write_text(&obj_path, &preview_to_obj(&response.preview))?;
+            write_text(&response_json_path, &response_json)?;
             let triangle_count = response
                 .preview
                 .pieces
@@ -157,6 +165,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 profile: profile.to_string(),
                 json: json_path.display().to_string(),
                 obj: obj_path.display().to_string(),
+                response_json: response_json_path.display().to_string(),
+                response_bytes: response_json.len(),
                 native_elapsed_ms,
                 piece_count: response.preview.pieces.len(),
                 triangle_count,

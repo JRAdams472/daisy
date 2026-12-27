@@ -10,9 +10,11 @@ use crate::geometry::Vec2;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use ts_rs::TS;
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PreviewOptions {
     pub grid_rows: usize,
     pub grid_columns: usize,
@@ -35,15 +37,50 @@ impl Default for PreviewOptions {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+impl PreviewOptions {
+    pub fn validate(self) -> KernelResult<()> {
+        if !(2..=64).contains(&self.grid_rows) || !(2..=64).contains(&self.grid_columns) {
+            return Err(KernelError::validation(
+                "Preview grids require 2..=64 rows and columns",
+            ));
+        }
+        if !(2..=256).contains(&self.seam_samples) {
+            return Err(KernelError::validation(
+                "Preview seam sampling requires 2..=256 samples",
+            ));
+        }
+        if !(8..=2048).contains(&self.section_steps) {
+            return Err(KernelError::validation(
+                "Preview form sections require 8..=2048 arc steps",
+            ));
+        }
+        if !(8..=256).contains(&self.form_ring_steps) {
+            return Err(KernelError::validation(
+                "Preview form meshes require 8..=256 ring steps",
+            ));
+        }
+        if !self.shoulder_alignment_radius_mm.is_finite()
+            || !(1.0..=500.0).contains(&self.shoulder_alignment_radius_mm)
+        {
+            return Err(KernelError::validation(
+                "Shoulder alignment radius must be finite and within 1..=500 mm",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum PreviewSide {
     Right,
     Left,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PieceParameterization {
     pub source_piece_id: String,
     pub rows: usize,
@@ -56,8 +93,9 @@ pub struct PieceParameterization {
     pub row_widths_mm: Vec<f64>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PreviewPieceMesh {
     pub piece_id: String,
     pub instance_id: String,
@@ -68,16 +106,18 @@ pub struct PreviewPieceMesh {
     pub seam_vertex_indices: BTreeMap<String, Vec<usize>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct SeamCorrespondence {
     pub back_vertex: usize,
     pub front_vertex: usize,
     pub distance_mm: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct MatedSeam {
     pub kind: SeamKind,
     pub side: PreviewSide,
@@ -88,14 +128,16 @@ pub struct MatedSeam {
     pub max_distance_mm: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct GarmentTopology {
     pub mated_seams: Vec<MatedSeam>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct WidthModelSample {
     pub source_y_mm: f64,
     pub z_mm: f64,
@@ -110,8 +152,9 @@ pub struct WidthModelSample {
     pub shell_scale: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct ShoulderAlignmentDiagnostics {
     pub side: PreviewSide,
     pub radius_mm: f64,
@@ -121,16 +164,54 @@ pub struct ShoulderAlignmentDiagnostics {
     pub front_max_displacement_mm: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export)]
+pub enum PreviewMode {
+    FastGeometric,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PreviewContractDiagnostics {
+    pub mode: PreviewMode,
+    pub canonical_units: String,
+    pub approximate_fit_visualization: bool,
+    pub cloth_simulation: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SeamConstraintDiagnostics {
+    pub kind: SeamKind,
+    pub side: PreviewSide,
+    pub sample_count: usize,
+    pub pre_constraint_mean_distance_mm: f64,
+    pub pre_constraint_max_distance_mm: f64,
+    pub post_constraint_mean_distance_mm: f64,
+    pub post_constraint_max_distance_mm: f64,
+    pub back_mean_correction_mm: f64,
+    pub back_max_correction_mm: f64,
+    pub front_mean_correction_mm: f64,
+    pub front_max_correction_mm: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PreviewDiagnostics {
+    pub contract: PreviewContractDiagnostics,
     pub width_samples: Vec<WidthModelSample>,
     pub piece_triangle_counts: BTreeMap<String, usize>,
     pub shoulder_alignment: Vec<ShoulderAlignmentDiagnostics>,
+    pub seam_constraints: Vec<SeamConstraintDiagnostics>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct GarmentPreview {
     pub form: Mesh,
     pub pieces: Vec<PreviewPieceMesh>,
@@ -390,17 +471,15 @@ fn wrap_uv_with_shoulder_alignment(
     )
 }
 
-fn shoulder_positions(
+fn seam_positions(
     piece: &PieceAssembly,
+    kind: SeamKind,
     side: PreviewSide,
     options: PreviewOptions,
     context: &WrapContext<'_>,
+    alignment: Option<&ShoulderAlignment>,
 ) -> KernelResult<Option<Vec<Vec3>>> {
-    let Some(span) = piece
-        .seam_spans
-        .iter()
-        .find(|span| span.kind == SeamKind::Shoulder)
-    else {
+    let Some(span) = piece.seam_spans.iter().find(|span| span.kind == kind) else {
         return Ok(None);
     };
     let samples = sample_polyline(&span.flat_polyline, options.seam_samples)?;
@@ -410,9 +489,20 @@ fn shoulder_positions(
             crate::geometry::sub(flat, piece.centre_point),
             piece.horizontal_axis,
         );
-        positions.push(wrap_uv(piece, u, flat.y, side, context));
+        positions.push(wrap_uv_with_shoulder_alignment(
+            piece, u, flat.y, side, context, alignment,
+        ));
     }
     Ok(Some(positions))
+}
+
+fn shoulder_positions(
+    piece: &PieceAssembly,
+    side: PreviewSide,
+    options: PreviewOptions,
+    context: &WrapContext<'_>,
+) -> KernelResult<Option<Vec<Vec3>>> {
+    seam_positions(piece, SeamKind::Shoulder, side, options, context, None)
 }
 
 fn displacement_field(
@@ -518,6 +608,112 @@ fn plan_shoulder_alignment(
     })
 }
 
+fn triangle_area_mm2(a: Vec3, b: Vec3, c: Vec3) -> f64 {
+    let ab = sub3(b, a);
+    let ac = sub3(c, a);
+    let cross = Vec3::new(
+        ab.y * ac.z - ab.z * ac.y,
+        ab.z * ac.x - ab.x * ac.z,
+        ab.x * ac.y - ab.y * ac.x,
+    );
+    0.5 * (cross.x * cross.x + cross.y * cross.y + cross.z * cross.z).sqrt()
+}
+
+fn validate_preview_mesh(mesh: &Mesh, instance_id: &str) -> KernelResult<()> {
+    for vertex in &mesh.vertices {
+        if !vertex.x.is_finite() || !vertex.y.is_finite() || !vertex.z.is_finite() {
+            return Err(KernelError::validation(format!(
+                "Preview mesh \"{instance_id}\" contains a non-finite vertex"
+            )));
+        }
+    }
+    for triangle in &mesh.triangles {
+        let [a, b, c] = *triangle;
+        if a >= mesh.vertices.len() || b >= mesh.vertices.len() || c >= mesh.vertices.len() {
+            return Err(KernelError::validation(format!(
+                "Preview mesh \"{instance_id}\" contains an out-of-range triangle index"
+            )));
+        }
+        if triangle_area_mm2(mesh.vertices[a], mesh.vertices[b], mesh.vertices[c]) <= 1e-9 {
+            return Err(KernelError::validation(format!(
+                "Preview mesh \"{instance_id}\" contains a zero-area triangle"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn mean_max(values: &[f64]) -> (f64, f64) {
+    if values.is_empty() {
+        return (0.0, 0.0);
+    }
+    (
+        values.iter().sum::<f64>() / values.len() as f64,
+        values.iter().copied().fold(0.0, f64::max),
+    )
+}
+
+fn seam_constraint_diagnostics(
+    assembly: &GarmentAssembly,
+    options: PreviewOptions,
+    context: &WrapContext<'_>,
+    alignment: &ShoulderAlignment,
+) -> KernelResult<Vec<SeamConstraintDiagnostics>> {
+    let back = &assembly.pieces[assembly.back_index];
+    let front = &assembly.pieces[assembly.front_index];
+    let mut result = Vec::new();
+    for side in [PreviewSide::Right, PreviewSide::Left] {
+        for kind in [SeamKind::SideSeam, SeamKind::Shoulder] {
+            let (Some(raw_back), Some(raw_front)) = (
+                seam_positions(back, kind, side, options, context, None)?,
+                seam_positions(front, kind, side, options, context, None)?,
+            ) else {
+                continue;
+            };
+            let (Some(final_back), Some(final_front)) = (
+                seam_positions(back, kind, side, options, context, Some(alignment))?,
+                seam_positions(front, kind, side, options, context, Some(alignment))?,
+            ) else {
+                continue;
+            };
+            if raw_back.len() != raw_front.len()
+                || final_back.len() != final_front.len()
+                || raw_back.len() != final_back.len()
+                || raw_back.is_empty()
+            {
+                continue;
+            }
+            let mut pre_distances = Vec::with_capacity(raw_back.len());
+            let mut post_distances = Vec::with_capacity(raw_back.len());
+            let mut back_corrections = Vec::with_capacity(raw_back.len());
+            let mut front_corrections = Vec::with_capacity(raw_back.len());
+            for index in 0..raw_back.len() {
+                pre_distances.push(dist3(raw_back[index], raw_front[index]));
+                post_distances.push(dist3(final_back[index], final_front[index]));
+                back_corrections.push(dist3(raw_back[index], final_back[index]));
+                front_corrections.push(dist3(raw_front[index], final_front[index]));
+            }
+            let (pre_mean, pre_max) = mean_max(&pre_distances);
+            let (post_mean, post_max) = mean_max(&post_distances);
+            let (back_mean, back_max) = mean_max(&back_corrections);
+            let (front_mean, front_max) = mean_max(&front_corrections);
+            result.push(SeamConstraintDiagnostics {
+                kind,
+                side,
+                sample_count: raw_back.len(),
+                pre_constraint_mean_distance_mm: pre_mean,
+                pre_constraint_max_distance_mm: pre_max,
+                post_constraint_mean_distance_mm: post_mean,
+                post_constraint_max_distance_mm: post_max,
+                back_mean_correction_mm: back_mean,
+                back_max_correction_mm: back_max,
+                front_mean_correction_mm: front_mean,
+                front_max_correction_mm: front_max,
+            });
+        }
+    }
+    Ok(result)
+}
 fn build_piece_instance(
     piece: &PieceAssembly,
     side: PreviewSide,
@@ -588,15 +784,18 @@ fn build_piece_instance(
         PreviewSide::Right => "right",
         PreviewSide::Left => "left",
     };
+    let instance_id = format!("{}-{side_name}", piece.piece_id);
+    let mesh = Mesh {
+        vertices,
+        triangles,
+    };
+    validate_preview_mesh(&mesh, &instance_id)?;
     Ok(PreviewPieceMesh {
         piece_id: piece.piece_id.clone(),
-        instance_id: format!("{}-{side_name}", piece.piece_id),
+        instance_id,
         side,
         region: piece.region,
-        mesh: Mesh {
-            vertices,
-            triangles,
-        },
+        mesh,
         parameterization: PieceParameterization {
             source_piece_id: piece.piece_id.clone(),
             rows,
@@ -718,6 +917,7 @@ pub fn wrap_garment(
     form: &DressForm,
     options: PreviewOptions,
 ) -> KernelResult<GarmentPreview> {
+    options.validate()?;
     let ease_ratio = reference_ease_ratio(assembly, form);
     let arc_lookup = half_section_lookup(form.depth_to_width_ratio, options.section_steps);
     let context = WrapContext {
@@ -741,6 +941,8 @@ pub fn wrap_garment(
         }
     }
     let topology = build_topology(&pieces);
+    let seam_constraints =
+        seam_constraint_diagnostics(assembly, options, &context, &shoulder_alignment)?;
     let piece_triangle_counts = pieces
         .iter()
         .map(|piece| (piece.instance_id.clone(), piece.mesh.triangles.len()))
@@ -750,15 +952,34 @@ pub fn wrap_garment(
         pieces,
         topology,
         diagnostics: PreviewDiagnostics {
+            contract: PreviewContractDiagnostics {
+                mode: PreviewMode::FastGeometric,
+                canonical_units: "mm".to_string(),
+                approximate_fit_visualization: true,
+                cloth_simulation: false,
+            },
             width_samples: width_diagnostics(assembly, form, 16, ease_ratio),
             piece_triangle_counts,
             shoulder_alignment: shoulder_alignment.diagnostics,
+            seam_constraints,
         },
     })
 }
 
+fn obj_object_name(raw: &str) -> String {
+    raw.chars()
+        .map(|character| {
+            if character.is_control() || character.is_whitespace() {
+                '_'
+            } else {
+                character
+            }
+        })
+        .collect()
+}
+
 pub fn preview_to_obj(preview: &GarmentPreview) -> String {
-    let mut output = String::from("# Daisy S1 prototype garment preview; units are millimetres\n");
+    let mut output = String::from("# Daisy geometric garment preview; units are millimetres\n");
     let mut offset = 1usize;
     output.push_str("o dress_form\n");
     for vertex in &preview.form.vertices {
@@ -777,7 +998,7 @@ pub fn preview_to_obj(preview: &GarmentPreview) -> String {
     }
     offset += preview.form.vertices.len();
     for piece in &preview.pieces {
-        output.push_str(&format!("o {}\n", piece.instance_id.replace(' ', "_")));
+        output.push_str(&format!("o {}\n", obj_object_name(&piece.instance_id)));
         for vertex in &piece.mesh.vertices {
             output.push_str(&format!(
                 "v {:.4} {:.4} {:.4}\n",
@@ -838,14 +1059,29 @@ mod tests {
                 mated_seams: vec![],
             },
             diagnostics: PreviewDiagnostics {
+                contract: PreviewContractDiagnostics {
+                    mode: PreviewMode::FastGeometric,
+                    canonical_units: "mm".to_string(),
+                    approximate_fit_visualization: true,
+                    cloth_simulation: false,
+                },
                 width_samples: vec![],
                 piece_triangle_counts: BTreeMap::new(),
                 shoulder_alignment: vec![],
+                seam_constraints: vec![],
             },
         };
         let obj = preview_to_obj(&preview);
         assert!(obj.contains("o dress_form"));
         assert!(obj.contains("o piece-right"));
         assert!(obj.contains("f 2 3 4"));
+    }
+
+    #[test]
+    fn obj_object_names_cannot_inject_additional_lines() {
+        assert_eq!(
+            obj_object_name("piece\nmalicious\tname"),
+            "piece_malicious_name"
+        );
     }
 }

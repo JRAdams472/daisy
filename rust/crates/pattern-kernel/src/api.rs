@@ -137,8 +137,9 @@ pub fn perform_kernel_work_json(request_json: &str) -> Result<String, String> {
         .map_err(|error| format!("failed to serialize kernel work response: {error}"))
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PreviewWorkRequest {
     pub pattern: PatternDefinition,
     #[serde(default)]
@@ -147,8 +148,9 @@ pub struct PreviewWorkRequest {
     pub preview: PreviewOptions,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct PreviewWorkResponse {
     pub evaluation: Evaluation,
     pub preview: GarmentPreview,
@@ -177,8 +179,16 @@ pub fn perform_preview_work_json(request_json: &str) -> Result<String, String> {
     let request = serde_json::from_str::<PreviewWorkRequest>(request_json)
         .map_err(|error| format!("invalid preview work request: {error}"))?;
     let response = perform_preview_work(request).map_err(|error| error.to_string())?;
-    serde_json::to_string(&response)
-        .map_err(|error| format!("failed to serialize preview work response: {error}"))
+    let response_json = serde_json::to_string(&response)
+        .map_err(|error| format!("failed to serialize preview work response: {error}"))?;
+    if response_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "preview work response is too large ({} bytes; maximum {} bytes)",
+            response_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    Ok(response_json)
 }
 
 #[cfg(target_arch = "wasm32")]

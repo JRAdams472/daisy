@@ -5,16 +5,19 @@ use crate::pieces::{piece_boundary_polygon, resolve_edge_path};
 use pattern_schema::{EdgeRef, PatternDefinition, Piece};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use ts_rs::TS;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum PieceRegion {
     Back,
     Front,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
+#[ts(export)]
 pub enum SeamKind {
     SideSeam,
     Shoulder,
@@ -40,6 +43,10 @@ pub struct SeamSpan {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DartIntake {
     pub tip_point: String,
+    pub fold_segment: String,
+    pub fold_midpoint: String,
+    pub fold_midpoint_u_mm: f64,
+    pub fold_midpoint_error_mm: f64,
     pub width_mm: f64,
     pub root_y_mm: f64,
     pub tip_y_mm: f64,
@@ -94,6 +101,7 @@ pub struct PieceAssembly {
     pub max_y_mm: f64,
     pub seam_spans: Vec<SeamSpan>,
     pub dart_intakes: Vec<DartIntake>,
+    pub has_armscye: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -278,7 +286,7 @@ impl PieceAssembly {
     /// Width of one half-piece from its centre line to the inferred side seam.
     /// Neck and armscye cutouts deliberately do not narrow this model: the
     /// width profile follows the side seam itself and is clamped beyond its
-    /// vertical endpoints, which is the projection assumption the spike tests.
+    /// vertical endpoints, which is the fast geometric projection assumption.
     pub fn raw_width_at_y(&self, y_mm: f64) -> f64 {
         if let Some(span) = self
             .seam_spans
@@ -384,10 +392,10 @@ impl PieceAssembly {
     /// Maps a flat crosswise coordinate into the sewn coordinate model. Dart
     /// intake is removed at the dart's actual crosswise location rather than
     /// smeared proportionally across the piece. Fabric inside the intake
-    /// interval collapses towards its inner root; fabric outside it shifts in
-    /// by the intake width. This is the projection approximation of closing a
-    /// dart, and it matters most for darts that intersect a seam boundary
-    /// such as the bodice shoulder dart.
+    /// interval compresses to a numerical width of at most 0.001 mm near its
+    /// inner root; fabric outside it shifts in by the intake width. The small
+    /// compression keeps the rectangular preview mesh non-degenerate while
+    /// remaining visually equivalent to a closed dart at millimetre scale.
     pub fn sewn_u_at(&self, u_mm: f64, y_mm: f64) -> f64 {
         let u_mm = u_mm.max(0.0);
         let mut spans = self
@@ -401,7 +409,10 @@ impl PieceAssembly {
         let mut removed_before = 0.0;
         for (inner, outer, width) in spans {
             if u_mm > inner && u_mm < outer {
-                return (inner - removed_before).clamp(0.0, sewn_width);
+                let closed_u = inner - removed_before;
+                let position = (u_mm - inner) / width;
+                let numerical_width = width.min(0.001);
+                return (closed_u + position * numerical_width).clamp(0.0, sewn_width);
             }
             if u_mm >= outer {
                 removed_before += width;
@@ -416,7 +427,7 @@ fn extract_darts(
     evaluation: &Evaluation,
     piece: &Piece,
     u_of: &dyn Fn(Vec2) -> f64,
-) -> Vec<DartIntake> {
+) -> KernelResult<Vec<DartIntake>> {
     // Intake legs are authored as independent segment references. Their stored
     // direction is not reliable metadata: canonical waist darts point root -> tip,
     // while one leg of the bodice shoulder dart is oriented tip -> root so the
@@ -425,35 +436,88 @@ fn extract_darts(
     // that endpoint as the tip.
     let mut by_endpoint = BTreeMap::<String, Vec<String>>::new();
     for segment_name in &piece.dart_intakes {
-        if let Some(segment) = definition.segments.get(segment_name) {
-            if segment.from == segment.to {
-                continue;
+        let segment =
+            definition
+                .segments
+                .get(segment_name)
+                .ok_or_else(|| KernelError::UnknownEntity {
+                    name: segment_name.clone(),
+                })?;
+        if segment.from == segment.to {
+            return Err(KernelError::validation(format!(
+                "Dart intake segment \"{segment_name}\" has identical endpoints"
+            )));
+        }
+        let (Some(from_pos), Some(to_pos)) = (
+            evaluation.points.get(&segment.from),
+            evaluation.points.get(&segment.to),
+        ) else {
+            return Err(KernelError::validation(format!(
+                "Dart intake segment \"{segment_name}\" references an unevaluated point"
+            )));
+        };
+        if dist(*from_pos, *to_pos) <= EPSILON {
+            return Err(KernelError::validation(format!(
+                "Dart intake segment \"{segment_name}\" is zero length"
+            )));
+        }
+        for (endpoint, other) in [(&segment.from, &segment.to), (&segment.to, &segment.from)] {
+            let connected = by_endpoint.entry(endpoint.clone()).or_default();
+            if !connected.contains(other) {
+                connected.push(other.clone());
             }
-            by_endpoint
-                .entry(segment.from.clone())
-                .or_default()
-                .push(segment.to.clone());
-            by_endpoint
-                .entry(segment.to.clone())
-                .or_default()
-                .push(segment.from.clone());
         }
     }
 
-    let mut darts = Vec::new();
-    for (tip, roots) in by_endpoint {
-        if roots.len() != 2 {
-            continue;
+    if piece.dart_intakes.len() % 2 != 0 {
+        return Err(KernelError::validation(format!(
+            "Piece \"{}\" has an odd number of dart intake legs",
+            piece.id
+        )));
+    }
+    for (endpoint, connected) in &by_endpoint {
+        if connected.len() > 2 {
+            return Err(KernelError::validation(format!(
+                "Dart intake endpoint \"{endpoint}\" is shared ambiguously by more than two legs"
+            )));
         }
+    }
+
+    let tips = by_endpoint
+        .iter()
+        .filter(|(_, connected)| connected.len() == 2)
+        .collect::<Vec<_>>();
+    if !piece.dart_intakes.is_empty() && tips.len() * 2 != piece.dart_intakes.len() {
+        return Err(KernelError::validation(format!(
+            "Piece \"{}\" has unpaired or conflicting dart intake legs",
+            piece.id
+        )));
+    }
+
+    let mut darts = Vec::new();
+    for (tip, roots) in tips {
         let root_a = roots[0].clone();
         let root_b = roots[1].clone();
         let (Some(root_a_pos), Some(root_b_pos), Some(tip_pos)) = (
             evaluation.points.get(&root_a),
             evaluation.points.get(&root_b),
-            evaluation.points.get(&tip),
+            evaluation.points.get(tip),
         ) else {
-            continue;
+            return Err(KernelError::validation(format!(
+                "Dart intake tip \"{tip}\" references an unevaluated point"
+            )));
         };
+        if !root_a_pos.x.is_finite()
+            || !root_a_pos.y.is_finite()
+            || !root_b_pos.x.is_finite()
+            || !root_b_pos.y.is_finite()
+            || !tip_pos.x.is_finite()
+            || !tip_pos.y.is_finite()
+        {
+            return Err(KernelError::validation(format!(
+                "Dart intake tip \"{tip}\" has non-finite geometry"
+            )));
+        }
         let root_a_u = u_of(*root_a_pos);
         let root_b_u = u_of(*root_b_pos);
         let (inner_root_u_mm, outer_root_u_mm) = if root_a_u <= root_b_u {
@@ -461,17 +525,157 @@ fn extract_darts(
         } else {
             (root_b_u, root_a_u)
         };
+        let width_mm = outer_root_u_mm - inner_root_u_mm;
+        if !width_mm.is_finite() || width_mm <= EPSILON {
+            return Err(KernelError::validation(format!(
+                "Dart intake tip \"{tip}\" has no positive crosswise width"
+            )));
+        }
+        let root_y_mm = (root_a_pos.y + root_b_pos.y) / 2.0;
+        if (tip_pos.y - root_y_mm).abs() <= EPSILON {
+            return Err(KernelError::validation(format!(
+                "Dart intake tip \"{tip}\" has no vertical extent"
+            )));
+        }
         darts.push(DartIntake {
-            tip_point: tip,
-            width_mm: outer_root_u_mm - inner_root_u_mm,
-            root_y_mm: (root_a_pos.y + root_b_pos.y) / 2.0,
+            tip_point: tip.clone(),
+            fold_segment: String::new(),
+            fold_midpoint: String::new(),
+            fold_midpoint_u_mm: 0.0,
+            fold_midpoint_error_mm: 0.0,
+            width_mm,
+            root_y_mm,
             tip_y_mm: tip_pos.y,
             inner_root_u_mm,
             outer_root_u_mm,
             tip_u_mm: u_of(*tip_pos),
         });
     }
-    darts
+
+    struct ParsedFold {
+        segment_name: String,
+        from: String,
+        to: String,
+        from_pos: Vec2,
+        to_pos: Vec2,
+    }
+
+    let mut folds = Vec::new();
+    for segment_name in &piece.dart_folds {
+        let segment =
+            definition
+                .segments
+                .get(segment_name)
+                .ok_or_else(|| KernelError::UnknownEntity {
+                    name: segment_name.clone(),
+                })?;
+        if segment.from == segment.to {
+            return Err(KernelError::validation(format!(
+                "Dart fold segment \"{segment_name}\" has identical endpoints"
+            )));
+        }
+        let (Some(from_pos), Some(to_pos)) = (
+            evaluation.points.get(&segment.from),
+            evaluation.points.get(&segment.to),
+        ) else {
+            return Err(KernelError::validation(format!(
+                "Dart fold segment \"{segment_name}\" references an unevaluated point"
+            )));
+        };
+        if dist(*from_pos, *to_pos) <= EPSILON {
+            return Err(KernelError::validation(format!(
+                "Dart fold segment \"{segment_name}\" is zero length"
+            )));
+        }
+        if !from_pos.x.is_finite()
+            || !from_pos.y.is_finite()
+            || !to_pos.x.is_finite()
+            || !to_pos.y.is_finite()
+        {
+            return Err(KernelError::validation(format!(
+                "Dart fold segment \"{segment_name}\" has non-finite geometry"
+            )));
+        }
+        folds.push(ParsedFold {
+            segment_name: segment_name.clone(),
+            from: segment.from.clone(),
+            to: segment.to.clone(),
+            from_pos: *from_pos,
+            to_pos: *to_pos,
+        });
+    }
+
+    if folds.len() != darts.len() {
+        return Err(KernelError::validation(format!(
+            "Piece \"{}\" has {} dart intake closures but {} dart folds",
+            piece.id,
+            darts.len(),
+            folds.len()
+        )));
+    }
+
+    let mut used_folds = vec![false; folds.len()];
+    for dart in &mut darts {
+        let matching = folds
+            .iter()
+            .enumerate()
+            .filter(|(_, fold)| (fold.from == dart.tip_point) != (fold.to == dart.tip_point))
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        if matching.len() != 1 {
+            return Err(KernelError::validation(format!(
+                "Dart intake tip \"{}\" requires exactly one connected dart fold",
+                dart.tip_point
+            )));
+        }
+        let fold_index = matching[0];
+        used_folds[fold_index] = true;
+        let fold = &folds[fold_index];
+        let (fold_midpoint, fold_pos) = if fold.from == dart.tip_point {
+            (&fold.to, fold.to_pos)
+        } else {
+            (&fold.from, fold.from_pos)
+        };
+        let fold_midpoint_u_mm = u_of(fold_pos);
+        let midpoint_u = (dart.inner_root_u_mm + dart.outer_root_u_mm) / 2.0;
+        let fold_midpoint_error_mm = (fold_midpoint_u_mm - midpoint_u).abs();
+        let midpoint_tolerance_mm = (dart.width_mm * 0.1).max(2.0);
+        if fold_midpoint_error_mm > midpoint_tolerance_mm {
+            return Err(KernelError::validation(format!(
+                "Dart fold segment \"{}\" does not terminate near the intake midpoint",
+                fold.segment_name
+            )));
+        }
+        dart.fold_segment = fold.segment_name.clone();
+        dart.fold_midpoint = fold_midpoint.clone();
+        dart.fold_midpoint_u_mm = fold_midpoint_u_mm;
+        dart.fold_midpoint_error_mm = fold_midpoint_error_mm;
+    }
+    if used_folds.iter().any(|used| !used) {
+        return Err(KernelError::validation(format!(
+            "Piece \"{}\" has unpaired dart folds",
+            piece.id
+        )));
+    }
+
+    for (index, dart) in darts.iter().enumerate() {
+        for other in darts.iter().skip(index + 1) {
+            let dart_min_y = dart.root_y_mm.min(dart.tip_y_mm);
+            let dart_max_y = dart.root_y_mm.max(dart.tip_y_mm);
+            let other_min_y = other.root_y_mm.min(other.tip_y_mm);
+            let other_max_y = other.root_y_mm.max(other.tip_y_mm);
+            let vertical_overlap = dart_max_y.min(other_max_y) - dart_min_y.max(other_min_y);
+            let horizontal_overlap = dart.outer_root_u_mm.min(other.outer_root_u_mm)
+                - dart.inner_root_u_mm.max(other.inner_root_u_mm);
+            if vertical_overlap > EPSILON && horizontal_overlap > EPSILON {
+                return Err(KernelError::validation(format!(
+                    "Piece \"{}\" has overlapping dart intake regions",
+                    piece.id
+                )));
+            }
+        }
+    }
+    Ok(darts)
 }
 
 fn extract_seam_spans(
@@ -575,7 +779,14 @@ pub fn assemble_garment(
         y_values.sort_by(f64::total_cmp);
         let min_y_mm = y_values.first().copied().unwrap_or(0.0);
         let max_y_mm = y_values.last().copied().unwrap_or(min_y_mm);
-        let dart_intakes = extract_darts(definition, evaluation, piece, &u_of);
+        let dart_intakes = extract_darts(definition, evaluation, piece, &u_of)?;
+        let mut has_armscye = false;
+        for boundary_edge in &piece.boundary {
+            if edge_has_role(definition, &boundary_edge.edge, "armscye")? {
+                has_armscye = true;
+                break;
+            }
+        }
         let mut seam_spans = Vec::new();
         for kind in [SeamKind::SideSeam, SeamKind::Shoulder] {
             if let Some(span) = extract_seam_spans(definition, evaluation, piece, kind, &u_of)? {
@@ -595,9 +806,23 @@ pub fn assemble_garment(
             max_y_mm,
             seam_spans,
             dart_intakes,
+            has_armscye,
         });
     }
 
+    let back_count = pieces
+        .iter()
+        .filter(|piece| piece.region == PieceRegion::Back)
+        .count();
+    let front_count = pieces
+        .iter()
+        .filter(|piece| piece.region == PieceRegion::Front)
+        .count();
+    if back_count > 1 || front_count > 1 {
+        return Err(KernelError::validation(
+            "Preview assembly is ambiguous: multiple pieces carry centre-back or centre-front roles",
+        ));
+    }
     let back_index = pieces
         .iter()
         .position(|piece| piece.region == PieceRegion::Back)
@@ -606,6 +831,28 @@ pub fn assemble_garment(
         .iter()
         .position(|piece| piece.region == PieceRegion::Front)
         .ok_or_else(|| KernelError::validation("No front piece with centre-front role found"))?;
+    let requires_shoulder = pieces.iter().any(|piece| {
+        piece.has_armscye
+            || piece
+                .seam_spans
+                .iter()
+                .any(|span| span.kind == SeamKind::Shoulder)
+    });
+    if requires_shoulder {
+        for index in [back_index, front_index] {
+            let piece = &pieces[index];
+            if !piece
+                .seam_spans
+                .iter()
+                .any(|span| span.kind == SeamKind::Shoulder)
+            {
+                return Err(KernelError::validation(format!(
+                    "Torso piece \"{}\" is missing a usable shoulder seam role",
+                    piece.piece_id
+                )));
+            }
+        }
+    }
     Ok(GarmentAssembly {
         pieces,
         back_index,

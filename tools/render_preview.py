@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline orthographic renderer for the S1 3D-preview spike artifacts.
+"""Offline orthographic renderer for N7 geometric-preview artifacts.
 
 This is evidence tooling, not product rendering code. It reads the kernel's JSON
 mesh artifact and writes one PNG per garment/profile with front, side, and back
@@ -133,7 +133,7 @@ def render_file(json_path: Path, output_dir: Path) -> Path:
         font = ImageFont.truetype("arial.ttf", 20)
     except Exception:
         font = ImageFont.load_default()
-    draw.text((14, panel_h + 10), f"Daisy S1 prototype preview — {title} — synthetic standard measurements, units mm", fill=(45, 45, 45), font=font)
+    draw.text((14, panel_h + 10), f"Daisy fast geometric preview - {title} - synthetic standard measurements, units mm", fill=(45, 45, 45), font=font)
     output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f"{json_path.stem}.png"
     image.save(output)
@@ -142,12 +142,12 @@ def render_file(json_path: Path, output_dir: Path) -> Path:
 
 def main():
     if len(sys.argv) != 3:
-        raise SystemExit("usage: render_preview_spike.py <artifact-dir> <image-output-dir>")
+        raise SystemExit("usage: render_preview.py <artifact-dir> <image-output-dir>")
     artifact_dir = Path(sys.argv[1])
     output_dir = Path(sys.argv[2])
     outputs = []
     for json_path in sorted(artifact_dir.glob("*.json")):
-        if json_path.name in {"summary.json", "wasm-timing.json"}:
+        if not json_path.name.startswith(("bodice-", "skirt-")) or json_path.name.endswith("-response.json"):
             continue
         outputs.append(render_file(json_path, output_dir))
     for output in outputs:

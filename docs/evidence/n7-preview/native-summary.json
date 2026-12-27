@@ -1,0 +1,138 @@
+[
+  {
+    "garment": "bodice",
+    "profile": "size12",
+    "json": "target/preview-evidence\\bodice-size12.json",
+    "obj": "target/preview-evidence\\bodice-size12.obj",
+    "responseJson": "target/preview-evidence\\bodice-size12-response.json",
+    "responseBytes": 453584,
+    "nativeElapsedMs": 6.4036,
+    "pieceCount": 4,
+    "triangleCount": 7208,
+    "seams": [
+      {
+        "kind": "SideSeam",
+        "side": "Right",
+        "meanDistanceMm": 1.4227519181294232e-14,
+        "maxDistanceMm": 4.019436694230464e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "Shoulder",
+        "side": "Right",
+        "meanDistanceMm": 4.343537266040272e-15,
+        "maxDistanceMm": 1.464821375527116e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "SideSeam",
+        "side": "Left",
+        "meanDistanceMm": 1.4227519181294232e-14,
+        "maxDistanceMm": 4.019436694230464e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "Shoulder",
+        "side": "Left",
+        "meanDistanceMm": 4.343537266040272e-15,
+        "maxDistanceMm": 1.464821375527116e-14,
+        "correspondenceCount": 32
+      }
+    ]
+  },
+  {
+    "garment": "bodice",
+    "profile": "large24",
+    "json": "target/preview-evidence\\bodice-large24.json",
+    "obj": "target/preview-evidence\\bodice-large24.obj",
+    "responseJson": "target/preview-evidence\\bodice-large24-response.json",
+    "responseBytes": 453301,
+    "nativeElapsedMs": 6.0693,
+    "pieceCount": 4,
+    "triangleCount": 7012,
+    "seams": [
+      {
+        "kind": "SideSeam",
+        "side": "Right",
+        "meanDistanceMm": 1.638705510273291e-14,
+        "maxDistanceMm": 4.8322130328186026e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "Shoulder",
+        "side": "Right",
+        "meanDistanceMm": 5.9120077973820065e-15,
+        "maxDistanceMm": 5.1237965343830035e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "SideSeam",
+        "side": "Left",
+        "meanDistanceMm": 1.638705510273291e-14,
+        "maxDistanceMm": 4.8322130328186026e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "Shoulder",
+        "side": "Left",
+        "meanDistanceMm": 5.9120077973820065e-15,
+        "maxDistanceMm": 5.1237965343830035e-14,
+        "correspondenceCount": 32
+      }
+    ]
+  },
+  {
+    "garment": "skirt",
+    "profile": "size12",
+    "json": "target/preview-evidence\\skirt-size12.json",
+    "obj": "target/preview-evidence\\skirt-size12.obj",
+    "responseJson": "target/preview-evidence\\skirt-size12-response.json",
+    "responseBytes": 421349,
+    "nativeElapsedMs": 5.0911,
+    "pieceCount": 4,
+    "triangleCount": 8080,
+    "seams": [
+      {
+        "kind": "SideSeam",
+        "side": "Right",
+        "meanDistanceMm": 1.3823941226373968e-14,
+        "maxDistanceMm": 5.1979309348835776e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "SideSeam",
+        "side": "Left",
+        "meanDistanceMm": 1.3823941226373968e-14,
+        "maxDistanceMm": 5.1979309348835776e-14,
+        "correspondenceCount": 32
+      }
+    ]
+  },
+  {
+    "garment": "skirt",
+    "profile": "large24",
+    "json": "target/preview-evidence\\skirt-large24.json",
+    "obj": "target/preview-evidence\\skirt-large24.obj",
+    "responseJson": "target/preview-evidence\\skirt-large24-response.json",
+    "responseBytes": 419454,
+    "nativeElapsedMs": 5.079700000000001,
+    "pieceCount": 4,
+    "triangleCount": 8088,
+    "seams": [
+      {
+        "kind": "SideSeam",
+        "side": "Right",
+        "meanDistanceMm": 1.752316820059909e-14,
+        "maxDistanceMm": 8.316689495813723e-14,
+        "correspondenceCount": 32
+      },
+      {
+        "kind": "SideSeam",
+        "side": "Left",
+        "meanDistanceMm": 1.752316820059909e-14,
+        "maxDistanceMm": 8.316689495813723e-14,
+        "correspondenceCount": 32
+      }
+    ]
+  }
+]
