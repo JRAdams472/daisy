@@ -1,0 +1,57 @@
+{
+  "target": "wasm32/web release",
+  "results": [
+    {
+      "garment": "bodice",
+      "profile": "size12",
+      "iterations": 12,
+      "minMs": 29.118100000000013,
+      "meanMs": 37.899333333333324,
+      "medianMs": 39.53794999999998,
+      "maxMs": 42.98019999999997,
+      "responseBytes": 453492,
+      "responseSha256": "3ea4c60af4ea859548917975aa2f9968be740f2e76f4c9b2d80337f5d241b6e2",
+      "responseJson": "target\\preview-evidence\\bodice-size12-wasm-response.json",
+      "within500Ms": true
+    },
+    {
+      "garment": "bodice",
+      "profile": "large24",
+      "iterations": 12,
+      "minMs": 33.76189999999997,
+      "meanMs": 38.76477499999998,
+      "medianMs": 38.99124999999998,
+      "maxMs": 42.534599999999955,
+      "responseBytes": 453280,
+      "responseSha256": "27d23661fd0031dcd43b4ee2224dcda897e4c97875433ac870a4dd450cea0d7d",
+      "responseJson": "target\\preview-evidence\\bodice-large24-wasm-response.json",
+      "within500Ms": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "size12",
+      "iterations": 12,
+      "minMs": 24.761600000000044,
+      "meanMs": 30.435633333333346,
+      "medianMs": 31.02410000000009,
+      "maxMs": 33.79140000000007,
+      "responseBytes": 421311,
+      "responseSha256": "0481d42c083c3bc3497788a55b7174a5a55310673f9ac07e61c3de7858e1d063",
+      "responseJson": "target\\preview-evidence\\skirt-size12-wasm-response.json",
+      "within500Ms": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "large24",
+      "iterations": 12,
+      "minMs": 23.271399999999858,
+      "meanMs": 29.699741666666664,
+      "medianMs": 30.553099999999972,
+      "maxMs": 34.94080000000008,
+      "responseBytes": 419379,
+      "responseSha256": "3fd31ec85f876016ded11b81582022fd4aee9e0b837413bbae1d61528e592ff3",
+      "responseJson": "target\\preview-evidence\\skirt-large24-wasm-response.json",
+      "within500Ms": true
+    }
+  ]
+}

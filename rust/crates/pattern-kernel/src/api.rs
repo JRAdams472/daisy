@@ -6,6 +6,7 @@ use crate::print::{
     DEFAULT_OVERLAP_MM,
 };
 use crate::render::{render_expanded_pattern, RenderedPattern};
+use crate::wrap::{wrap_garment, GarmentPreview, PreviewOptions};
 use pattern_schema::PatternDefinition;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -136,6 +137,60 @@ pub fn perform_kernel_work_json(request_json: &str) -> Result<String, String> {
         .map_err(|error| format!("failed to serialize kernel work response: {error}"))
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PreviewWorkRequest {
+    pub pattern: PatternDefinition,
+    #[serde(default)]
+    pub evaluation: EvaluationOptions,
+    #[serde(default)]
+    pub preview: PreviewOptions,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PreviewWorkResponse {
+    pub evaluation: Evaluation,
+    pub preview: GarmentPreview,
+}
+
+pub fn perform_preview_work(request: PreviewWorkRequest) -> KernelResult<PreviewWorkResponse> {
+    let expanded = crate::ops::expand_pattern_ops(&request.pattern, &request.evaluation)?;
+    let evaluation = evaluate_pattern(&expanded, &request.evaluation)?;
+    let assembly = crate::assemble::assemble_garment(&expanded, &evaluation)?;
+    let form = crate::form::dress_form_from_measurements(&evaluation.parameters)?;
+    let preview = wrap_garment(&assembly, &form, request.preview)?;
+    Ok(PreviewWorkResponse {
+        evaluation,
+        preview,
+    })
+}
+
+pub fn perform_preview_work_json(request_json: &str) -> Result<String, String> {
+    if request_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "preview work request is too large ({} bytes; maximum {} bytes)",
+            request_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    let request = serde_json::from_str::<PreviewWorkRequest>(request_json)
+        .map_err(|error| format!("invalid preview work request: {error}"))?;
+    let response = perform_preview_work(request).map_err(|error| error.to_string())?;
+    let response_json = serde_json::to_string(&response)
+        .map_err(|error| format!("failed to serialize preview work response: {error}"))?;
+    if response_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "preview work response is too large ({} bytes; maximum {} bytes)",
+            response_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    Ok(response_json)
+}
+
 #[cfg(target_arch = "wasm32")]
 pub mod wasm {
     use wasm_bindgen::prelude::*;
@@ -143,6 +198,12 @@ pub mod wasm {
     #[wasm_bindgen(js_name = performKernelWork)]
     pub fn perform_kernel_work_wasm(request_json: &str) -> Result<String, JsValue> {
         crate::api::perform_kernel_work_json(request_json)
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
+    #[wasm_bindgen(js_name = performPreviewWork)]
+    pub fn perform_preview_work_wasm(request_json: &str) -> Result<String, JsValue> {
+        crate::api::perform_preview_work_json(request_json)
             .map_err(|error| JsValue::from_str(&error))
     }
 

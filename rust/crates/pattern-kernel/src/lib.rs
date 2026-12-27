@@ -1,12 +1,15 @@
 pub mod api;
+pub mod assemble;
 pub mod error;
 pub mod evaluate;
 pub mod expr;
+pub mod form;
 pub mod geometry;
 pub mod ops;
 pub mod pieces;
 pub mod print;
 pub mod render;
+pub mod wrap;
 
 pub fn schema_version() -> u32 {
     1
