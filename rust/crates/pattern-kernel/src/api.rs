@@ -191,6 +191,71 @@ pub fn perform_preview_work_json(request_json: &str) -> Result<String, String> {
     Ok(response_json)
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ClothWorkRequest {
+    pub pattern: PatternDefinition,
+    #[serde(default)]
+    pub evaluation: EvaluationOptions,
+    #[serde(default)]
+    pub cloth: crate::cloth::ClothMeshOptions,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ClothWorkResponse {
+    pub evaluation: Evaluation,
+    pub artifact: crate::cloth::GarmentClothArtifact,
+    pub diagnostics: crate::cloth::ClothDiagnostics,
+}
+
+pub fn perform_cloth_work(request: ClothWorkRequest) -> KernelResult<ClothWorkResponse> {
+    let expanded = crate::ops::expand_pattern_ops(&request.pattern, &request.evaluation)?;
+    let evaluation = evaluate_pattern(&expanded, &request.evaluation)?;
+    let form = crate::form::dress_form_from_measurements(&evaluation.parameters)?;
+    let result =
+        crate::cloth::generate_cloth_garment(&expanded, &evaluation, &form, request.cloth)?;
+    let artifact_json_bytes = serde_json::to_string(&result.artifact)
+        .map_err(|error| {
+            crate::error::KernelError::evaluation(format!(
+                "failed to serialize cloth artifact: {error}"
+            ))
+        })?
+        .len();
+    let mut diagnostics = result.diagnostics;
+    diagnostics.artifact_json_bytes = artifact_json_bytes;
+    Ok(ClothWorkResponse {
+        evaluation,
+        artifact: result.artifact,
+        diagnostics,
+    })
+}
+
+pub fn perform_cloth_work_json(request_json: &str) -> Result<String, String> {
+    if request_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "cloth work request is too large ({} bytes; maximum {} bytes)",
+            request_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    let request = serde_json::from_str::<ClothWorkRequest>(request_json)
+        .map_err(|error| format!("invalid cloth work request: {error}"))?;
+    let response = perform_cloth_work(request).map_err(|error| error.to_string())?;
+    let response_json = serde_json::to_string(&response)
+        .map_err(|error| format!("failed to serialize cloth work response: {error}"))?;
+    if response_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "cloth work response is too large ({} bytes; maximum {} bytes)",
+            response_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    Ok(response_json)
+}
+
 #[cfg(target_arch = "wasm32")]
 pub mod wasm {
     use wasm_bindgen::prelude::*;
@@ -205,6 +270,11 @@ pub mod wasm {
     pub fn perform_preview_work_wasm(request_json: &str) -> Result<String, JsValue> {
         crate::api::perform_preview_work_json(request_json)
             .map_err(|error| JsValue::from_str(&error))
+    }
+
+    #[wasm_bindgen(js_name = performClothWork)]
+    pub fn perform_cloth_work_wasm(request_json: &str) -> Result<String, JsValue> {
+        crate::api::perform_cloth_work_json(request_json).map_err(|error| JsValue::from_str(&error))
     }
 
     #[wasm_bindgen(js_name = schemaVersion)]

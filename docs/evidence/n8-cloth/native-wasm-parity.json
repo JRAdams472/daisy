@@ -1,0 +1,49 @@
+{
+  "toleranceMm": 0.000001,
+  "excludedDiagnosticPaths": [
+    "diagnostics.artifactJsonBytes"
+  ],
+  "withinTolerance": true,
+  "results": [
+    {
+      "garment": "bodice",
+      "profile": "size12",
+      "toleranceMm": 0.000001,
+      "numericComparisons": 50209,
+      "maxNumericDelta": 3.197442310920451e-14,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "garment": "bodice",
+      "profile": "large24",
+      "toleranceMm": 0.000001,
+      "numericComparisons": 71247,
+      "maxNumericDelta": 3.552713678800501e-15,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "size12",
+      "toleranceMm": 0.000001,
+      "numericComparisons": 54383,
+      "maxNumericDelta": 3.552713678800501e-15,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "large24",
+      "toleranceMm": 0.000001,
+      "numericComparisons": 76176,
+      "maxNumericDelta": 1.4210854715202004e-14,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    }
+  ]
+}

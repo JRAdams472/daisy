@@ -398,3 +398,136 @@ mod tests {
         assert!(side.0 > rx * 0.8);
     }
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export)]
+pub enum FormSurfaceRelation {
+    Inside,
+    OnSurface,
+    Outside,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FormCollisionResult {
+    pub point: Vec3,
+    pub relation: FormSurfaceRelation,
+    /// Positive outside the solid form, negative inside it, and approximately
+    /// zero on the surface. The value is a continuous millimetre clearance
+    /// measure for the interpolated elliptical torso. Along sloped portions it
+    /// is a ray-based clearance approximation rather than an exact Euclidean
+    /// signed distance; the sign and zero level set are exact for the model.
+    pub clearance_mm: f64,
+    pub z_min_mm: f64,
+    pub z_max_mm: f64,
+}
+
+impl DressForm {
+    pub fn z_range(&self) -> Option<(f64, f64)> {
+        let first = self.levels.first()?;
+        let last = self.levels.last()?;
+        Some((first.z_mm, last.z_mm))
+    }
+
+    /// Deterministic solid-form collision query for the measurement-driven
+    /// torso. The torso is modelled as horizontally interpolated elliptical
+    /// sections with flat elliptical caps at its lowest and highest levels.
+    /// The zero level set is continuous and exact for that model. Clearance
+    /// magnitude is ray-based horizontally; it is intentionally documented as
+    /// an approximate clearance rather than a mathematically exact Euclidean
+    /// SDF on sloped torso portions.
+    pub fn collision_query(&self, point: Vec3) -> KernelResult<FormCollisionResult> {
+        if !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite() {
+            return Err(KernelError::validation(
+                "Dress-form collision query point must be finite",
+            ));
+        }
+        if self.levels.len() < 2 {
+            return Err(KernelError::validation(
+                "Dress-form collision levels require positive vertical extent",
+            ));
+        }
+        if !self.depth_to_width_ratio.is_finite() || self.depth_to_width_ratio <= 0.0 {
+            return Err(KernelError::validation(
+                "Dress-form collision depth-to-width ratio must be finite and positive",
+            ));
+        }
+        for level in &self.levels {
+            if !level.z_mm.is_finite()
+                || !level.circumference_mm.is_finite()
+                || level.circumference_mm <= 0.0
+            {
+                return Err(KernelError::validation(
+                    "Dress-form collision levels must be finite with positive circumferences",
+                ));
+            }
+        }
+        if self
+            .levels
+            .windows(2)
+            .any(|pair| pair[1].z_mm <= pair[0].z_mm)
+        {
+            return Err(KernelError::validation(
+                "Dress-form collision levels must be strictly ordered by z",
+            ));
+        }
+        let (z_min, z_max) = self
+            .z_range()
+            .ok_or_else(|| KernelError::validation("Dress form requires collision levels"))?;
+        if z_max - z_min <= 1e-9 {
+            return Err(KernelError::validation(
+                "Dress-form collision levels require positive vertical extent",
+            ));
+        }
+
+        let section = self.section_at_z(point.z.clamp(z_min, z_max));
+        let rx = section.radius_x_mm.max(1e-9);
+        let ry = section.radius_y_mm.max(1e-9);
+        let normalized = ((point.x / rx).powi(2) + (point.y / ry).powi(2)).sqrt();
+        let radial = point.x.hypot(point.y);
+        let horizontal = if normalized <= 1e-12 {
+            -rx.min(ry)
+        } else {
+            // Distance to the ellipse along the ray through the point. For the
+            // moderate depth/width ratios used by the form this is continuous,
+            // stable at the centre, and close to perpendicular clearance.
+            radial * (normalized - 1.0) / normalized
+        };
+
+        let vertical = if point.z < z_min {
+            z_min - point.z
+        } else if point.z > z_max {
+            point.z - z_max
+        } else {
+            -((point.z - z_min).min(z_max - point.z))
+        };
+
+        let outside_horizontal = horizontal.max(0.0);
+        let outside_vertical = vertical.max(0.0);
+        let clearance = if outside_horizontal > 0.0 || outside_vertical > 0.0 {
+            outside_horizontal.hypot(outside_vertical)
+        } else {
+            // Inside a capped cylinder-like solid, the nearest surface is the
+            // closer of the side wall and either flat end cap.
+            -((-horizontal).min(-vertical))
+        };
+
+        const SURFACE_TOLERANCE_MM: f64 = 1e-7;
+        let relation = if clearance.abs() <= SURFACE_TOLERANCE_MM {
+            FormSurfaceRelation::OnSurface
+        } else if clearance < 0.0 {
+            FormSurfaceRelation::Inside
+        } else {
+            FormSurfaceRelation::Outside
+        };
+        Ok(FormCollisionResult {
+            point,
+            relation,
+            clearance_mm: clearance,
+            z_min_mm: z_min,
+            z_max_mm: z_max,
+        })
+    }
+}
