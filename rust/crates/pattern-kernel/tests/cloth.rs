@@ -247,6 +247,39 @@ fn seam_stitches_cover_full_lengths_and_distribute_ease_by_normalized_arc_length
 }
 
 #[test]
+fn unequal_seam_lengths_are_distributed_by_normalized_arc_length() {
+    let mut pattern = definition(SKIRT);
+    pattern
+        .points
+        .get_mut("Front Side Hem")
+        .expect("synthetic front side hem")
+        .y = "skirtLength + 40".to_string();
+    let response = perform_cloth_work(ClothWorkRequest {
+        pattern,
+        evaluation: EvaluationOptions {
+            overrides: measurements("skirt", "size12"),
+            ..EvaluationOptions::default()
+        },
+        cloth: ClothMeshOptions::default(),
+    })
+    .expect("unequal but valid seam lengths must build");
+    let side = response
+        .artifact
+        .stitch_sets
+        .iter()
+        .find(|set| set.kind == ClothStitchKind::SideSeam)
+        .expect("side seam stitch set");
+    assert!((side.a_length_mm - side.b_length_mm).abs() > 10.0);
+    assert_eq!(side.ease_mm, side.a_length_mm - side.b_length_mm);
+    assert_eq!(side.pairs.first().unwrap().normalized_position, 0.0);
+    assert_eq!(side.pairs.last().unwrap().normalized_position, 1.0);
+    for pair in &side.pairs {
+        assert!((pair.a_arc_mm - pair.normalized_position * side.a_length_mm).abs() < 1e-8);
+        assert!((pair.b_arc_mm - pair.normalized_position * side.b_length_mm).abs() < 1e-8);
+    }
+}
+
+#[test]
 fn dart_openings_remain_open_and_leg_stitches_are_deterministic() {
     for garment in ["bodice", "skirt"] {
         let response = cloth_response(garment, "size12");
