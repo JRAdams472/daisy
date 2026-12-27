@@ -172,4 +172,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 - Foundation through N6 - Ops library port are merged. Every phase of the initial build in `docs/specification.md` section 5 is complete; remaining work is follow-up issues and the post-initial-build items (grading/size charts, 3D preview, collaboration) marked later in the plan.
+N0 - Foundation through N6 - Ops library port are merged, completing the initial build in `docs/specification.md` section 5. In the 3D preview/cloth arc (`docs/3d-preview-megaplan.md`), N7 - Geometric preview kernel and N8 - Cloth mesh and stitch topology are merged; remaining phases are N9 - Accurate drape kernel (#27), N10 - Dual-mode client viewer (#28), N11 coverage extensions, and N12 cloth quality (#32/#33), plus post-N10 visual work (#31/#34). Other remaining work is follow-up issues and the post-initial-build items (grading/size charts, collaboration) marked later in the plan.

@@ -2,6 +2,9 @@
 
 > Status: revised direction approved by the user on 2026-12-26. The phase
 > contracts are tracked as GitHub issues before implementation.
+> Progress: N7 - Geometric preview kernel merged (PR #30). N8 - Cloth mesh
+> and stitch topology merged (PR #35). N9 - Accurate drape kernel (#27) is
+> the next phase.
 
 ## 1. Direction
 
