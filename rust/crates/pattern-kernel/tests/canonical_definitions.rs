@@ -630,9 +630,9 @@ fn canonical_defaults_match_the_registry_reference_body() {
             if parameter.kind != pattern_schema::ParameterKind::Body {
                 continue;
             }
-            let entry = registry.entry(key).unwrap_or_else(|| {
-                panic!("canonical body key {key} has no registry entry")
-            });
+            let entry = registry
+                .entry(key)
+                .unwrap_or_else(|| panic!("canonical body key {key} has no registry entry"));
             assert_eq!(
                 parameter.default_mm,
                 Some(entry.synthetic_default_mm),

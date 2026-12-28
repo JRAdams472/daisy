@@ -121,7 +121,9 @@ fn validation_nonpositive_and_nonfinite_are_errors() {
     values.insert("bust".to_string(), f64::NAN);
     let issues = registry.validate_values(&values);
     assert_eq!(issues.len(), 3);
-    assert!(issues.iter().all(|issue| issue.severity == RegistryIssueSeverity::Error));
+    assert!(issues
+        .iter()
+        .all(|issue| issue.severity == RegistryIssueSeverity::Error));
 }
 
 #[test]
@@ -132,7 +134,9 @@ fn validation_unknown_keys_warn_never_error() {
     let issues = registry.validate_values(&values);
     assert_eq!(issues.len(), 1);
     assert_eq!(issues[0].severity, RegistryIssueSeverity::Warning);
-    assert!(issues[0].message.contains("not a registered measurement key"));
+    assert!(issues[0]
+        .message
+        .contains("not a registered measurement key"));
 }
 
 #[test]
@@ -144,8 +148,12 @@ fn validation_range_violations_warn_but_never_hard_fail() {
     values.insert("bust".to_string(), 880.0); // fine
     let issues = registry.validate_values(&values);
     assert_eq!(issues.len(), 2);
-    assert!(issues.iter().all(|issue| issue.severity == RegistryIssueSeverity::Warning));
-    assert!(issues.iter().all(|issue| issue.message.contains("plausible range")));
+    assert!(issues
+        .iter()
+        .all(|issue| issue.severity == RegistryIssueSeverity::Warning));
+    assert!(issues
+        .iter()
+        .all(|issue| issue.message.contains("plausible range")));
 }
 
 #[test]
@@ -179,8 +187,9 @@ fn registry_synthetic_defaults_evaluate_canonical_garments() {
             overrides,
             ..Default::default()
         };
-        evaluate_pattern(&definition, &options)
-            .unwrap_or_else(|error| panic!("canonical evaluation with registry body failed: {error}"));
+        evaluate_pattern(&definition, &options).unwrap_or_else(|error| {
+            panic!("canonical evaluation with registry body failed: {error}")
+        });
     }
 }
 
@@ -188,7 +197,8 @@ fn registry_synthetic_defaults_evaluate_canonical_garments() {
 fn embedded_registry_round_trips_through_json_boundary() {
     let registry = measurement_registry();
     let json = serde_json::to_string(registry).unwrap();
-    let parsed: pattern_kernel::registry::MeasurementRegistry = serde_json::from_str(&json).unwrap();
+    let parsed: pattern_kernel::registry::MeasurementRegistry =
+        serde_json::from_str(&json).unwrap();
     assert_eq!(parsed.entries.len(), registry.entries.len());
     assert!(json.len() < 64 * 1024, "registry json should stay small");
 }

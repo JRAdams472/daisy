@@ -15,7 +15,10 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use ts_rs::TS;
 
-const REGISTRY_JSON: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../data/measurement-registry-v1.json"));
+const REGISTRY_JSON: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../data/measurement-registry-v1.json"
+));
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -73,8 +76,11 @@ pub fn try_measurement_registry() -> Result<&'static MeasurementRegistry, Kernel
     if let Some(registry) = REGISTRY.get() {
         return Ok(registry);
     }
-    let parsed: MeasurementRegistry = serde_json::from_str(REGISTRY_JSON)
-        .map_err(|error| KernelError::evaluation(format!("embedded measurement registry is malformed: {error}")))?;
+    let parsed: MeasurementRegistry = serde_json::from_str(REGISTRY_JSON).map_err(|error| {
+        KernelError::evaluation(format!(
+            "embedded measurement registry is malformed: {error}"
+        ))
+    })?;
     Ok(REGISTRY.get_or_init(|| parsed))
 }
 
@@ -137,7 +143,11 @@ impl MeasurementRegistry {
                         entry.name,
                         low,
                         high,
-                        if entry.dimension == "dimensionless" { "" } else { " mm" }
+                        if entry.dimension == "dimensionless" {
+                            ""
+                        } else {
+                            " mm"
+                        }
                     ),
                 });
             }
@@ -157,11 +167,17 @@ impl MeasurementRegistry {
                 errors.push(format!("duplicate key {}", entry.key));
             }
             if entry.key.is_empty() || entry.name.is_empty() || entry.instruction.is_empty() {
-                errors.push(format!("entry {} has empty key/name/instruction", entry.key));
+                errors.push(format!(
+                    "entry {} has empty key/name/instruction",
+                    entry.key
+                ));
             }
             let [low, high] = entry.plausible_range_mm;
             if !(low.is_finite() && high.is_finite() && low > 0.0 && low < high) {
-                errors.push(format!("entry {} has an implausible range {low}-{high}", entry.key));
+                errors.push(format!(
+                    "entry {} has an implausible range {low}-{high}",
+                    entry.key
+                ));
             }
             if entry.synthetic_default_mm < low || entry.synthetic_default_mm > high {
                 errors.push(format!(
@@ -170,7 +186,10 @@ impl MeasurementRegistry {
                 ));
             }
             if entry.dimension == "dimensionless" && entry.body_data {
-                errors.push(format!("entry {} cannot be both dimensionless and body data", entry.key));
+                errors.push(format!(
+                    "entry {} cannot be both dimensionless and body data",
+                    entry.key
+                ));
             }
             for aliases in entry.aliases.values() {
                 for alias in aliases {
@@ -179,7 +198,10 @@ impl MeasurementRegistry {
                     }
                     if let Some(owner) = alias_owner.insert(alias.as_str(), entry.key.as_str()) {
                         if owner != entry.key {
-                            errors.push(format!("alias {alias} claimed by both {owner} and {}", entry.key));
+                            errors.push(format!(
+                                "alias {alias} claimed by both {owner} and {}",
+                                entry.key
+                            ));
                         }
                     }
                 }

@@ -1,0 +1,246 @@
+{
+  "captures": [
+    "C:\\wip\\Daisy\\docs\\evidence\\42-measurement-registry\\01-measurement-panel-registry.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\42-measurement-registry\\02-bodice-measurement-panel.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\42-measurement-registry\\03-validation-warnings.png"
+  ],
+  "states": {
+    "freshSkirt": {
+      "rows": [
+        {
+          "label": "Hip circumference",
+          "instruction": "Horizontal circumference at the fullest point of the seat, tape level.",
+          "value": "94.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Hip depth",
+          "instruction": "Vertical distance from the waistline down to the fullest hip line, measured at the side.",
+          "value": "20.6 cm",
+          "tags": []
+        },
+        {
+          "label": "Skirt length pref",
+          "instruction": "Finished skirt length from the waistline — a garment style preference, not a body measurement.",
+          "value": "60.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Waist circumference",
+          "instruction": "Horizontal circumference at the natural waistline, tape snug but not tight.",
+          "value": "68.0 cm",
+          "tags": []
+        }
+      ],
+      "warnings": []
+    },
+    "freshBodice": {
+      "rows": [
+        {
+          "label": "Armscye depth",
+          "instruction": "Vertical distance from the shoulder-neck point down to the armscye depth line.",
+          "value": "21.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Back waist length",
+          "instruction": "From the prominent bone at the back of the neck down the spine to the waistline.",
+          "value": "41.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Back width",
+          "instruction": "Width across the back between the armscye lines at shoulder-blade level.",
+          "value": "34.4 cm",
+          "tags": []
+        },
+        {
+          "label": "Bust circumference",
+          "instruction": "Horizontal circumference at the fullest point of the bust, tape level across the back.",
+          "value": "88.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Chest width",
+          "instruction": "Width across the front chest between the armscye lines, measured above the bust.",
+          "value": "32.4 cm",
+          "tags": []
+        },
+        {
+          "label": "Dart strength pref",
+          "instruction": "Dart intake strength used in bodice shaping — a construction preference derived from posture, not a direct body measurement.",
+          "value": "7.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Hip circumference",
+          "instruction": "Horizontal circumference at the fullest point of the seat, tape level.",
+          "value": "94.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Hip depth",
+          "instruction": "Vertical distance from the waistline down to the fullest hip line, measured at the side.",
+          "value": "20.6 cm",
+          "tags": []
+        },
+        {
+          "label": "Neck circumference",
+          "instruction": "Circumference at the base of the neck where a collar sits.",
+          "value": "37.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Shoulder length",
+          "instruction": "From the base of the neck over the shoulder bone to the armscye line.",
+          "value": "12.3 cm",
+          "tags": []
+        },
+        {
+          "label": "Size index size pref",
+          "instruction": "Dimensionless grading-size selector indexing the standard size chart — not a body measurement and never unit-converted.",
+          "value": "12",
+          "tags": []
+        },
+        {
+          "label": "Skirt length pref",
+          "instruction": "Finished skirt length from the waistline — a garment style preference, not a body measurement.",
+          "value": "60.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Sleeve length",
+          "instruction": "From the shoulder bone over the slightly bent elbow to the wrist.",
+          "value": "58.5 cm",
+          "tags": []
+        },
+        {
+          "label": "Waist circumference",
+          "instruction": "Horizontal circumference at the natural waistline, tape snug but not tight.",
+          "value": "68.0 cm",
+          "tags": []
+        }
+      ],
+      "warnings": [
+        "unused",
+        "Warning: skirtLength is not used by this pattern"
+      ]
+    },
+    "seededWarnings": {
+      "rows": [
+        {
+          "label": "Armscye depth",
+          "instruction": "Vertical distance from the shoulder-neck point down to the armscye depth line.",
+          "value": "21.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Back waist length",
+          "instruction": "From the prominent bone at the back of the neck down the spine to the waistline.",
+          "value": "41.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Back width",
+          "instruction": "Width across the back between the armscye lines at shoulder-blade level.",
+          "value": "34.4 cm",
+          "tags": []
+        },
+        {
+          "label": "bogusUnregisteredKey",
+          "instruction": "bogusUnregisteredKey in canonical millimetres",
+          "value": "10.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Bust circumference",
+          "instruction": "Horizontal circumference at the fullest point of the bust, tape level across the back.",
+          "value": "88.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Chest width",
+          "instruction": "Width across the front chest between the armscye lines, measured above the bust.",
+          "value": "32.4 cm",
+          "tags": []
+        },
+        {
+          "label": "Dart strength pref",
+          "instruction": "Dart intake strength used in bodice shaping — a construction preference derived from posture, not a direct body measurement.",
+          "value": "7.0 cm",
+          "tags": []
+        },
+        {
+          "label": "dartStrength",
+          "instruction": "dartStrength in canonical millimetres",
+          "value": "7.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Hip circumference",
+          "instruction": "Horizontal circumference at the fullest point of the seat, tape level.",
+          "value": "94.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Hip depth",
+          "instruction": "Vertical distance from the waistline down to the fullest hip line, measured at the side.",
+          "value": "20.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Neck circumference",
+          "instruction": "Circumference at the base of the neck where a collar sits.",
+          "value": "37.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Shoulder length",
+          "instruction": "From the base of the neck over the shoulder bone to the armscye line.",
+          "value": "12.3 cm",
+          "tags": []
+        },
+        {
+          "label": "Size index size pref",
+          "instruction": "Dimensionless grading-size selector indexing the standard size chart — not a body measurement and never unit-converted.",
+          "value": "12",
+          "tags": []
+        },
+        {
+          "label": "Skirt length pref",
+          "instruction": "Finished skirt length from the waistline — a garment style preference, not a body measurement.",
+          "value": "60.0 cm",
+          "tags": []
+        },
+        {
+          "label": "Sleeve length",
+          "instruction": "From the shoulder bone over the slightly bent elbow to the wrist.",
+          "value": "58.5 cm",
+          "tags": []
+        },
+        {
+          "label": "Waist circumference",
+          "instruction": "Horizontal circumference at the natural waistline, tape snug but not tight.",
+          "value": "68.0 cm",
+          "tags": []
+        },
+        {
+          "label": "waistToKnee",
+          "instruction": "waistToKnee in canonical millimetres",
+          "value": "55.0 cm",
+          "tags": []
+        }
+      ],
+      "warnings": [
+        "unused",
+        "unused",
+        "unused",
+        "unused",
+        "Warning: waistToKnee is not used by this pattern",
+        "Warning: skirtLength is not used by this pattern",
+        "Warning: dartStrength is not used by this pattern",
+        "Warning: bogusUnregisteredKey is not used by this pattern"
+      ]
+    }
+  }
+}
