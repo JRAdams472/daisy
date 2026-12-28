@@ -24,6 +24,13 @@ measurements; no personal measurements or user content appear in any capture.
 - `06-stale-invalidation.png` - after a pattern edit the accurate result is
   discarded and the panel returns to the fast preview state.
 - `07-accurate-cancelled.png` - cancellation state with Retry available.
+- `08-fast-preview-skirt-large24.png` - fast preview regenerated through the
+  real measurement-editing flow at the synthetic large24 fixture values
+  (waist 112 cm, hip 134 cm): the form and garment visibly re-wrap at the
+  new measurements.
+- `09-fast-preview-bodice.png` - fast preview for the canonical bodice block
+  at synthetic size12 defaults, loaded through the starter-pattern flow:
+  front/back pieces wrapped on the torso form with bust shaping visible.
 - `capture-log.json` - machine-readable state transitions, diagnostics text,
   and keyboard-accessibility contract checks recorded during the same run.
 

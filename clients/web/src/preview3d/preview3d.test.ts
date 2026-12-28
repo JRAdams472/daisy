@@ -189,17 +189,17 @@ describe('AccurateResultCache', () => {
   it('stores and retrieves results by key', () => {
     const cache = new AccurateResultCache();
     const response = fakeResponse('equilibrium', 800);
-    cache.put('key-a', response);
-    expect(cache.get('key-a')?.response).toBe(response);
+    cache.put('key-a', 'canonical-a', response);
+    expect(cache.get('key-a', 'canonical-a')?.response).toBe(response);
     expect(cache.size).toBe(1);
   });
 
   it('evicts least-recently-used entries beyond the entry cap', () => {
     const cache = new AccurateResultCache(2, 1024 * 1024 * 1024);
-    cache.put('a', fakeResponse('equilibrium', 1));
-    cache.put('b', fakeResponse('equilibrium', 2));
-    cache.get('a'); // refresh a so b becomes oldest
-    cache.put('c', fakeResponse('equilibrium', 3));
+    cache.put('a', 'ca', fakeResponse('equilibrium', 1));
+    cache.put('b', 'cb', fakeResponse('equilibrium', 2));
+    cache.get('a', 'ca'); // refresh a so b becomes oldest
+    cache.put('c', 'cc', fakeResponse('equilibrium', 3));
     expect(cache.has('a')).toBe(true);
     expect(cache.has('b')).toBe(false);
     expect(cache.has('c')).toBe(true);
@@ -208,15 +208,25 @@ describe('AccurateResultCache', () => {
   it('evicts entries when the byte budget is exceeded', () => {
     // Tiny byte budget forces eviction even within the entry cap.
     const cache = new AccurateResultCache(10, 10);
-    cache.put('a', fakeResponse('equilibrium', 1));
+    cache.put('a', 'ca', fakeResponse('equilibrium', 1));
     expect(cache.size).toBe(0);
+  });
+
+  it('never serves geometry when the canonical input differs under a colliding key', () => {
+    const cache = new AccurateResultCache();
+    cache.put('key-a', 'canonical-a', fakeResponse('equilibrium', 1));
+    // A 32-bit hash collision would present the same key with different
+    // inputs; the hit must degrade to a miss rather than serving geometry
+    // built from different inputs.
+    expect(cache.get('key-a', 'canonical-b')).toBeUndefined();
+    expect(cache.get('key-a', 'canonical-a')).toBeDefined();
   });
 
   it('replacing a key does not double-count bytes', () => {
     const cache = new AccurateResultCache();
-    cache.put('a', fakeResponse('equilibrium', 1));
+    cache.put('a', 'ca', fakeResponse('equilibrium', 1));
     const firstBytes = cache.bytes;
-    cache.put('a', fakeResponse('equilibrium', 2));
+    cache.put('a', 'ca', fakeResponse('equilibrium', 2));
     expect(cache.bytes).toBe(firstBytes);
     expect(cache.size).toBe(1);
   });

@@ -81,6 +81,27 @@ describe('DrapeWorkerClient', () => {
     expect(await pending).toEqual({ status: 'equilibrium' });
   });
 
+  it('a mid-job worker crash rejects in-flight batches and resets the client', async () => {
+    const client = new DrapeWorkerClient();
+    const pending = client.execute(5, fakeRequest());
+    const worker = FakeWorker.instances[FakeWorker.instances.length - 1];
+    await vi.waitFor(() => expect(worker.ready).toBe(true));
+    const before = FakeWorker.instances.length;
+    // A crash after initialization must not leave the batch hanging or let
+    // later jobs post into the dead worker.
+    worker.onerror?.({ message: 'uncaught wasm trap' } as ErrorEvent);
+    await expect(pending).rejects.toThrow(WorkerUnavailableError);
+    expect(worker.terminated).toBe(true);
+    // The next job must initialize a fresh worker rather than reuse the
+    // crashed one.
+    const retry = client.execute(6, fakeRequest());
+    expect(FakeWorker.instances.length).toBe(before + 1);
+    const fresh = FakeWorker.instances[FakeWorker.instances.length - 1];
+    await vi.waitFor(() => expect(fresh.ready).toBe(true));
+    fresh.respondBatch(6, { status: 'equilibrium' });
+    expect(await retry).toEqual({ status: 'equilibrium' });
+  });
+
   it('terminating rejects in-flight batches and resets initialization', async () => {
     const client = new DrapeWorkerClient();
     const pending = client.execute(4, fakeRequest());

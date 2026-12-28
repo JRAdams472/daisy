@@ -60,7 +60,13 @@ export class DrapeWorkerClient implements BatchExecutor {
       };
       worker.onerror = (error) => {
         clearTimeout(timeout);
-        reject(new WorkerUnavailableError(error.message ?? 'drape worker crashed'));
+        const failure = new WorkerUnavailableError(error.message ?? 'drape worker crashed');
+        // Reject the init promise (a no-op once init has settled) and fail
+        // the worker as a whole: a crash after initialization must reject
+        // every in-flight batch and reset the client, or the job would hang
+        // forever and later jobs would post into a dead worker.
+        reject(failure);
+        this.failWorker(failure);
       };
       this.worker = worker;
       worker.postMessage({ type: 'init' });
@@ -87,13 +93,19 @@ export class DrapeWorkerClient implements BatchExecutor {
     });
   }
 
-  terminate(): void {
+  /** Reset the client and reject every in-flight batch. Idempotent: safe to
+   * call from both the error handler and explicit termination. */
+  private failWorker(error: Error): void {
     this.worker?.terminate();
     this.worker = null;
     this.ready = null;
     for (const entry of this.pending.values()) {
-      entry.reject(new WorkerUnavailableError('drape worker terminated'));
+      entry.reject(error);
     }
     this.pending.clear();
+  }
+
+  terminate(): void {
+    this.failWorker(new WorkerUnavailableError('drape worker terminated'));
   }
 }

@@ -6,7 +6,7 @@ import type { GarmentPreview } from '../types/generated/GarmentPreview';
 import type { PatternDefinition } from '../types/generated/PatternDefinition';
 import type { PreviewOptions } from '../types/generated/PreviewOptions';
 import { AccurateResultCache } from './cache';
-import { accurateCacheKey, fastPreviewKey, type AccurateJobIdentity, type FastPreviewIdentity } from './keys';
+import { accurateCacheKey, accurateCanonicalInput, fastPreviewKey, type AccurateJobIdentity, type FastPreviewIdentity } from './keys';
 import { runAccurateJob, type BatchExecutor, type JobProgress, type JobTerminal } from './jobDriver';
 
 export type FastPreviewState =
@@ -167,13 +167,14 @@ export class Preview3DController {
       return;
     }
     const key = accurateCacheKey(identity);
+    const canonicalInput = accurateCanonicalInput(identity);
 
     if (this.activeCancel) {
       this.activeCancel();
       this.activeCancel = null;
     }
 
-    const cached = this.cache.get(key);
+    const cached = this.cache.get(key, canonicalInput);
     if (cached) {
       this.accurate = {
         kind: 'complete',
@@ -206,16 +207,16 @@ export class Preview3DController {
     job.promise.then((terminal) => {
       if (this.activeJobId !== jobId) return; // superseded or inputs changed
       this.activeCancel = null;
-      this.applyTerminal(key, terminal);
+      this.applyTerminal(key, canonicalInput, terminal);
       this.emit();
     });
   }
 
   private activeJobId = 0;
 
-  private applyTerminal(key: string, terminal: JobTerminal): void {
+  private applyTerminal(key: string, canonicalInput: string, terminal: JobTerminal): void {
     if (terminal.kind === 'equilibrium') {
-      this.cache.put(key, terminal.response);
+      this.cache.put(key, canonicalInput, terminal.response);
       this.accurate = {
         kind: 'complete',
         response: terminal.response,

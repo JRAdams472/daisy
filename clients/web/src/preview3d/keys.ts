@@ -47,19 +47,22 @@ export interface AccurateJobIdentity {
   drape: DrapeOptions;
 }
 
-/** Cache identity for accurate drape results. Covers every input ADR 0004
- * requires: pattern revision (full pattern content), measurement profile
- * (evaluation overrides), mesh resolution (cloth options), and solver/fabric
- * settings (drape options). */
+/** Canonical serialization of every input ADR 0004 requires for accurate
+ * drape cache identity: pattern revision (full pattern content), measurement
+ * profile (evaluation overrides), mesh resolution (cloth options), and
+ * solver/fabric settings (drape options). Stored in cache entries and
+ * verified on hit so a hash collision can never serve wrong geometry. */
+export function accurateCanonicalInput(identity: AccurateJobIdentity): string {
+  return canonicalJson({
+    pattern: identity.pattern,
+    evaluation: identity.evaluation,
+    cloth: identity.cloth,
+    drape: identity.drape,
+  });
+}
+
 export function accurateCacheKey(identity: AccurateJobIdentity): string {
-  return fnv1aHex(
-    canonicalJson({
-      pattern: identity.pattern,
-      evaluation: identity.evaluation,
-      cloth: identity.cloth,
-      drape: identity.drape,
-    }),
-  );
+  return fnv1aHex(accurateCanonicalInput(identity));
 }
 
 export function fastPreviewKey(identity: FastPreviewIdentity): string {

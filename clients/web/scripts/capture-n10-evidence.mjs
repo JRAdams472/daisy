@@ -215,6 +215,19 @@ async function main() {
   await recordState('accurate-cancelled');
   log.captures.push(await screenshot('07-accurate-cancelled.png'));
 
+  // Bodice fast preview through the starter-pattern flow, captured before any
+  // measurement edits so the shared profile still holds size12 defaults.
+  // Gate on the pattern name: the fast-preview status text is identical
+  // across patterns and cannot witness the regeneration.
+  await clickElement(`[...document.querySelectorAll('button')].find((button) => button.textContent.includes('Bodice block'))`, 'bodice starter');
+  await waitFor(`(document.querySelector('input[aria-label="Pattern name"]')?.value ?? '').includes('bodice')`, 'bodice pattern loaded', 15000);
+  await sleep(4000);
+  log.captures.push(await screenshot('09-fast-preview-bodice.png'));
+  // Return to the skirt for the large24 measurement evidence.
+  await clickElement(`[...document.querySelectorAll('button')].find((button) => button.textContent.includes('Skirt block'))`, 'skirt starter');
+  await waitFor(`(document.querySelector('input[aria-label="Pattern name"]')?.value ?? '').includes('skirt')`, 'skirt pattern reloaded', 15000);
+  await sleep(2000);
+
   // large24 fast preview: measurement-profile changes regenerate the fast
   // preview through the real profile-editing flow (synthetic fixture values
   // matching the kernel test fixtures).
@@ -235,6 +248,9 @@ async function main() {
     const ok = await evaluate(`(() => {
       const input = document.querySelector('input[aria-label="${key} measurement"]');
       if (!input) return false;
+      // Uncontrolled inputs commit on Enter/blur: set the text, then focus
+      // and blur for real so React's onBlur handler applies the value.
+      input.focus();
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
       setter.call(input, '${valueCm} cm');
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -242,6 +258,7 @@ async function main() {
       return true;
     })()`);
     if (!ok) throw new Error(`measurement input for ${key} not found`);
+    await sleep(350);
   };
   await setMeasurementNative('waist', 112);
   await setMeasurementNative('hip', 134);
@@ -251,12 +268,6 @@ async function main() {
   await waitFor(`(document.querySelector('.preview3d-status')?.textContent ?? '').includes('Approximate geometric preview')`, 'large24 fast preview');
   await sleep(900);
   log.captures.push(await screenshot('08-fast-preview-skirt-large24.png'));
-
-  // Bodice fast preview through the starter-pattern flow.
-  await clickElement(`[...document.querySelectorAll('button')].find((button) => button.textContent.includes('Bodice block'))`, 'bodice starter');
-  await waitFor(`(document.querySelector('.preview3d-status')?.textContent ?? '').includes('Approximate geometric preview')`, 'bodice fast preview', 30000);
-  await sleep(1500);
-  log.captures.push(await screenshot('09-fast-preview-bodice.png'));
 
   // Keyboard accessibility evidence: tab order reaches all preview controls.
   log.keyboardContracts = await evaluate(`(() => {

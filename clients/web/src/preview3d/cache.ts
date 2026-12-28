@@ -2,6 +2,7 @@ import type { DrapeWorkResponse } from '../types/generated/DrapeWorkResponse';
 
 export interface CachedAccurateResult {
   key: string;
+  canonicalInput: string;
   response: DrapeWorkResponse;
   cachedAt: number;
   approximateBytes: number;
@@ -42,9 +43,15 @@ export class AccurateResultCache {
     return this.totalBytes;
   }
 
-  get(key: string): CachedAccurateResult | undefined {
+  /** Lookup by hash key, verified against the full canonical input. Keys are
+   * 32-bit FNV hashes, so a collision is theoretically possible; verifying
+   * the canonical input on hit means a collision degrades to a recompute
+   * (a cache miss) and can never serve geometry built from different
+   * inputs. */
+  get(key: string, canonicalInput: string): CachedAccurateResult | undefined {
     const entry = this.entries.get(key);
     if (!entry) return undefined;
+    if (entry.canonicalInput !== canonicalInput) return undefined;
     // LRU refresh: reinsert at the end.
     this.entries.delete(key);
     this.entries.set(key, entry);
@@ -55,13 +62,19 @@ export class AccurateResultCache {
     return this.entries.has(key);
   }
 
-  put(key: string, response: DrapeWorkResponse, now: number = Date.now()): CachedAccurateResult {
+  put(
+    key: string,
+    canonicalInput: string,
+    response: DrapeWorkResponse,
+    now: number = Date.now(),
+  ): CachedAccurateResult {
     if (this.entries.has(key)) {
       this.totalBytes -= this.entries.get(key)!.approximateBytes;
       this.entries.delete(key);
     }
     const entry: CachedAccurateResult = {
       key,
+      canonicalInput,
       response,
       cachedAt: now,
       approximateBytes: approximateResponseBytes(response),
