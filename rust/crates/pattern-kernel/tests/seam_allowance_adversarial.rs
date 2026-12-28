@@ -5,7 +5,7 @@
 //! deliberately NOT pinned here; they are child-issue contracts.
 
 use pattern_kernel::evaluate::{evaluate_pattern, Evaluation, EvaluationOptions};
-use pattern_kernel::geometry::{dist, Vec2};
+
 use pattern_kernel::pieces::{boundary_point_frame, compute_seam_allowance_boundary};
 use pattern_schema::{
     BoundaryEdge, EdgeRef, Layer, Notch, NotchStyle, PatternDefinition, PatternMeta, Piece, Point,
