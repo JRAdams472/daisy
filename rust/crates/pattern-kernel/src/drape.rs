@@ -393,6 +393,11 @@ pub struct DrapeDiagnostics {
     pub fabric: DrapeFabricSettings,
     pub solver: DrapeSolverSettings,
     pub parameter_classification: String,
+    /// How grainline-derived material axes affect the solver mesh in this
+    /// slice. rapier-cloth-core supports direction-scaled XPBD edge stretch
+    /// only; hinge/bend stiffness and triangle scaling are per-element
+    /// scalar, so bending is isotropic in this first accurate slice.
+    pub material_axis_usage: String,
     pub self_collision_note: String,
     pub stage_records: Vec<DrapeStageRecord>,
     pub initial_penetration: DrapePenetrationDiagnostics,
@@ -1696,6 +1701,10 @@ pub fn advance_drape(
         fabric,
         solver: settings,
         parameter_classification: "physical-unit inputs: surface_density_gsm, contact_thickness_mm; solver-specific behavioral XPBD parameters: stretch_compliance, warp/weft_stretch_scale, bend_compliance, damping, friction, stitch_compliance. Results are physically constrained simulation, not calibrated physical fabric measurement.".to_string(),
+        material_axis_usage: format!(
+            "direction-scaled XPBD edge stretch using N8 grainline material axes (warp scale {}, weft scale {}); hinge bending isotropic scalar XPBD - directional bending is deferred to N12 material fidelity",
+            fabric.warp_stretch_scale, fabric.weft_stretch_scale
+        ),
         self_collision_note: if fabric.self_collision {
             "self-collision enabled for this run".to_string()
         } else {
@@ -1769,6 +1778,7 @@ fn failed_output(
             fabric,
             solver: settings,
             parameter_classification: String::new(),
+            material_axis_usage: String::new(),
             self_collision_note: String::new(),
             stage_records: Vec::new(),
             initial_penetration: penetration,

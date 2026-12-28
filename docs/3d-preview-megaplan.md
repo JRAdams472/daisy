@@ -77,6 +77,15 @@ The accurate pipeline is:
    Then enable gravity and solve cloth motion against the solid form with
    thickness and friction. Self-collision is introduced as a quality milestone
    because of its cost.
+   Canonical schema-v0 garments carry no closure data (zippers, buttons), and
+   mirror-paired pieces leave centre front/back edges physically open. An open
+   waistline hoop cannot stay on the form no matter how well the solver
+   converges, so the N9 solver adds documented mirror-centre closure
+   constraints between mirror-image centre-edge vertices as the dressing-time
+   analogue of a zipper or button closure. This is a dressing assumption of
+   the solver, not a schema or pattern mutation; the mode is configurable,
+   echoed in diagnostics, and participates in cache identity. Real closure
+   modeling belongs to future pattern/schema work, not the solver.
 7. Stop at a declared equilibrium or step/time limit. Emit the final mesh,
    collision/strain/equilibrium diagnostics, solver settings, and a cache key.
 
