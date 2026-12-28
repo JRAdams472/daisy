@@ -19,6 +19,7 @@ import { createFastPreviewExecutor } from './preview3d/fastExecutor';
 import { DrapeWorkerClient } from './preview3d/workerClient';
 import { Preview3DPanel } from './preview3d/Preview3DPanel';
 import { createDefaultProfile, MeasurementProfile } from './measurements/profiles';
+import type { MeasurementRegistry } from './types';
 import { loadProfiles, saveProfiles } from './measurements/storage';
 import {
   createProjectEnvelope,
@@ -75,8 +76,12 @@ function evaluationRequest(
   };
 }
 
-function mergeProfileDefaults(definition: PatternDefinition, profile: MeasurementProfile): MeasurementProfile {
-  const fallback = createDefaultProfile(definition, profile.name, profile.id);
+function mergeProfileDefaults(
+  definition: PatternDefinition,
+  profile: MeasurementProfile,
+  registry: MeasurementRegistry,
+): MeasurementProfile {
+  const fallback = createDefaultProfile(definition, registry, profile.name, profile.id);
   return { ...profile, values: { ...fallback.values, ...profile.values } };
 }
 
@@ -156,6 +161,8 @@ export function App() {
     apiRef.current = createApiClient(apiBaseUrl, () => authRef.current!.accessToken());
   }
 
+  const registry = useMemo(() => boot?.kernel.measurementRegistry() ?? null, [boot]);
+
   const kernelWork = useCallback(
     (candidate: WorkbenchSnapshot, profile = activeProfile, unitSystem = units, print: PrintWorkRequest | null = null) => {
       if (!boot) throw new Error('The drafting kernel is still loading');
@@ -174,12 +181,13 @@ export function App() {
     (async () => {
       try {
         const kernel = await loadKernel();
+        const registry = kernel.measurementRegistry();
         const autosave = loadAutosaveProject();
         const definition = autosave?.pattern ?? (await fetchStarterPattern('skirt'));
         const initialUnits = autosave?.units ?? 'metric';
         const initialSnapshot = createWorkbenchSnapshot(definition);
         initialSnapshot.pointDeltas = autosave?.pointDeltas ?? {};
-        const loadedProfiles = loadProfiles(definition).map((profile) => mergeProfileDefaults(definition, profile));
+        const loadedProfiles = loadProfiles(definition, registry).map((profile) => mergeProfileDefaults(definition, profile, registry));
         const selectedProfile = loadedProfiles.find((profile) => profile.id === autosave?.activeProfileId) ?? loadedProfiles[0];
         const render = kernel.performKernelWork(evaluationRequest(initialSnapshot, selectedProfile, initialUnits)).render;
         if (cancelled) return;
@@ -374,13 +382,16 @@ export function App() {
       setServerDelta(nextServerDelta);
       setActiveLayer(activeLayerId(definition));
       setProfiles((current) => {
-        const merged = current.length > 0 ? current.map((profile) => mergeProfileDefaults(definition, profile)) : [createDefaultProfile(definition)];
+        const merged =
+          current.length > 0 && registry
+            ? current.map((profile) => mergeProfileDefaults(definition, profile, registry))
+            : [createDefaultProfile(definition, registry ?? boot!.kernel.measurementRegistry())];
         return merged;
       });
       frameRender(nextRender);
       setEditError(null);
     },
-    [frameRender, kernelWork, validateCandidate],
+    [frameRender, kernelWork, validateCandidate, registry, boot],
   );
 
   const loadStarter = async (id: (typeof STARTER_PATTERNS)[number]['id']) => {
@@ -567,12 +578,18 @@ export function App() {
           </section>
           <ProfilePanel
             definition={snapshot.definition}
+            registry={registry ?? boot.kernel.measurementRegistry()}
             profiles={profiles}
             activeProfile={activeProfile}
             units={units}
             onSelect={setActiveProfileId}
             onCreate={() => {
-              const profile = createDefaultProfile(snapshot.definition, `Profile ${profiles.length + 1}`, `profile-${Date.now()}`);
+              const profile = createDefaultProfile(
+                snapshot.definition,
+                registry ?? boot.kernel.measurementRegistry(),
+                `Profile ${profiles.length + 1}`,
+                `profile-${Date.now()}`,
+              );
               setProfiles((current) => [...current, profile]);
               setActiveProfileId(profile.id);
             }}

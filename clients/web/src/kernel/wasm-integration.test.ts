@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { initSync, performKernelWork, schemaVersion } from '../kernel-wasm/pattern_kernel';
+import { initSync, measurementRegistry, performKernelWork, schemaVersion, validateMeasurementValues } from '../kernel-wasm/pattern_kernel';
 import type { KernelWorkRequest, KernelWorkResponse, PatternDefinition } from '../types';
 
 function readJson(path: string) {
@@ -33,6 +33,33 @@ describe('real Rust WASM kernel boundary', () => {
       expect(response.render.pieces.length).toBeGreaterThan(0);
       expect(response.print ?? null).toBeNull();
     }
+  });
+
+
+  it('exposes the measurement registry through the wasm boundary', () => {
+    const registry = JSON.parse(measurementRegistry()) as import('../types').MeasurementRegistry;
+    expect(registry.registryVersion).toBe(1);
+    expect(registry.entries.length).toBe(17);
+    const hip = registry.entries.find((entry) => entry.key === 'hip');
+    expect(hip?.syntheticDefaultMm).toBe(940);
+    expect(hip?.bodyData).toBe(true);
+    expect(hip?.instruction.length).toBeGreaterThan(10);
+    const sizeIndex = registry.entries.find((entry) => entry.key === 'sizeIndex');
+    expect(sizeIndex?.dimension).toBe('dimensionless');
+    expect(sizeIndex?.bodyData).toBe(false);
+  });
+
+  it('validates measurement values through the wasm boundary with registry severity rules', () => {
+    const issues = JSON.parse(validateMeasurementValues(JSON.stringify({
+      waist: 680,
+      hip: 100,
+      unknownKey: 500,
+      bust: -1,
+    }))) as import('../types').RegistryIssue[];
+    expect(issues.find((issue) => issue.key === 'waist')).toBeUndefined();
+    expect(issues.find((issue) => issue.key === 'hip')?.severity).toBe('warning');
+    expect(issues.find((issue) => issue.key === 'unknownKey')?.severity).toBe('warning');
+    expect(issues.find((issue) => issue.key === 'bust')?.severity).toBe('error');
   });
 
   it('matches the Rust golden point oracle within 0.01 mm', () => {

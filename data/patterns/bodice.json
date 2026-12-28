@@ -19,7 +19,7 @@
     },
     "hip": {
       "kind": "body",
-      "defaultMm": 920
+      "defaultMm": 940
     },
     "backWaistLength": {
       "kind": "body",
@@ -264,7 +264,7 @@
       "maxMm": 800
     },
     "standHeight": {
-      "kind": "body",
+      "kind": "construction",
       "defaultMm": 30,
       "minMm": 15,
       "maxMm": 80

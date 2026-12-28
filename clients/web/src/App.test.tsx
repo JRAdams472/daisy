@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { installKernelForTests, Kernel } from './kernel/wasm';
-import type { KernelWorkRequest, KernelWorkResponse } from './types';
+import type { KernelWorkRequest, KernelWorkResponse, MeasurementRegistry } from './types';
 
 function renderResponse(request: KernelWorkRequest): KernelWorkResponse {
   const pointCount = Object.keys(request.pattern.points).length;
@@ -18,6 +19,7 @@ function renderResponse(request: KernelWorkRequest): KernelWorkResponse {
 }
 
 function mockKernel(calls: KernelWorkRequest[] = []): Kernel {
+  const registry = JSON.parse(readFileSync('../../data/measurement-registry-v1.json', 'utf8')) as MeasurementRegistry;
   return {
     schemaVersion: 1,
     performKernelWork(request) {
@@ -25,6 +27,8 @@ function mockKernel(calls: KernelWorkRequest[] = []): Kernel {
       if (JSON.stringify(request.pattern).includes('bad expression')) throw new Error('expression validation failed');
       return renderResponse(request);
     },
+    measurementRegistry: () => registry,
+    validateMeasurementValues: () => [],
   };
 }
 

@@ -615,23 +615,28 @@ fn canonical_tests_use_committed_data_without_process_or_typescript_dependency()
 }
 
 #[test]
-fn canonical_defaults_are_the_size12_metric_profiles() {
-    for (source, oracle_source) in [
-        (SKIRT, SKIRT_ORACLE),
-        (BODICE, BODICE_ORACLE),
-        (TROUSER, TROUSER_ORACLE),
-    ] {
+fn canonical_defaults_match_the_registry_reference_body() {
+    // Since the measurement registry reconciliation (#42), canonical body
+    // defaults ARE the registry reference body — one reconciled synthetic
+    // reference across all garments, ending the historical per-garment
+    // divergence (hip 960/920/940). The Matilda oracle bodies remain
+    // per-garment and are validated with explicit oracle measurements in
+    // the oracle comparison tests above; geometric validity of the
+    // registry body itself is proven in the registry test suite.
+    let registry = pattern_kernel::registry::measurement_registry();
+    for source in [SKIRT, BODICE, TROUSER] {
         let definition = canonical(source);
-        let oracle = parse_oracle(oracle_source);
-        let evaluation = evaluate_pattern(&definition, &EvaluationOptions::default())
-            .expect("canonical defaults must evaluate");
-        for (name, expected) in &oracle.expected_points {
-            let actual = evaluation.points[name.as_str()];
-            assert_vec2_close(
-                &format!("{} default point {name}", oracle.name),
-                actual,
-                *expected,
-                oracle.tolerance_mm,
+        for (key, parameter) in &definition.parameters {
+            if parameter.kind != pattern_schema::ParameterKind::Body {
+                continue;
+            }
+            let entry = registry
+                .entry(key)
+                .unwrap_or_else(|| panic!("canonical body key {key} has no registry entry"));
+            assert_eq!(
+                parameter.default_mm,
+                Some(entry.synthetic_default_mm),
+                "canonical default for {key} diverges from the registry reference body"
             );
         }
     }

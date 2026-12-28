@@ -1,3 +1,7 @@
+export type { MeasurementEntry } from './types/generated/MeasurementEntry';
+export type { MeasurementRegistry } from './types/generated/MeasurementRegistry';
+export type { RegistryIssue } from './types/generated/RegistryIssue';
+export type { RegistryIssueSeverity } from './types/generated/RegistryIssueSeverity';
 export type { PatternDefinition } from './types/generated/PatternDefinition';
 export type { PatternMeta } from './types/generated/PatternMeta';
 export type { Parameter } from './types/generated/Parameter';

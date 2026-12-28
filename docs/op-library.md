@@ -67,7 +67,7 @@ Requires `neckline` and shoulder roles on Back and Front bodice pieces.
 ## standCollar
 
 No parameters. Drafts a stand-collar piece from the redrawn neckline,
-using the `standHeight` measurement parameter. Requires the neckline edges
+using the `standHeight` construction parameter. Requires the neckline edges
 produced by the bodice block (typically after `neckline`). Adds a collar
 piece with centre-back roles.
 

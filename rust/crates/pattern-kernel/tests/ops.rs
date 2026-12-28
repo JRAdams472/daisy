@@ -318,6 +318,11 @@ fn stand_and_flat_collar_reproduce_v1_size12_positions() {
     }
 }
 
+// Golden positions reflect the reconciled registry reference body (#42):
+// the skirt hip default unified to 940 (was 960), so hip-derived positions
+// shifted by exact fractions of that -20 mm input change while waist-derived
+// positions are unchanged. Verified non-regression: overriding hip back to
+// 960 reproduces every pre-reconciliation position exactly.
 #[test]
 fn ruffle_and_slit_reproduce_v1_size12_positions() {
     let mut ruffle = asset("skirt.json");
@@ -325,12 +330,12 @@ fn ruffle_and_slit_reproduce_v1_size12_positions() {
     let evaluation = evaluate_default(&ruffle);
     for (name, x, y) in [
         ("R Seam L", 0.0, 660.0),
-        ("R Seam R", 490.0, 660.0),
-        ("R Hem R", 490.0, 720.0),
+        ("R Seam R", 480.0, 660.0),
+        ("R Hem R", 480.0, 720.0),
         ("R Hem L", 0.0, 720.0),
-        ("R Gather Notch", 245.0, 660.0),
+        ("R Gather Notch", 240.0, 660.0),
         ("R Grain L", 0.0, 690.0),
-        ("R Grain R", 490.0, 690.0),
+        ("R Grain R", 480.0, 690.0),
     ] {
         assert_point(&evaluation, name, x, y);
     }
@@ -355,7 +360,7 @@ fn box_pleat_reproduces_v1_size12_positions() {
         ("BP Top Split R", 220.0, -4.024080),
         ("BP Hem Split", 120.000020, 600.0),
         ("BP Hem Split R", 220.000020, 600.0),
-        ("Back Side Hem", 345.0, 600.0),
+        ("Back Side Hem", 340.0, 600.0),
         ("Back Side Waist", 310.0, -12.0),
     ] {
         assert_point(&evaluation, name, x, y);

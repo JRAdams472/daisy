@@ -1,0 +1,193 @@
+{
+  "registryVersion": 1,
+  "description": "Daisy measurement registry v1 — authoritative garment-independent definitions of body measurement keys. All values synthetic reference data in canonical millimetres.",
+  "entries": [
+    {
+      "key": "waist",
+      "name": "Waist circumference",
+      "instruction": "Horizontal circumference at the natural waistline, tape snug but not tight.",
+      "region": "torso",
+      "dimension": "circumference",
+      "bodyData": true,
+      "syntheticDefaultMm": 680,
+      "plausibleRangeMm": [450, 1600],
+      "aliases": { "v1": ["waistCircumference"] }
+    },
+    {
+      "key": "hip",
+      "name": "Hip circumference",
+      "instruction": "Horizontal circumference at the fullest point of the seat, tape level.",
+      "region": "lower-torso",
+      "dimension": "circumference",
+      "bodyData": true,
+      "syntheticDefaultMm": 940,
+      "plausibleRangeMm": [700, 1800],
+      "aliases": { "v1": ["hipCircumference", "seat"] }
+    },
+    {
+      "key": "hipDepth",
+      "name": "Hip depth",
+      "instruction": "Vertical distance from the waistline down to the fullest hip line, measured at the side.",
+      "region": "lower-torso",
+      "dimension": "length",
+      "bodyData": true,
+      "syntheticDefaultMm": 206,
+      "plausibleRangeMm": [120, 350],
+      "aliases": { "v1": [] }
+    },
+    {
+      "key": "bust",
+      "name": "Bust circumference",
+      "instruction": "Horizontal circumference at the fullest point of the bust, tape level across the back.",
+      "region": "torso",
+      "dimension": "circumference",
+      "bodyData": true,
+      "syntheticDefaultMm": 880,
+      "plausibleRangeMm": [600, 1700],
+      "aliases": { "v1": ["bustCircumference", "chestCircumference"] }
+    },
+    {
+      "key": "chest",
+      "name": "Chest width",
+      "instruction": "Width across the front chest between the armscye lines, measured above the bust.",
+      "region": "torso",
+      "dimension": "width",
+      "bodyData": true,
+      "syntheticDefaultMm": 324,
+      "plausibleRangeMm": [220, 520],
+      "aliases": { "v1": ["chestWidth"] }
+    },
+    {
+      "key": "backWidth",
+      "name": "Back width",
+      "instruction": "Width across the back between the armscye lines at shoulder-blade level.",
+      "region": "torso",
+      "dimension": "width",
+      "bodyData": true,
+      "syntheticDefaultMm": 344,
+      "plausibleRangeMm": [240, 560],
+      "aliases": { "v1": [] }
+    },
+    {
+      "key": "neckSize",
+      "name": "Neck circumference",
+      "instruction": "Circumference at the base of the neck where a collar sits.",
+      "region": "neck",
+      "dimension": "circumference",
+      "bodyData": true,
+      "syntheticDefaultMm": 370,
+      "plausibleRangeMm": [280, 550],
+      "aliases": { "v1": ["neckCircumference"] }
+    },
+    {
+      "key": "shoulder",
+      "name": "Shoulder length",
+      "instruction": "From the base of the neck over the shoulder bone to the armscye line.",
+      "region": "torso",
+      "dimension": "length",
+      "bodyData": true,
+      "syntheticDefaultMm": 122.5,
+      "plausibleRangeMm": [90, 180],
+      "aliases": { "v1": ["shoulderLength"] }
+    },
+    {
+      "key": "armscyeDepth",
+      "name": "Armscye depth",
+      "instruction": "Vertical distance from the shoulder-neck point down to the armscye depth line.",
+      "region": "torso",
+      "dimension": "depth",
+      "bodyData": true,
+      "syntheticDefaultMm": 210,
+      "plausibleRangeMm": [140, 320],
+      "aliases": { "v1": ["armholeDepth"] }
+    },
+    {
+      "key": "backWaistLength",
+      "name": "Back waist length",
+      "instruction": "From the prominent bone at the back of the neck down the spine to the waistline.",
+      "region": "torso",
+      "dimension": "length",
+      "bodyData": true,
+      "syntheticDefaultMm": 410,
+      "plausibleRangeMm": [320, 520],
+      "aliases": { "v1": ["backLength"] }
+    },
+    {
+      "key": "sleeveLength",
+      "name": "Sleeve length",
+      "instruction": "From the shoulder bone over the slightly bent elbow to the wrist.",
+      "region": "arm",
+      "dimension": "length",
+      "bodyData": true,
+      "syntheticDefaultMm": 585,
+      "plausibleRangeMm": [450, 750],
+      "aliases": { "v1": ["armLength"] }
+    },
+    {
+      "key": "bodyRise",
+      "name": "Body rise",
+      "instruction": "Vertical distance from the waistline to the crotch level, measured seated.",
+      "region": "lower-torso",
+      "dimension": "length",
+      "bodyData": true,
+      "syntheticDefaultMm": 280,
+      "plausibleRangeMm": [200, 400],
+      "aliases": { "v1": ["crotchDepth", "rise"] }
+    },
+    {
+      "key": "waistToFloor",
+      "name": "Waist to floor",
+      "instruction": "Vertical distance from the waistline to the floor at the side, measured standing.",
+      "region": "leg",
+      "dimension": "length",
+      "bodyData": true,
+      "syntheticDefaultMm": 1040,
+      "plausibleRangeMm": [800, 1300],
+      "aliases": { "v1": ["outseam"] }
+    },
+    {
+      "key": "trouserBottom",
+      "name": "Trouser bottom width",
+      "instruction": "Finished width of one trouser leg at the hem — a garment style preference, not a body measurement.",
+      "region": "leg",
+      "dimension": "width",
+      "bodyData": false,
+      "syntheticDefaultMm": 220,
+      "plausibleRangeMm": [120, 400],
+      "aliases": { "v1": ["hemWidth"] }
+    },
+    {
+      "key": "skirtLength",
+      "name": "Skirt length",
+      "instruction": "Finished skirt length from the waistline — a garment style preference, not a body measurement.",
+      "region": "garment-preference",
+      "dimension": "length",
+      "bodyData": false,
+      "syntheticDefaultMm": 600,
+      "plausibleRangeMm": [300, 1100],
+      "aliases": { "v1": [] }
+    },
+    {
+      "key": "dart",
+      "name": "Dart strength",
+      "instruction": "Dart intake strength used in bodice shaping — a construction preference derived from posture, not a direct body measurement.",
+      "region": "garment-preference",
+      "dimension": "length",
+      "bodyData": false,
+      "syntheticDefaultMm": 70,
+      "plausibleRangeMm": [30, 130],
+      "aliases": { "v1": ["dartIntake"] }
+    },
+    {
+      "key": "sizeIndex",
+      "name": "Size index",
+      "instruction": "Dimensionless grading-size selector indexing the standard size chart — not a body measurement and never unit-converted.",
+      "region": "grading",
+      "dimension": "dimensionless",
+      "bodyData": false,
+      "syntheticDefaultMm": 12,
+      "plausibleRangeMm": [1, 40],
+      "aliases": { "v1": ["size"] }
+    }
+  ]
+}

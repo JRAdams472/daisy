@@ -384,4 +384,25 @@ pub mod wasm {
     pub fn schema_version_wasm() -> u32 {
         crate::schema_version()
     }
+
+    #[wasm_bindgen(js_name = measurementRegistry)]
+    pub fn measurement_registry_wasm() -> Result<String, JsValue> {
+        let registry = crate::registry::try_measurement_registry()
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        serde_json::to_string(registry).map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = validateMeasurementValues)]
+    pub fn validate_measurement_values_wasm(values_json: &str) -> Result<String, JsValue> {
+        let values: std::collections::BTreeMap<String, f64> = serde_json::from_str(values_json)
+            .map_err(|error| {
+                JsValue::from_str(&format!(
+                    "measurement values must be a JSON object of numbers: {error}"
+                ))
+            })?;
+        let registry = crate::registry::try_measurement_registry()
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        serde_json::to_string(&registry.validate_values(&values))
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    }
 }

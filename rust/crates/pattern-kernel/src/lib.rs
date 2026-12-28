@@ -10,6 +10,7 @@ pub mod geometry;
 pub mod ops;
 pub mod pieces;
 pub mod print;
+pub mod registry;
 pub mod render;
 pub mod wrap;
 

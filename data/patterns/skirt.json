@@ -15,7 +15,7 @@
     },
     "hip": {
       "kind": "body",
-      "defaultMm": 960
+      "defaultMm": 940
     },
     "hipDepth": {
       "kind": "body",
