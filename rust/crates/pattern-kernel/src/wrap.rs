@@ -471,6 +471,75 @@ fn wrap_uv_with_shoulder_alignment(
     )
 }
 
+/// N9 initial-placement evaluator: reuses the geometric wrapping model for
+/// arbitrary flat-pattern `(u, y)` vertices rather than the preview grid.
+/// This is initial placement only; cloth rest geometry, stitch topology, and
+/// material axes always come from the N8 flat meshes.
+#[doc(hidden)]
+pub struct PlacementEvaluator<'a> {
+    assembly: &'a GarmentAssembly,
+    form: &'a DressForm,
+    ease_ratio: f64,
+    arc_lookup: HalfSectionLookup,
+    alignment: ShoulderAlignment,
+}
+
+impl<'a> PlacementEvaluator<'a> {
+    #[doc(hidden)]
+    pub fn plan(
+        assembly: &'a GarmentAssembly,
+        form: &'a DressForm,
+        options: PreviewOptions,
+    ) -> KernelResult<Self> {
+        let ease_ratio = reference_ease_ratio(assembly, form);
+        let arc_lookup = half_section_lookup(form.depth_to_width_ratio, options.section_steps);
+        let context = WrapContext {
+            assembly,
+            form,
+            ease_ratio,
+            arc_lookup: &arc_lookup,
+            width_pair_cache: RefCell::new(BTreeMap::new()),
+        };
+        let alignment = plan_shoulder_alignment(assembly, options, &context)?;
+        Ok(Self {
+            assembly,
+            form,
+            ease_ratio,
+            arc_lookup,
+            alignment,
+        })
+    }
+
+    /// Place one piece instance's flat `(u, y)` vertices into form space.
+    #[doc(hidden)]
+    pub fn place_piece(
+        &self,
+        piece: &PieceAssembly,
+        side: PreviewSide,
+        uys: &[(f64, f64)],
+    ) -> Vec<Vec3> {
+        let context = WrapContext {
+            assembly: self.assembly,
+            form: self.form,
+            ease_ratio: self.ease_ratio,
+            arc_lookup: &self.arc_lookup,
+            width_pair_cache: RefCell::new(BTreeMap::new()),
+        };
+        uys.iter()
+            .map(|(u_mm, y_mm)| {
+                wrap_uv_with_shoulder_alignment(
+                    piece,
+                    *u_mm,
+                    *y_mm,
+                    side,
+                    &context,
+                    Some(&self.alignment),
+                )
+            })
+            .collect()
+    }
+}
+
 fn seam_positions(
     piece: &PieceAssembly,
     kind: SeamKind,

@@ -256,6 +256,104 @@ pub fn perform_cloth_work_json(request_json: &str) -> Result<String, String> {
     Ok(response_json)
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DrapeWorkRequest {
+    pub pattern: PatternDefinition,
+    #[serde(default)]
+    pub evaluation: EvaluationOptions,
+    #[serde(default)]
+    pub cloth: crate::cloth::ClothMeshOptions,
+    #[serde(default)]
+    pub drape: crate::drape::DrapeOptions,
+    /// Caller-provided job state for resume; omit for a deterministic fresh run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<crate::drape::DrapeJobState>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DrapeWorkResponse {
+    pub evaluation: Evaluation,
+    pub artifact: crate::drape::GarmentDrapeArtifact,
+    pub state: crate::drape::DrapeJobState,
+    pub status: crate::drape::DrapeJobStatus,
+    pub diagnostics: crate::drape::DrapeDiagnostics,
+}
+
+pub fn perform_drape_work(request: DrapeWorkRequest) -> KernelResult<DrapeWorkResponse> {
+    let pattern_json = serde_json::to_string(&request.pattern).map_err(|error| {
+        crate::error::KernelError::evaluation(format!(
+            "failed to serialize drape pattern for cache identity: {error}"
+        ))
+    })?;
+    let evaluation_json = serde_json::to_string(&request.evaluation).map_err(|error| {
+        crate::error::KernelError::evaluation(format!(
+            "failed to serialize drape evaluation options for cache identity: {error}"
+        ))
+    })?;
+    let cloth_json = serde_json::to_string(&request.cloth).map_err(|error| {
+        crate::error::KernelError::evaluation(format!(
+            "failed to serialize cloth options for cache identity: {error}"
+        ))
+    })?;
+    let drape_json = serde_json::to_string(&request.drape).map_err(|error| {
+        crate::error::KernelError::evaluation(format!(
+            "failed to serialize drape options for cache identity: {error}"
+        ))
+    })?;
+    let cache_key =
+        crate::drape::drape_cache_key(&pattern_json, &evaluation_json, &cloth_json, &drape_json);
+
+    let expanded = crate::ops::expand_pattern_ops(&request.pattern, &request.evaluation)?;
+    let evaluation = evaluate_pattern(&expanded, &request.evaluation)?;
+    let form = crate::form::dress_form_from_measurements(&evaluation.parameters)?;
+    let assembly = crate::assemble::assemble_garment(&expanded, &evaluation)?;
+    let cloth_result =
+        crate::cloth::generate_cloth_garment(&expanded, &evaluation, &form, request.cloth)?;
+    let output = crate::drape::advance_drape(
+        &assembly,
+        &form,
+        &cloth_result.artifact,
+        &cache_key,
+        request.drape.fabric,
+        request.drape.solver,
+        request.resume.as_ref(),
+    )?;
+    Ok(DrapeWorkResponse {
+        evaluation,
+        artifact: output.artifact,
+        state: output.state,
+        status: output.status,
+        diagnostics: output.diagnostics,
+    })
+}
+
+pub fn perform_drape_work_json(request_json: &str) -> Result<String, String> {
+    if request_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "drape work request is too large ({} bytes; maximum {} bytes)",
+            request_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    let request = serde_json::from_str::<DrapeWorkRequest>(request_json)
+        .map_err(|error| format!("invalid drape work request: {error}"))?;
+    let response = perform_drape_work(request).map_err(|error| error.to_string())?;
+    let response_json = serde_json::to_string(&response)
+        .map_err(|error| format!("failed to serialize drape work response: {error}"))?;
+    if response_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "drape work response is too large ({} bytes; maximum {} bytes)",
+            response_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    Ok(response_json)
+}
+
 #[cfg(target_arch = "wasm32")]
 pub mod wasm {
     use wasm_bindgen::prelude::*;
@@ -275,6 +373,11 @@ pub mod wasm {
     #[wasm_bindgen(js_name = performClothWork)]
     pub fn perform_cloth_work_wasm(request_json: &str) -> Result<String, JsValue> {
         crate::api::perform_cloth_work_json(request_json).map_err(|error| JsValue::from_str(&error))
+    }
+
+    #[wasm_bindgen(js_name = performDrapeWork)]
+    pub fn perform_drape_work_wasm(request_json: &str) -> Result<String, JsValue> {
+        crate::api::perform_drape_work_json(request_json).map_err(|error| JsValue::from_str(&error))
     }
 
     #[wasm_bindgen(js_name = schemaVersion)]
