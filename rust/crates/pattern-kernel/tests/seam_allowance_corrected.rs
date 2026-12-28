@@ -187,29 +187,11 @@ fn canonical_allowance_direction_is_fabric_free_at_probe_scale() {
     }
 }
 
-/// Synthetic deep-slit piece from the adversarial catalog: the slit-interior
-/// edges must offset into the slit void, never into the fabric body. The
-/// pre-fix centroid heuristic offset them into the fabric.
-#[test]
-fn deep_slit_interior_edges_offset_into_the_void() {
-    // Rectangle 100x100 with a 20mm-wide, 60mm-deep slit cut into the top
-    // edge: slit mouth at x in [40,60], tip at y=60. Traversed consistently.
-    let coords: &[(f64, f64)] = &[
-        (0.0, 0.0),     // p0 top-left
-        (40.0, 0.0),    // p1 slit lip left
-        (42.0, 60.0),   // p2 slit tip left
-        (58.0, 60.0),   // p3 slit tip right
-        (60.0, 0.0),    // p4 slit lip right
-        (100.0, 0.0),   // p5 top-right
-        (100.0, 100.0), // p6 bottom-right
-        (0.0, 100.0),   // p7 bottom-left
-    ];
+fn synthetic_piece(
+    coords: &[(f64, f64)],
+) -> (PatternDefinition, Evaluation) {
     let mut points = std::collections::BTreeMap::new();
-    let names: Vec<String> = coords
-        .iter()
-        .enumerate()
-        .map(|(i, _)| format!("p{i}"))
-        .collect();
+    let names: Vec<String> = coords.iter().enumerate().map(|(i, _)| format!("p{i}")).collect();
     for (i, (x, y)) in coords.iter().enumerate() {
         points.insert(
             names[i].clone(),
@@ -232,8 +214,8 @@ fn deep_slit_interior_edges_offset_into_the_void() {
         })
         .collect();
     let piece = pattern_schema::Piece {
-        id: "slit-piece".to_string(),
-        name: "slit-piece".to_string(),
+        id: "synthetic".to_string(),
+        name: "synthetic".to_string(),
         cut_quantity: 1,
         mirror_pair: false,
         boundary,
@@ -246,7 +228,7 @@ fn deep_slit_interior_edges_offset_into_the_void() {
     let definition = PatternDefinition {
         schema_version: 1,
         meta: pattern_schema::PatternMeta {
-            name: "slit-test".to_string(),
+            name: "synthetic".to_string(),
             description: None,
             source: None,
             tags: vec![],
@@ -265,6 +247,27 @@ fn deep_slit_interior_edges_offset_into_the_void() {
         ops: vec![],
     };
     let evaluation = evaluate_pattern(&definition, &EvaluationOptions::default()).unwrap();
+    (definition, evaluation)
+}
+
+/// Synthetic deep-slit piece from the adversarial catalog: the slit-interior
+/// edges must offset into the slit void, never into the fabric body. The
+/// pre-fix centroid heuristic offset them into the fabric.
+#[test]
+fn deep_slit_interior_edges_offset_into_the_void() {
+    // Rectangle 100x100 with a 20mm-wide, 60mm-deep slit cut into the top
+    // edge: slit mouth at x in [40,60], tip at y=60. Traversed consistently.
+    let coords: &[(f64, f64)] = &[
+        (0.0, 0.0),    // p0 top-left
+        (40.0, 0.0),   // p1 slit lip left
+        (42.0, 60.0),  // p2 slit tip left
+        (58.0, 60.0),  // p3 slit tip right
+        (60.0, 0.0),   // p4 slit lip right
+        (100.0, 0.0),  // p5 top-right
+        (100.0, 100.0),// p6 bottom-right
+        (0.0, 100.0),  // p7 bottom-left
+    ];
+    let (definition, evaluation) = synthetic_piece(coords);
     let piece = &definition.pieces[0];
     let allowance = compute_seam_allowance_boundary(&definition, &evaluation, piece).unwrap();
     let polygon = piece_boundary_polygon(&definition, &evaluation, piece).unwrap();
@@ -315,5 +318,72 @@ fn deep_slit_interior_edges_offset_into_the_void() {
                 mid.y
             );
         }
+    }
+}
+
+/// U-shaped piece from the adversarial catalog: the interior edges of the
+/// U-channel must offset into the channel void. The pre-fix centroid
+/// heuristic read the channel-interior edge midpoints as facing the
+/// centroid (which sits in the base fabric below the channel) and offset
+/// them into the fabric walls.
+#[test]
+fn u_shape_channel_interior_edges_offset_into_the_void() {
+    // U-shape: outer 120x90, channel 40 wide x 60 deep opening at the top.
+    // Traversal is consistent around the concave polygon.
+    let coords: &[(f64, f64)] = &[
+        (0.0, 0.0),     // top-left
+        (40.0, 0.0),    // channel lip left
+        (40.0, 60.0),   // channel floor left
+        (80.0, 60.0),   // channel floor right
+        (80.0, 0.0),    // channel lip right
+        (120.0, 0.0),   // top-right
+        (120.0, 90.0),  // bottom-right
+        (0.0, 90.0),    // bottom-left
+    ];
+    let (definition, evaluation) = synthetic_piece(coords);
+    let piece = &definition.pieces[0];
+    let allowance = compute_seam_allowance_boundary(&definition, &evaluation, piece).unwrap();
+
+    // Left channel wall edge runs (40,0)->(40,60). Its correct outward
+    // direction is +x, into the channel void. The wall's allowance line must
+    // sit right of x=40 along most of the wall. Because the channel is 40mm
+    // wide and allowances are 10mm, no overlap is possible here: every wall
+    // allowance point must remain strictly inside the void corridor.
+    let wall_segments: Vec<_> = allowance
+        .segments
+        .iter()
+        .filter(|s| {
+            let miny = s.a.y.min(s.b.y);
+            let maxy = s.a.y.max(s.b.y);
+            maxy - miny > 30.0 && s.a.x > 25.0 && s.a.x < 95.0
+        })
+        .collect();
+    assert!(
+        !wall_segments.is_empty(),
+        "expected channel-wall allowance segments in the channel x-corridor"
+    );
+    for seg in &wall_segments {
+        for endpoint in [seg.a, seg.b] {
+            assert!(
+                endpoint.x > 40.0 - 1e-6,
+                "left channel wall allowance endpoint ({:.2},{:.2}) inside the fabric wall",
+                endpoint.x,
+                endpoint.y
+            );
+        }
+    }
+
+    // Global invariant for this piece: the channel is wide enough that no
+    // overlap excuse exists — no allowance segment midpoint may sit inside
+    // the fabric at all.
+    let polygon = piece_boundary_polygon(&definition, &evaluation, piece).unwrap();
+    for seg in &allowance.segments {
+        let mid = Vec2::new((seg.a.x + seg.b.x) / 2.0, (seg.a.y + seg.b.y) / 2.0);
+        assert!(
+            !point_in_polygon(mid, &polygon),
+            "U-shape allowance midpoint ({:.2},{:.2}) inside fabric",
+            mid.x,
+            mid.y
+        );
     }
 }
