@@ -187,11 +187,13 @@ fn canonical_allowance_direction_is_fabric_free_at_probe_scale() {
     }
 }
 
-fn synthetic_piece(
-    coords: &[(f64, f64)],
-) -> (PatternDefinition, Evaluation) {
+fn synthetic_piece(coords: &[(f64, f64)]) -> (PatternDefinition, Evaluation) {
     let mut points = std::collections::BTreeMap::new();
-    let names: Vec<String> = coords.iter().enumerate().map(|(i, _)| format!("p{i}")).collect();
+    let names: Vec<String> = coords
+        .iter()
+        .enumerate()
+        .map(|(i, _)| format!("p{i}"))
+        .collect();
     for (i, (x, y)) in coords.iter().enumerate() {
         points.insert(
             names[i].clone(),
@@ -258,14 +260,14 @@ fn deep_slit_interior_edges_offset_into_the_void() {
     // Rectangle 100x100 with a 20mm-wide, 60mm-deep slit cut into the top
     // edge: slit mouth at x in [40,60], tip at y=60. Traversed consistently.
     let coords: &[(f64, f64)] = &[
-        (0.0, 0.0),    // p0 top-left
-        (40.0, 0.0),   // p1 slit lip left
-        (42.0, 60.0),  // p2 slit tip left
-        (58.0, 60.0),  // p3 slit tip right
-        (60.0, 0.0),   // p4 slit lip right
-        (100.0, 0.0),  // p5 top-right
-        (100.0, 100.0),// p6 bottom-right
-        (0.0, 100.0),  // p7 bottom-left
+        (0.0, 0.0),     // p0 top-left
+        (40.0, 0.0),    // p1 slit lip left
+        (42.0, 60.0),   // p2 slit tip left
+        (58.0, 60.0),   // p3 slit tip right
+        (60.0, 0.0),    // p4 slit lip right
+        (100.0, 0.0),   // p5 top-right
+        (100.0, 100.0), // p6 bottom-right
+        (0.0, 100.0),   // p7 bottom-left
     ];
     let (definition, evaluation) = synthetic_piece(coords);
     let piece = &definition.pieces[0];
@@ -331,14 +333,14 @@ fn u_shape_channel_interior_edges_offset_into_the_void() {
     // U-shape: outer 120x90, channel 40 wide x 60 deep opening at the top.
     // Traversal is consistent around the concave polygon.
     let coords: &[(f64, f64)] = &[
-        (0.0, 0.0),     // top-left
-        (40.0, 0.0),    // channel lip left
-        (40.0, 60.0),   // channel floor left
-        (80.0, 60.0),   // channel floor right
-        (80.0, 0.0),    // channel lip right
-        (120.0, 0.0),   // top-right
-        (120.0, 90.0),  // bottom-right
-        (0.0, 90.0),    // bottom-left
+        (0.0, 0.0),    // top-left
+        (40.0, 0.0),   // channel lip left
+        (40.0, 60.0),  // channel floor left
+        (80.0, 60.0),  // channel floor right
+        (80.0, 0.0),   // channel lip right
+        (120.0, 0.0),  // top-right
+        (120.0, 90.0), // bottom-right
+        (0.0, 90.0),   // bottom-left
     ];
     let (definition, evaluation) = synthetic_piece(coords);
     let piece = &definition.pieces[0];
