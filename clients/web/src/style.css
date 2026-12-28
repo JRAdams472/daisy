@@ -463,3 +463,116 @@ input[type="checkbox"], input[type="radio"] { accent-color: #2f6690; }
   }
   .board-area { min-height: calc(100vh - 135px); }
 }
+
+/* 3D preview (N10) */
+.board-view-toggle {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(75, 62, 42, 0.22);
+  border-radius: 8px;
+  padding: 2px;
+  backdrop-filter: blur(3px);
+}
+.board-view-tab {
+  border: none;
+  background: transparent;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  color: #5b4f3a;
+}
+.board-view-tab.active {
+  background: #4b3e2a;
+  color: #f7f3ea;
+}
+.board-view-tab:focus-visible {
+  outline: 2px solid #2f6f9f;
+  outline-offset: 1px;
+}
+
+.preview3d-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #1e2126;
+}
+.preview3d-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 168px;
+  background: rgba(247, 243, 234, 0.97);
+  border-bottom: 1px solid rgba(75, 62, 42, 0.18);
+  flex-wrap: wrap;
+}
+.preview3d-status {
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #d8d3c8;
+  background: rgba(30, 33, 38, 0.92);
+}
+.preview3d-progress {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+}
+.preview3d-progress::-webkit-progress-bar { background: #2a2e35; }
+.preview3d-progress::-webkit-progress-value { background: #7f9ccb; }
+.preview3d-progress::-moz-progress-bar { background: #7f9ccb; }
+.preview3d-hint {
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: #9a9484;
+  background: rgba(30, 33, 38, 0.92);
+}
+.viewer3d-host {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.viewer3d-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+.viewer3d-fallback {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #d8d3c8;
+  padding: 24px;
+  text-align: center;
+}
+.preview3d-diagnostics {
+  max-height: 180px;
+  overflow: auto;
+  background: rgba(247, 243, 234, 0.97);
+  border-top: 1px solid rgba(75, 62, 42, 0.18);
+  padding: 6px 12px 10px;
+  font-size: 12px;
+  color: #4b4232;
+}
+.preview3d-diagnostics summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.preview3d-diagnostics dl {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr;
+  gap: 2px 14px;
+  margin: 0;
+}
+.preview3d-diagnostics dt { font-weight: 600; color: #6b5c42; }
+.preview3d-diagnostics dd { margin: 0; }
