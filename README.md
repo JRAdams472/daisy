@@ -191,6 +191,7 @@ credentials.
 - `docs/evidence/n4/` - reviewed synthetic N4 browser screenshots and PDF evidence
 - `docs/evidence/n5/` - reviewed synthetic N5 sharing-workflow browser screenshots
 - `docs/evidence/n8-cloth/` - synthetic N8 cloth mesh statistics, native/wasm parity, wasm timing, and dependency-validation evidence
+- `docs/evidence/n9-drape/` - synthetic N9 equilibrium/penetration/strain metrics for all canonical cases, native/wasm parity, resolution sensitivity, and solver-stability findings
 
 ## Status
 
