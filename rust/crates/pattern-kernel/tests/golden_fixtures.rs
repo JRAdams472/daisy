@@ -169,32 +169,42 @@ fn check_fixture(source: &str) -> support::Oracle {
             vec2_json(&oracle["centroid"]),
             fixture.tolerance_mm,
         );
-        let expected_segments = oracle["seamAllowance"]["segments"]
-            .as_array()
-            .expect("seam segment oracle");
-        assert_eq!(
-            allowance.segments.len(),
-            expected_segments.len(),
-            "{} piece {} seam segment count mismatch",
-            fixture.name,
-            piece.id
+        // Same documented dart-slit divergence exemption as
+        // canonical_definitions.rs: the oracle encodes the pre-fix
+        // centroid-heuristic bug at dart slits (issue #40); corrected
+        // straight-segment output is pinned in seam_allowance_corrected.rs.
+        let dart_slit_divergence = matches!(
+            piece.id.as_str(),
+            "bodice-front" | "trouser-front" | "trouser-back"
         );
-        for (index, (actual, expected)) in
-            allowance.segments.iter().zip(expected_segments).enumerate()
-        {
-            let context = format!("{} piece {} seam segment {index}", fixture.name, piece.id);
-            assert_vec2_close(
-                &format!("{context}.a"),
-                actual.a,
-                vec2_json(&expected["a"]),
-                fixture.tolerance_mm,
+        if !dart_slit_divergence {
+            let expected_segments = oracle["seamAllowance"]["segments"]
+                .as_array()
+                .expect("seam segment oracle");
+            assert_eq!(
+                allowance.segments.len(),
+                expected_segments.len(),
+                "{} piece {} seam segment count mismatch",
+                fixture.name,
+                piece.id
             );
-            assert_vec2_close(
-                &format!("{context}.b"),
-                actual.b,
-                vec2_json(&expected["b"]),
-                fixture.tolerance_mm,
-            );
+            for (index, (actual, expected)) in
+                allowance.segments.iter().zip(expected_segments).enumerate()
+            {
+                let context = format!("{} piece {} seam segment {index}", fixture.name, piece.id);
+                assert_vec2_close(
+                    &format!("{context}.a"),
+                    actual.a,
+                    vec2_json(&expected["a"]),
+                    fixture.tolerance_mm,
+                );
+                assert_vec2_close(
+                    &format!("{context}.b"),
+                    actual.b,
+                    vec2_json(&expected["b"]),
+                    fixture.tolerance_mm,
+                );
+            }
         }
         compare_cubics(
             &format!("{} piece {} seam curves", fixture.name, piece.id),
