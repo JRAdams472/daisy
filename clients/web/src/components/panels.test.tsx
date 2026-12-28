@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { PatternDefinition, RenderedPattern } from '../types';
@@ -7,6 +8,8 @@ import { ProfilePanel } from './ProfilePanel';
 import { InspectorPanel } from './InspectorPanel';
 import { LayersPanel } from './LayersPanel';
 import { PrintPanel } from './PrintPanel';
+
+const registry = JSON.parse(readFileSync('../../data/measurement-registry-v1.json', 'utf8')) as import('../types').MeasurementRegistry;
 
 function definition(): PatternDefinition {
   return {
@@ -36,10 +39,10 @@ function snapshot(): WorkbenchSnapshot {
 describe('ProfilePanel', () => {
   it('selects, edits, creates, deletes, and validates measurement profiles', () => {
     const def = definition();
-    const first = createDefaultProfile(def, 'First', 'first');
-    const second = createDefaultProfile(def, 'Second', 'second');
+    const first = createDefaultProfile(def, registry, 'First', 'first');
+    const second = createDefaultProfile(def, registry, 'Second', 'second');
     const onSelect = vi.fn(); const onCreate = vi.fn(); const onDelete = vi.fn(); const onUpdate = vi.fn(); const onImport = vi.fn();
-    render(<ProfilePanel definition={def} profiles={[first, second]} activeProfile={first} units="metric" onSelect={onSelect} onCreate={onCreate} onDelete={onDelete} onUpdate={onUpdate} onImport={onImport} />);
+    render(<ProfilePanel definition={def} registry={registry} profiles={[first, second]} activeProfile={first} units="metric" onSelect={onSelect} onCreate={onCreate} onDelete={onDelete} onUpdate={onUpdate} onImport={onImport} />);
     fireEvent.change(screen.getByLabelText(/profile/i), { target: { value: 'second' } });
     expect(onSelect).toHaveBeenCalledWith('second');
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
@@ -50,7 +53,7 @@ describe('ProfilePanel', () => {
     expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ name: 'Custom fit' }));
     fireEvent.blur(screen.getByLabelText('waist measurement'), { target: { value: '70 cm' } });
     expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ values: expect.objectContaining({ waist: 700 }) }));
-    expect(screen.getByText(/sizeIndex/i)).toBeInTheDocument();
+    expect(screen.getByText(/size index/i)).toBeInTheDocument();
   });
 });
 

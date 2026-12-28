@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { PatternDefinition, UnitSystem } from '../types';
+import type { MeasurementRegistry, PatternDefinition, UnitSystem } from '../types';
 import {
   isDimensionlessMeasurement,
   MeasurementProfile,
@@ -11,6 +11,7 @@ import { formatLength, parseLength } from '../board/units';
 
 interface ProfilePanelProps {
   definition: PatternDefinition;
+  registry: MeasurementRegistry;
   profiles: MeasurementProfile[];
   activeProfile: MeasurementProfile;
   units: UnitSystem;
@@ -75,7 +76,7 @@ export function ProfilePanel(props: ProfilePanelProps) {
   const [newKey, setNewKey] = useState('');
   const [newValue, setNewValue] = useState('');
   const [message, setMessage] = useState('');
-  const issues = validateProfile(activeProfile, definition);
+  const issues = validateProfile(activeProfile, definition, props.registry);
   const keys = measurementKeysForPattern(definition, activeProfile.values);
 
   const patch = (partial: Partial<MeasurementProfile>) => props.onUpdate({ ...activeProfile, ...partial });
@@ -151,12 +152,14 @@ export function ProfilePanel(props: ProfilePanelProps) {
       <div className="measurement-list">
         {keys.map((key) => {
           const parameter = definition.parameters[key];
+          const entry = props.registry.entries.find((candidate) => candidate.key === key);
           const dimensionless = isDimensionlessMeasurement(key);
           return (
             <div key={key} className="measurement-row">
-              <span title={dimensionless ? 'Dimensionless size selector' : `${key} in canonical millimetres`}>
-                {key}
+              <span title={entry ? entry.instruction : dimensionless ? 'Dimensionless size selector' : `${key} in canonical millimetres`}>
+                {entry ? entry.name : key}
                 {dimensionless ? <small> size</small> : null}
+                {entry && !entry.bodyData ? <small className="measurement-nonbody" title="Garment or grading preference, not a body measurement"> pref</small> : null}
               </span>
               <MeasurementValueInput measurementKey={key} value={activeProfile.values[key]} units={units} onChange={(value) => setMeasurement(key, value)} />
               {parameter ? null : <small className="warning-text">unused</small>}

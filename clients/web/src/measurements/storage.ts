@@ -1,10 +1,10 @@
-import type { PatternDefinition } from '../types';
+import type { MeasurementRegistry, PatternDefinition } from '../types';
 import { createDefaultProfile, MeasurementProfile, validateMeasurementKey } from './profiles';
 
 const STORAGE_KEY = 'daisy:measurement-profiles:v1';
 
-export function loadProfiles(definition: PatternDefinition): MeasurementProfile[] {
-  const fallback = () => [createDefaultProfile(definition, 'Standard size 12', 'profile-default')];
+export function loadProfiles(definition: PatternDefinition, registry: MeasurementRegistry): MeasurementProfile[] {
+  const fallback = () => [createDefaultProfile(definition, registry, 'Standard size 12', 'profile-default')];
   try {
     if (typeof localStorage === 'undefined') return fallback();
     const raw = localStorage.getItem(STORAGE_KEY);
