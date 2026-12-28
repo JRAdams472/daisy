@@ -8,41 +8,42 @@
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\06-stale-invalidation.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\07-accurate-cancelled.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\09-fast-preview-bodice.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\10-accurate-complete-bodice.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\08-fast-preview-skirt-large24.png"
   ],
   "states": [
     {
       "label": "fast-preview",
       "status": "Approximate geometric preview — not a physical fit validation",
-      "at": "2026-12-28T17:29:22.044Z"
+      "at": "2026-12-28T17:36:02.004Z"
     },
     {
       "label": "accurate-progress",
       "status": "Accurate drape in progress: release stage, step 240 of 2400",
-      "at": "2026-12-28T17:29:31.792Z"
+      "at": "2026-12-28T17:36:05.395Z"
     },
     {
       "label": "accurate-complete",
       "status": "Accurate drape complete",
-      "at": "2026-12-28T17:29:46.589Z"
+      "at": "2026-12-28T17:36:11.797Z"
     },
     {
       "label": "accurate-cache-hit",
       "status": "Accurate drape complete (cached result)",
-      "at": "2026-12-28T17:29:46.809Z"
+      "at": "2026-12-28T17:36:11.929Z"
     },
     {
       "label": "after-edit-stale-invalidation",
       "status": "Approximate geometric preview — not a physical fit validation",
-      "at": "2026-12-28T17:29:47.707Z"
+      "at": "2026-12-28T17:36:12.754Z"
     },
     {
       "label": "accurate-cancelled",
       "status": "Accurate drape cancelled",
-      "at": "2026-12-28T17:29:51.741Z"
+      "at": "2026-12-28T17:36:16.192Z"
     }
   ],
-  "diagnostics": "Drape diagnosticsStatusEquilibrium reachedSolver steps662 steps (1.38 s simulated)Runtime23.2 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 0.91 mm, max 1.28 mmStrainp95 2.2%, excess p95 0.50 mmSelf-collisiondisabled — panels can overlap in this phaseFabric150 gsm woven-like default",
+  "diagnostics": "Drape diagnosticsStatusEquilibrium reachedSolver steps662 steps (1.38 s simulated)Runtime8.6 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 0.91 mm, max 1.28 mmStrainp95 2.2%, excess p95 0.50 mmSelf-collisiondisabled — panels can overlap in this phaseFabric150 gsm woven-like default",
   "keyboardContracts": {
     "toolbarButtons": [
       {

@@ -223,6 +223,15 @@ async function main() {
   await waitFor(`(document.querySelector('input[aria-label="Pattern name"]')?.value ?? '').includes('bodice')`, 'bodice pattern loaded', 15000);
   await sleep(4000);
   log.captures.push(await screenshot('09-fast-preview-bodice.png'));
+
+  // Accurate-mode evidence for the bodice (acceptance bullet 9 asks for
+  // fast and accurate modes covering at least one bodice and one skirt).
+  await clickButton('Run accurate drape');
+  await waitFor(`(document.querySelector('.preview3d-status')?.textContent ?? '').includes('in progress')`, 'bodice accurate started');
+  await waitFor(`(document.querySelector('.preview3d-status')?.textContent ?? '').includes('Accurate drape complete')`, 'bodice accurate complete', 180000);
+  // Diagnostics render in an always-open disclosure; no interaction needed.
+  await sleep(1200);
+  log.captures.push(await screenshot('10-accurate-complete-bodice.png'));
   // Return to the skirt for the large24 measurement evidence.
   await clickElement(`[...document.querySelectorAll('button')].find((button) => button.textContent.includes('Skirt block'))`, 'skirt starter');
   await waitFor(`(document.querySelector('input[aria-label="Pattern name"]')?.value ?? '').includes('skirt')`, 'skirt pattern reloaded', 15000);

@@ -31,6 +31,11 @@ measurements; no personal measurements or user content appear in any capture.
 - `09-fast-preview-bodice.png` - fast preview for the canonical bodice block
   at synthetic size12 defaults, loaded through the starter-pattern flow:
   front/back pieces wrapped on the torso form with bust shaping visible.
+- `10-accurate-complete-bodice.png` - accurate-mode evidence for the bodice:
+  equilibrium reached at 711 steps (1.48 s simulated) in 9.0 s wall time,
+  zero penetration, diagnostics disclosure open. Together with captures
+  03/04 this satisfies the accurate-mode evidence for both canonical
+  garments.
 - `capture-log.json` - machine-readable state transitions, diagnostics text,
   and keyboard-accessibility contract checks recorded during the same run.
 
