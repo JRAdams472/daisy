@@ -346,32 +346,45 @@ fn check_canonical(canonical_source: &str, oracle_source: &str) {
             vec2_json(&oracle_geometry["centroid"]),
             oracle.tolerance_mm,
         );
-        let expected_segments = oracle_geometry["seamAllowance"]["segments"]
-            .as_array()
-            .expect("seam segment oracle");
-        assert_eq!(
-            allowance.segments.len(),
-            expected_segments.len(),
-            "{} piece {} seam segment count mismatch",
-            oracle.name,
-            piece.id
+        // Dart-slit pieces intentionally diverge from the Matilda oracle in
+        // their straight seam segments: the oracle encodes the centroid-
+        // heuristic outward bug (allowance segments crossing into fabric at
+        // dart slits) that issue #40 fixed. Curved-edge allowances are
+        // unaffected and still compared below; the corrected straight-segment
+        // output is pinned exactly in `seam_allowance_corrected.rs`.
+        // See docs/cad-modernization/seam-allowance-adversarial-catalog.md.
+        let dart_slit_divergence = matches!(
+            piece.id.as_str(),
+            "bodice-front" | "trouser-front" | "trouser-back"
         );
-        for (index, (actual, expected)) in
-            allowance.segments.iter().zip(expected_segments).enumerate()
-        {
-            let context = format!("{} piece {} seam segment {index}", oracle.name, piece.id);
-            assert_vec2_close(
-                &format!("{context}.a"),
-                actual.a,
-                vec2_json(&expected["a"]),
-                oracle.tolerance_mm,
+        if !dart_slit_divergence {
+            let expected_segments = oracle_geometry["seamAllowance"]["segments"]
+                .as_array()
+                .expect("seam segment oracle");
+            assert_eq!(
+                allowance.segments.len(),
+                expected_segments.len(),
+                "{} piece {} seam segment count mismatch",
+                oracle.name,
+                piece.id
             );
-            assert_vec2_close(
-                &format!("{context}.b"),
-                actual.b,
-                vec2_json(&expected["b"]),
-                oracle.tolerance_mm,
-            );
+            for (index, (actual, expected)) in
+                allowance.segments.iter().zip(expected_segments).enumerate()
+            {
+                let context = format!("{} piece {} seam segment {index}", oracle.name, piece.id);
+                assert_vec2_close(
+                    &format!("{context}.a"),
+                    actual.a,
+                    vec2_json(&expected["a"]),
+                    oracle.tolerance_mm,
+                );
+                assert_vec2_close(
+                    &format!("{context}.b"),
+                    actual.b,
+                    vec2_json(&expected["b"]),
+                    oracle.tolerance_mm,
+                );
+            }
         }
         compare_cubics(
             &format!("{} piece {} seam curves", oracle.name, piece.id),
