@@ -4,7 +4,8 @@
 > contracts are tracked as GitHub issues before implementation.
 > Progress: N7 - Geometric preview kernel merged (PR #30). N8 - Cloth mesh
 > and stitch topology merged (PR #35). N9 - Accurate drape kernel merged
-> (PR #36). N10 - Dual-mode client viewer (#28) is the next phase.
+> (PR #36). N10 - Dual-mode client viewer merged (PR #37). N11 coverage
+> extensions and N12 cloth quality (#32/#33) remain.
 
 ## 1. Direction
 

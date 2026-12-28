@@ -50,6 +50,7 @@ format is `docs/pattern-schema-v0.md`.
 - `cd clients/web && npm run build` - typecheck and production-build the web
   client and WASM kernel
 - `cd clients/web && npm audit --audit-level=high` - audit npm dependencies
+- `cd clients/web && node scripts/capture-n10-evidence.mjs` - capture synthetic N10 3D-preview browser evidence into `docs/evidence/n10-client/` against a running dev server
 - `cd clients/web && npm run capture:evidence` - capture synthetic browser
   screenshots and PDF evidence against a running local dev server
 - `cd clients/web && npm run capture:sharing-evidence` - start isolated mock
@@ -172,4 +173,4 @@ Use the committed project skills for the work they describe:
 
 ## Status
 
-N0 - Foundation through N6 - Ops library port are merged, completing the initial build in `docs/specification.md` section 5. In the 3D preview/cloth arc (`docs/3d-preview-megaplan.md`), N7 - Geometric preview kernel, N8 - Cloth mesh and stitch topology, and N9 - Accurate drape kernel are merged; remaining phases are N10 - Dual-mode client viewer (#28), N11 coverage extensions, and N12 cloth quality (#32/#33), plus post-N10 visual work (#31/#34). Other remaining work is follow-up issues and the post-initial-build items (grading/size charts, collaboration) marked later in the plan.
+N0 - Foundation through N6 - Ops library port are merged, completing the initial build in `docs/specification.md` section 5. In the 3D preview/cloth arc (`docs/3d-preview-megaplan.md`), N7 - Geometric preview kernel, N8 - Cloth mesh and stitch topology, N9 - Accurate drape kernel, and N10 - Dual-mode client viewer are merged; remaining phases are N11 coverage extensions, and N12 cloth quality (#32/#33), plus post-N10 visual work (#31/#34). Other remaining work is follow-up issues and the post-initial-build items (grading/size charts, collaboration) marked later in the plan.

@@ -192,6 +192,7 @@ credentials.
 - `docs/evidence/n5/` - reviewed synthetic N5 sharing-workflow browser screenshots
 - `docs/evidence/n8-cloth/` - synthetic N8 cloth mesh statistics, native/wasm parity, wasm timing, and dependency-validation evidence
 - `docs/evidence/n9-drape/` - synthetic N9 equilibrium/penetration/strain metrics for all canonical cases, native/wasm parity, resolution sensitivity, and solver-stability findings
+- `docs/evidence/n10-client/` - synthetic N10 browser captures of the dual-mode 3D client: fast/accurate modes for bodice and skirt, progress, cache hit, stale invalidation, cancellation, diagnostics, and bundle measurements
 
 ## Status
 
