@@ -202,3 +202,122 @@ fn embedded_registry_round_trips_through_json_boundary() {
     assert_eq!(parsed.entries.len(), registry.entries.len());
     assert!(json.len() < 64 * 1024, "registry json should stay small");
 }
+
+// Negative integrity cases: the drift guard is meaningless unless its
+// failure branches are proven to fire. Each test corrupts one invariant in
+// an in-memory registry copy and asserts the guard reports it.
+
+fn corrupted_registry(
+    corrupt: impl FnOnce(&mut pattern_kernel::registry::MeasurementRegistry),
+) -> Vec<String> {
+    let mut registry = measurement_registry().clone();
+    corrupt(&mut registry);
+    registry.integrity_errors()
+}
+
+#[test]
+fn integrity_guard_fires_on_duplicate_keys() {
+    let errors = corrupted_registry(|registry| {
+        let duplicate = registry.entries[0].clone();
+        registry.entries.push(duplicate);
+    });
+    assert!(
+        errors.iter().any(|error| error.contains("duplicate key")),
+        "expected duplicate-key error, got: {errors:?}"
+    );
+}
+
+#[test]
+fn integrity_guard_fires_on_empty_fields() {
+    let errors = corrupted_registry(|registry| {
+        registry.entries[0].instruction = String::new();
+    });
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("empty key/name/instruction")),
+        "expected empty-field error, got: {errors:?}"
+    );
+}
+
+#[test]
+fn integrity_guard_fires_on_implausible_range() {
+    let errors = corrupted_registry(|registry| {
+        registry.entries[0].plausible_range_mm = [900.0, 100.0];
+    });
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("implausible range")),
+        "expected implausible-range error, got: {errors:?}"
+    );
+}
+
+#[test]
+fn integrity_guard_fires_on_default_outside_range() {
+    let errors = corrupted_registry(|registry| {
+        registry.entries[0].synthetic_default_mm = 1.0;
+    });
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("outside its own plausible range")),
+        "expected default-outside-range error, got: {errors:?}"
+    );
+}
+
+#[test]
+fn integrity_guard_fires_on_dimensionless_body_data() {
+    let errors = corrupted_registry(|registry| {
+        let entry = registry
+            .entries
+            .iter_mut()
+            .find(|entry| entry.key == "sizeIndex")
+            .unwrap();
+        entry.body_data = true;
+    });
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("dimensionless and body data")),
+        "expected dimensionless-body error, got: {errors:?}"
+    );
+}
+
+#[test]
+fn integrity_guard_fires_on_alias_colliding_with_key() {
+    let errors = corrupted_registry(|registry| {
+        let entry = registry
+            .entries
+            .iter_mut()
+            .find(|entry| entry.key == "hip")
+            .unwrap();
+        entry
+            .aliases
+            .insert("v1".to_string(), vec!["waist".to_string()]);
+    });
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("collides with a registered key")),
+        "expected alias-key collision error, got: {errors:?}"
+    );
+}
+
+#[test]
+fn integrity_guard_fires_on_alias_claimed_by_two_entries() {
+    let errors = corrupted_registry(|registry| {
+        let entry = registry
+            .entries
+            .iter_mut()
+            .find(|entry| entry.key == "waist")
+            .unwrap();
+        entry
+            .aliases
+            .insert("v1".to_string(), vec!["seat".to_string()]);
+    });
+    assert!(
+        errors.iter().any(|error| error.contains("claimed by both")),
+        "expected alias-ownership error, got: {errors:?}"
+    );
+}
