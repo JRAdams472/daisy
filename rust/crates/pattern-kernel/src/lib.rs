@@ -1,6 +1,7 @@
 pub mod api;
 pub mod assemble;
 pub mod cloth;
+pub mod drape;
 pub mod error;
 pub mod evaluate;
 pub mod expr;

@@ -285,6 +285,7 @@ pub struct HalfSectionLookup {
     pub points: Vec<(f64, f64)>,
     pub cumulative_lengths: Vec<f64>,
     pub total_length: f64,
+    pub depth_to_width_ratio: f64,
 }
 
 /// Builds a reusable arc-length lookup for the unit-width half ellipse.
@@ -297,6 +298,7 @@ pub fn half_section_lookup(depth_to_width_ratio: f64, steps: usize) -> HalfSecti
         points,
         cumulative_lengths,
         total_length,
+        depth_to_width_ratio,
     }
 }
 
@@ -316,9 +318,17 @@ pub fn point_at_scaled_half_section_arc(
     while index + 1 < cumulative.len() && cumulative[index + 1] < target {
         index += 1;
     }
+    // The unit lookup bakes the depth-to-width aspect into its y coordinates.
+    // Divide that aspect back out before scaling by the section depth radius,
+    // otherwise depth is squashed by the aspect ratio twice.
+    let y_scale = if lookup.depth_to_width_ratio > 1e-9 {
+        radius_y_mm / lookup.depth_to_width_ratio
+    } else {
+        radius_x_mm
+    };
     if index + 1 >= cumulative.len() {
         let point = points[points.len() - 1];
-        return (point.0 * radius_x_mm, point.1 * radius_y_mm);
+        return (point.0 * radius_x_mm, point.1 * y_scale);
     }
     let span = cumulative[index + 1] - cumulative[index];
     let t = if span <= 1e-9 {
@@ -330,7 +340,7 @@ pub fn point_at_scaled_half_section_arc(
     let b = points[index + 1];
     (
         (a.0 + (b.0 - a.0) * t) * radius_x_mm,
-        (a.1 + (b.1 - a.1) * t) * radius_y_mm,
+        (a.1 + (b.1 - a.1) * t) * y_scale,
     )
 }
 
