@@ -7,4 +7,11 @@ import type { DrapeStageRecord } from "./DrapeStageRecord";
 import type { DrapeStitchDiagnostics } from "./DrapeStitchDiagnostics";
 import type { DrapeStrainDiagnostics } from "./DrapeStrainDiagnostics";
 
-export type DrapeDiagnostics = { cacheKey: string, fabric: DrapeFabricSettings, solver: DrapeSolverSettings, parameterClassification: string, selfCollisionNote: string, stageRecords: Array<DrapeStageRecord>, initialPenetration: DrapePenetrationDiagnostics, initialStitchMismatch: DrapeStitchDiagnostics, finalPenetration: DrapePenetrationDiagnostics | null, finalStitchSeparation: DrapeStitchDiagnostics | null, finalStrain: DrapeStrainDiagnostics | null, vertexCount: number, triangleCount: number, stitchConstraintCount: number, closureConstraintCount: number, closureMode: DrapeClosureMode, closureAlignmentMeanMm: number, closureAlignmentMaxMm: number, simulatedSeconds: number, finalMaxVelocityMmPerS: number, incompleteReason: string | null, failureReason: string | null, };
+export type DrapeDiagnostics = { cacheKey: string, fabric: DrapeFabricSettings, solver: DrapeSolverSettings, parameterClassification: string, 
+/**
+ * How grainline-derived material axes affect the solver mesh in this
+ * slice. rapier-cloth-core supports direction-scaled XPBD edge stretch
+ * only; hinge/bend stiffness and triangle scaling are per-element
+ * scalar, so bending is isotropic in this first accurate slice.
+ */
+materialAxisUsage: string, selfCollisionNote: string, stageRecords: Array<DrapeStageRecord>, initialPenetration: DrapePenetrationDiagnostics, initialStitchMismatch: DrapeStitchDiagnostics, finalPenetration: DrapePenetrationDiagnostics | null, finalStitchSeparation: DrapeStitchDiagnostics | null, finalStrain: DrapeStrainDiagnostics | null, vertexCount: number, triangleCount: number, stitchConstraintCount: number, closureConstraintCount: number, closureMode: DrapeClosureMode, closureAlignmentMeanMm: number, closureAlignmentMaxMm: number, simulatedSeconds: number, finalMaxVelocityMmPerS: number, incompleteReason: string | null, failureReason: string | null, };
