@@ -28,13 +28,3 @@ export function createFastPreviewExecutor(surface: PreviewKernelSurface): FastPr
     return preview;
   };
 }
-
-/** Resolve the preview surface from the raw wasm module. Kept separate from
- * the Kernel facade in kernel/wasm.ts so the fast path can be tested against
- * the real module without booting the drafting workbench. */
-export async function loadPreviewSurface(): Promise<PreviewKernelSurface> {
-  const module = await import('../kernel-wasm/pattern_kernel');
-  const init = module.default;
-  await init();
-  return { performPreviewWork: module.performPreviewWork };
-}

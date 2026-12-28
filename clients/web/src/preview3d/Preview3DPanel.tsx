@@ -43,7 +43,15 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
       pattern,
       evaluation,
       preview: DEFAULT_PREVIEW_OPTIONS,
-      cloth: DEFAULT_CLOTH_OPTIONS,
+      cloth: {
+        ...DEFAULT_CLOTH_OPTIONS,
+        // 25 mm is the resolution validated end-to-end by the N9 evidence:
+        // canonical garments reach equilibrium in roughly 660-800 steps and
+        // 12-19 wasm seconds. The 15 mm cloth default nearly triples vertex
+        // counts, pushing wall time past a minute without a validated
+        // accuracy benefit for interactive use.
+        targetEdgeLengthMm: 25,
+      },
       drape: {
         fabric: { ...DEFAULT_DRAPE_OPTIONS.fabric },
         solver: { ...DEFAULT_DRAPE_OPTIONS.solver, batchSteps: 60 },
@@ -142,6 +150,8 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
           <span>Accurate drape failed: {accurate.reason}</span>
         ) : accurate.kind === 'cancelled' ? (
           <span>Accurate drape cancelled</span>
+        ) : accurate.kind === 'unavailable' ? (
+          <span>Accurate drape is not supported here: {accurate.reason}</span>
         ) : fast.kind === 'ready' ? (
           <span>Approximate geometric preview — not a physical fit validation</span>
         ) : fast.kind === 'loading' ? (

@@ -345,6 +345,20 @@ describe('jobDriver through the controller', () => {
     expect(controller.snapshot().accurate.kind).toBe('idle');
   });
 
+
+  it('reports an explicit unavailable state when workers are unsupported', () => {
+    const controller = new Preview3DController(
+      () => fakePreview(),
+      { execute: vi.fn() },
+      undefined,
+      { workers: false },
+    );
+    controller.setInputs(makeInputs());
+    controller.startAccurate();
+    const accurate = controller.snapshot().accurate;
+    expect(accurate.kind).toBe('unavailable');
+  });
+
   it('accurate key in the snapshot matches the exact solver inputs', () => {
     const { controller } = makeController();
     const inputs = makeInputs();

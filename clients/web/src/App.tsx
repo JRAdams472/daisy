@@ -115,6 +115,8 @@ export function App() {
         performPreviewWork: (requestJson: string) => performPreviewWorkWasm(requestJson),
       }),
       new DrapeWorkerClient(),
+      undefined,
+      { workers: typeof Worker !== 'undefined' },
     );
     return controller;
   }, []);

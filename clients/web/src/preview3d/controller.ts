@@ -65,6 +65,7 @@ export class Preview3DController {
     private fastExecutor: FastPreviewExecutor,
     private batchExecutor: BatchExecutor,
     cache?: AccurateResultCache,
+    private capabilities: { workers: boolean } = { workers: true },
   ) {
     this.cache = cache ?? new AccurateResultCache();
   }
@@ -157,6 +158,14 @@ export class Preview3DController {
   startAccurate(): void {
     const identity = this.accurateIdentity();
     if (!identity || !this.inputs) return;
+    // Unsupported environment: workers are required for non-blocking
+    // accurate draping. Surface an explicit unsupported state rather than
+    // failing deep inside the job pipeline.
+    if (!this.capabilities.workers) {
+      this.accurate = { kind: 'unavailable', reason: 'this browser does not support web workers' };
+      this.emit();
+      return;
+    }
     const key = accurateCacheKey(identity);
 
     if (this.activeCancel) {

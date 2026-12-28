@@ -121,6 +121,8 @@ async function createThreeSurface(host: HTMLDivElement): Promise<ThreeSurface> {
   const camera = new THREE.PerspectiveCamera(40, 1, 1, 20_000);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
+  controls.listenToKeyEvents(host);
+  canvas.tabIndex = 0;
 
   const ambient = new THREE.AmbientLight(0xffffff, 0.55);
   const key = new THREE.DirectionalLight(0xffffff, 1.1);
