@@ -54,6 +54,11 @@ describe('ProfilePanel', () => {
     fireEvent.blur(screen.getByLabelText('waist measurement'), { target: { value: '70 cm' } });
     expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ values: expect.objectContaining({ waist: 700 }) }));
     expect(screen.getByText(/size index/i)).toBeInTheDocument();
+    // Registry metadata rendering: human names replace raw keys and measuring
+    // instructions reach the row tooltip.
+    expect(screen.getByText('Waist circumference')).toBeInTheDocument();
+    const waistLabel = screen.getByText('Waist circumference').closest('span');
+    expect(waistLabel?.getAttribute('title')?.length).toBeGreaterThan(10);
   });
 });
 
