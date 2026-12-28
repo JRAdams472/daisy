@@ -13,6 +13,11 @@ import { activeLayerId, createBlankPattern, deleteEntities, renamePattern, updat
 import { canRedo, canUndo, commit, createHistory, redo, undo } from './board/history';
 import type { EntityRef } from './board/hit';
 import { loadKernel, Kernel } from './kernel/wasm';
+import { performPreviewWork as performPreviewWorkWasm } from './kernel-wasm/pattern_kernel';
+import { Preview3DController } from './preview3d/controller';
+import { createFastPreviewExecutor } from './preview3d/fastExecutor';
+import { DrapeWorkerClient } from './preview3d/workerClient';
+import { Preview3DPanel } from './preview3d/Preview3DPanel';
 import { createDefaultProfile, MeasurementProfile } from './measurements/profiles';
 import { loadProfiles, saveProfiles } from './measurements/storage';
 import {
@@ -98,10 +103,36 @@ export function App() {
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [authState, setAuthState] = useState({ configured: false, signedIn: false, loading: true, error: null as string | null, subject: null as string | null, isAdmin: false });
+  const [boardView, setBoardView] = useState<'2d' | '3d'>('2d');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // One preview controller per app instance: owns fast/accurate state,
+  // bounded cache, and the worker lifecycle. The worker client is terminated
+  // when the app unmounts so the browser never leaks wasm worker threads.
+  const preview3d = useMemo(() => {
+    const controller = new Preview3DController(
+      createFastPreviewExecutor({
+        performPreviewWork: (requestJson: string) => performPreviewWorkWasm(requestJson),
+      }),
+      new DrapeWorkerClient(),
+    );
+    return controller;
+  }, []);
+  useEffect(() => () => preview3d.dispose(), [preview3d]);
 
   const snapshot = history.present;
   const activeProfile = profiles.find((profile) => profile.id === activeProfileId) ?? profiles[0];
+
+  // Evaluation inputs shared with the 3D preview. Identical in shape to the
+  // drafting evaluation so fast preview geometry matches the board exactly.
+  const previewEvaluation = useMemo(
+    () => ({
+      units,
+      overrides: activeProfile?.values ?? {},
+      pointDeltas: snapshot.pointDeltas,
+    }),
+    [units, activeProfile, snapshot.pointDeltas],
+  );
 
   const oidcConfig = useMemo(() => loadOidcConfig(), []);
   const authRef = useRef<DaisyAuth | null>(null);
@@ -559,25 +590,53 @@ export function App() {
         </aside>
 
         <section className="board-area" aria-label="Drafting board area">
-          <BoardCanvas
-            snapshot={snapshot}
-            render={render}
-            camera={camera}
-            units={units}
-            tool={tool}
-            snapEnabled={snapEnabled}
-            showAnnotations={showAnnotations}
-            alterationMode={alterationMode}
-            showSeamAllowance={showSeamAllowance}
-            selection={selection}
-            activeLayer={activeLayer}
-            onCameraChange={setCamera}
-            onPreview={previewSnapshot}
-            onCommit={commitSnapshot}
-            onSelectionChange={setSelection}
-            onDeleteSelection={deleteSelection}
-            onEditError={setEditError}
-          />
+          <div className="board-view-toggle" role="tablist" aria-label="Board view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={boardView === '2d'}
+              className={`board-view-tab ${boardView === '2d' ? 'active' : ''}`}
+              onClick={() => setBoardView('2d')}
+            >
+              2D Board
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={boardView === '3d'}
+              className={`board-view-tab ${boardView === '3d' ? 'active' : ''}`}
+              onClick={() => setBoardView('3d')}
+            >
+              3D Preview
+            </button>
+          </div>
+          {boardView === '2d' ? (
+            <BoardCanvas
+              snapshot={snapshot}
+              render={render}
+              camera={camera}
+              units={units}
+              tool={tool}
+              snapEnabled={snapEnabled}
+              showAnnotations={showAnnotations}
+              alterationMode={alterationMode}
+              showSeamAllowance={showSeamAllowance}
+              selection={selection}
+              activeLayer={activeLayer}
+              onCameraChange={setCamera}
+              onPreview={previewSnapshot}
+              onCommit={commitSnapshot}
+              onSelectionChange={setSelection}
+              onDeleteSelection={deleteSelection}
+              onEditError={setEditError}
+            />
+          ) : (
+            <Preview3DPanel
+              controller={preview3d}
+              pattern={snapshot.definition}
+              evaluation={previewEvaluation}
+            />
+          )}
           {evaluated.error ? <div className="floating-error" role="alert">Pattern evaluation error: {evaluated.error}</div> : null}
         </section>
 
