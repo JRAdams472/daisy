@@ -313,6 +313,41 @@ fn validation_case_full_run() {
             .sum::<f64>()
             / diag.vertex_count as f64,
     );
+    // Solver invariant assertions: these run in CI for the default case.
+    assert!(
+        matches!(
+            response.status,
+            DrapeJobStatus::Equilibrium | DrapeJobStatus::IncompleteStepLimit
+        ),
+        "validation case must end in equilibrium or a marked incomplete state"
+    );
+    for instance in &response.artifact.instances {
+        for position in &instance.positions_mm {
+            assert!(
+                position.x.is_finite() && position.y.is_finite() && position.z.is_finite(),
+                "NaN positions must never appear in output"
+            );
+        }
+    }
+    assert_eq!(
+        pen.penetrating_vertex_count, 0,
+        "final penetration must be zero within the documented clearance"
+    );
+    assert!(
+        sep.p95_separation_mm < 3.0,
+        "bulk stitch separation p95 {:.2} mm exceeds the documented tolerance",
+        sep.p95_separation_mm
+    );
+    assert!(
+        strain.p95_excess_mm < 1.5,
+        "bulk absolute strain excess p95 {:.3} mm indicates rubbery cloth",
+        strain.p95_excess_mm
+    );
+    assert_eq!(
+        response.status,
+        DrapeJobStatus::Equilibrium,
+        "canonical cases are expected to reach equilibrium within budget"
+    );
 }
 
 // ---------------------------------------------------------------------------
