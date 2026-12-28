@@ -1,0 +1,40 @@
+{
+  "case": "skirt:size12",
+  "coarse25mm": {
+    "label": "25mm target edge",
+    "status": "equilibrium",
+    "steps": 662,
+    "vertices": 1326,
+    "triangles": 2294,
+    "simulatedSeconds": 1.3791666666666667,
+    "maxVelocityMmPerS": 0.427,
+    "stitchMaxMm": 1.278,
+    "stitchP95Mm": 0.912,
+    "strainP95": 0.0223,
+    "strainMeanPositive": 0.017,
+    "excessMaxMm": 4.932,
+    "excessP95Mm": 0.4983,
+    "penetratingVertices": 0
+  },
+  "fine12_5mm": {
+    "label": "12.5mm target edge",
+    "status": "equilibrium",
+    "steps": 1061,
+    "vertices": 4790,
+    "triangles": 8900,
+    "simulatedSeconds": 2.2104166666666667,
+    "maxVelocityMmPerS": 1.26,
+    "stitchMaxMm": 0.544,
+    "stitchP95Mm": 0.227,
+    "strainP95": 0.0237,
+    "strainMeanPositive": 0.0071,
+    "excessMaxMm": 5.039,
+    "excessP95Mm": 0.2902,
+    "penetratingVertices": 0
+  },
+  "wallClockSeconds": {
+    "coarse25mm": 9.0,
+    "fine12_5mm": 60.0
+  },
+  "qualitative": "Both densities reach zero-penetration equilibrium with sub-millimetre bulk strain and closed stitches. The fine mesh wedges lower on the form (waistline z -94..-74mm versus -10..2mm coarse): the coarser contact discretization wedges the hoop earlier against the hip flare, while the finer mesh conforms further down before circumference matching arrests it. Final shape is otherwise consistent: symmetric hang, hem spread, and fold distribution are qualitatively the same; the fine mesh resolves smoother fold curvature. Wall-clock cost grows roughly 6x for 3.6x vertices. This is resolution-sensitivity evidence and calibration input for N12, not mesh-independence equality."
+}

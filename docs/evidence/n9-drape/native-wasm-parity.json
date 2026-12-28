@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-28T01:51:36.034Z",
+  "toleranceMm": 0.001,
+  "allWithinTolerance": true,
+  "results": [
+    {
+      "garment": "bodice",
+      "profile": "size12",
+      "toleranceMm": 0.001,
+      "numericComparisons": 20882,
+      "maxNumericDelta": 1.2942424909567762e-10,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "garment": "bodice",
+      "profile": "large24",
+      "toleranceMm": 0.001,
+      "numericComparisons": 28970,
+      "maxNumericDelta": 5.753141296693798e-10,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "size12",
+      "toleranceMm": 0.001,
+      "numericComparisons": 21633,
+      "maxNumericDelta": 1.2547254901740246e-10,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "garment": "skirt",
+      "profile": "large24",
+      "toleranceMm": 0.001,
+      "numericComparisons": 30229,
+      "maxNumericDelta": 1.4087815636276702e-10,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    }
+  ]
+}
