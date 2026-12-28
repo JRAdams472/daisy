@@ -205,6 +205,26 @@ pub fn catmull_rom_to_cubics(points: &[Vec2], tension: f64) -> KernelResult<Vec<
     Ok(segments)
 }
 
+/// Even-odd ray-casting containment test for a polygon boundary.
+///
+/// Robust for simple polygons including deep concavities; used to probe
+/// which side of a boundary edge is exterior fabric.
+pub fn point_in_polygon(p: Vec2, polygon: &[Vec2]) -> bool {
+    let mut inside = false;
+    let n = polygon.len();
+    if n < 3 {
+        return false;
+    }
+    for i in 0..n {
+        let a = polygon[i];
+        let b = polygon[(i + 1) % n];
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
 pub fn signed_area(polygon: &[Vec2]) -> f64 {
     if polygon.len() < 2 {
         return 0.0;

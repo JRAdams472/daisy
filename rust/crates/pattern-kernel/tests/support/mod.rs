@@ -1,3 +1,6 @@
+// Shared test support: not every consumer uses every helper.
+#![allow(dead_code)]
+
 use pattern_kernel::evaluate::UnitSystem;
 use pattern_kernel::geometry::{Cubic, Vec2};
 use pattern_schema::PatternDefinition;

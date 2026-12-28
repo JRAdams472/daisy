@@ -2,7 +2,8 @@ use crate::error::{KernelError, KernelResult};
 use crate::evaluate::Evaluation;
 use crate::geometry::{
     add, catmull_rom_to_cubics, cubic_derivative, dist, dot, eval_cubic, len, normalize,
-    offset_cubic, perp, polygon_centroid, scale, signed_area, sub, Cubic, Vec2, EPSILON,
+    offset_cubic, perp, point_in_polygon, polygon_centroid, scale, signed_area, sub, Cubic, Vec2,
+    EPSILON,
 };
 use pattern_schema::{EdgeRef, PatternDefinition, Piece};
 use serde::{Deserialize, Serialize};
@@ -246,13 +247,26 @@ pub fn compute_seam_allowance_boundary(
         .iter()
         .map(|boundary_edge| resolve_edge_path(definition, evaluation, &boundary_edge.edge, 24))
         .collect::<KernelResult<Vec<_>>>()?;
-    let centroid = piece_centroid(definition, evaluation, piece)?;
-    let winding_sign =
-        if signed_area(&piece_boundary_polygon(definition, evaluation, piece)?) >= 0.0 {
-            -1.0
-        } else {
-            1.0
-        };
+    // Outward determination probes the fabric side of each edge directly:
+    // a small perpendicular step to either side of the edge midpoint is
+    // tested against the boundary polygon, and the outside direction is
+    // outward. This is correct for convex edges, deep concavities, and the
+    // self-touching dart-mouth geometry of canonical pieces, where neither
+    // the previous centroid heuristic nor a global winding sign is
+    // universally correct; see the adversarial catalog in
+    // docs/cad-modernization/seam-allowance-adversarial-catalog.md.
+    // Ambiguous probes (both sides reading the same) fall back to the
+    // winding-consistent direction, which is provably correct for simple
+    // polygons.
+    let polygon = piece_boundary_polygon(definition, evaluation, piece)?;
+    let area = signed_area(&polygon);
+    if area.abs() < EPSILON {
+        return Err(KernelError::validation(format!(
+            "Piece \"{}\" boundary is degenerate: near-zero signed area (self-intersecting or collapsed)",
+            piece.id
+        )));
+    }
+    let winding_sign = if area >= 0.0 { -1.0 } else { 1.0 };
 
     let outward_sign = |path: &EdgePath| -> KernelResult<f64> {
         let mid_index = path.polyline.len() / 2;
@@ -260,13 +274,17 @@ pub fn compute_seam_allowance_boundary(
         let before = path.polyline[mid_index.saturating_sub(1)];
         let after = path.polyline[(mid_index + 1).min(path.polyline.len() - 1)];
         let dir = normalize(sub(after, before))?;
-        let d = dot(perp(dir), sub(mid, centroid));
-        if d.abs() < EPSILON {
-            Ok(winding_sign)
-        } else if d > 0.0 {
-            Ok(1.0)
-        } else {
-            Ok(-1.0)
+        let n = perp(dir);
+        let probe = 0.5;
+        let plus = Vec2::new(mid.x + n.x * probe, mid.y + n.y * probe);
+        let minus = Vec2::new(mid.x - n.x * probe, mid.y - n.y * probe);
+        match (
+            point_in_polygon(plus, &polygon),
+            point_in_polygon(minus, &polygon),
+        ) {
+            (false, true) => Ok(1.0),
+            (true, false) => Ok(-1.0),
+            _ => Ok(winding_sign),
         }
     };
 
@@ -313,6 +331,19 @@ pub fn compute_seam_allowance_boundary(
         }
     }
 
+    // Join semantics at boundary vertices. The miter point is the
+    // intersection of the two adjacent offset edge lines, measured from the
+    // vertex along the incoming offset line. At CONVEX vertices the outward
+    // offsets diverge away from the fabric corner and the miter sits outside
+    // the piece, trimming cleanly along the angle bisector. At REFLEX
+    // (concave) vertices — notch corners, slit tips, dart mouths — the
+    // outward offsets converge into the void and the geometric intersection
+    // can run arbitrarily deep inside the concavity; the same bounded rule
+    // therefore applies in both cases: a miter join is kept only when it
+    // lands within `3 x allowance` of the vertex, otherwise the join
+    // degrades to a bounded bridge connecting the raw offset endpoints.
+    // This is uniform for convex and reflex joins by design: the bound, not
+    // the vertex type, controls pathological intersections.
     let mut join_points = vec![None; n];
     for i in 0..n {
         let prev = &offsets[(i + n - 1) % n];
