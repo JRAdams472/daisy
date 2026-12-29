@@ -211,6 +211,7 @@ fn synthetic_piece(coords: &[(f64, f64)]) -> (PatternDefinition, Evaluation) {
             edge: pattern_schema::EdgeRef::InlinePoints {
                 points: vec![names[i].clone(), names[(i + 1) % n].clone()],
                 tension: None,
+                reverse: None,
             },
             allowance_mm: 10.0,
         })
@@ -226,6 +227,9 @@ fn synthetic_piece(coords: &[(f64, f64)]) -> (PatternDefinition, Evaluation) {
         dart_intakes: vec![],
         dart_folds: vec![],
         drill_holes: vec![],
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     };
     let definition = PatternDefinition {
         schema_version: 1,

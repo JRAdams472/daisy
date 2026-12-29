@@ -113,7 +113,8 @@ fn point_deltas_are_post_evaluation_and_propagate_to_dependents() {
 #[test]
 fn printable_contains_every_primitive_kind_and_piece_labels() {
     let render = skirt_render();
-    let printable = pattern_kernel::print::collect_printable(&skirt_definition(), &render, true);
+    let printable =
+        pattern_kernel::print::collect_printable(&skirt_definition(), &render, true, None);
     assert!(!printable.primitives.is_empty());
     assert!(printable
         .primitives
@@ -150,8 +151,8 @@ fn printable_contains_every_primitive_kind_and_piece_labels() {
 fn disabling_seam_allowance_shrinks_print_bounds() {
     let definition = skirt_definition();
     let render = skirt_render();
-    let with_sa = pattern_kernel::print::collect_printable(&definition, &render, true);
-    let without_sa = pattern_kernel::print::collect_printable(&definition, &render, false);
+    let with_sa = pattern_kernel::print::collect_printable(&definition, &render, true, None);
+    let without_sa = pattern_kernel::print::collect_printable(&definition, &render, false, None);
     assert!(without_sa.bounds_mm.max_y < with_sa.bounds_mm.max_y - 30.0);
     assert!(without_sa.primitives.len() < with_sa.primitives.len());
 }
@@ -160,14 +161,15 @@ fn disabling_seam_allowance_shrinks_print_bounds() {
 fn construction_is_excluded_with_pieces_and_included_in_pieceless_fallback() {
     let mut definition = skirt_definition();
     let render = skirt_render();
-    let with_pieces = pattern_kernel::print::collect_printable(&definition, &render, true);
+    let with_pieces = pattern_kernel::print::collect_printable(&definition, &render, true, None);
     assert!(with_pieces.primitives.iter().all(|primitive| {
         !matches!(primitive, PrintPrimitive::Text { text, .. } if text == "back hip reference left")
     }));
 
     definition.pieces.clear();
     let fallback_render = render_pattern(&definition, &EvaluationOptions::default()).unwrap();
-    let fallback = pattern_kernel::print::collect_printable(&definition, &fallback_render, true);
+    let fallback =
+        pattern_kernel::print::collect_printable(&definition, &fallback_render, true, None);
     assert!(fallback.piece_spans.is_none());
     assert!(fallback.primitives.len() > with_pieces.primitives.len() / 2);
 }
@@ -250,7 +252,7 @@ fn tiled_print_rejects_oversized_tile_counts() {
 fn a0_packing_normalizes_origins_and_avoids_piece_overlap() {
     let definition = skirt_definition();
     let render = skirt_render();
-    let printable = pattern_kernel::print::collect_printable(&definition, &render, true);
+    let printable = pattern_kernel::print::collect_printable(&definition, &render, true, None);
     let packed = pack_for_print(&printable, PageFormat::A0).unwrap();
     assert_eq!(packed.bounds_mm.min_x, 0.0);
     assert_eq!(packed.bounds_mm.min_y, 0.0);
@@ -267,7 +269,7 @@ fn a0_packing_normalizes_origins_and_avoids_piece_overlap() {
 fn tiled_packing_snaps_piece_origins_to_the_lattice() {
     let definition = skirt_definition();
     let render = skirt_render();
-    let printable = pattern_kernel::print::collect_printable(&definition, &render, true);
+    let printable = pattern_kernel::print::collect_printable(&definition, &render, true, None);
     let packed = pack_for_print(&printable, PageFormat::A4).unwrap();
     let step_y = 297.0 - 2.0 * DEFAULT_MARGIN_MM - DEFAULT_OVERLAP_MM;
     for bounds in span_bounds(&packed) {

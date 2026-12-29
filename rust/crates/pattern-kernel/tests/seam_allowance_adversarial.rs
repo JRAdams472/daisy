@@ -40,6 +40,7 @@ fn definition_with_piece(
             edge: EdgeRef::InlinePoints {
                 points: vec![names[i].clone(), names[(i + 1) % n].clone()],
                 tension: if curved { Some(0.8) } else { None },
+                reverse: None,
             },
             allowance_mm: allowances.get(i).copied().unwrap_or(10.0),
         })
@@ -55,6 +56,9 @@ fn definition_with_piece(
         dart_intakes: vec![],
         dart_folds: vec![],
         drill_holes: vec![],
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     };
     let definition = PatternDefinition {
         schema_version: 1,
@@ -240,6 +244,7 @@ fn notch_frames_on_curves_use_the_curve_tangent() {
             edge: EdgeRef::InlinePoints {
                 points: vec![names[0].clone(), names[1].clone(), names[2].clone()],
                 tension: Some(0.8),
+                reverse: None,
             },
             allowance_mm: 10.0,
         }],
@@ -247,6 +252,9 @@ fn notch_frames_on_curves_use_the_curve_tangent() {
     definition.pieces[0].notches.push(Notch {
         point: "p1".to_string(),
         style: NotchStyle::Single,
+        depth_mm: None,
+        width_mm: None,
+        angle_deg: None,
     });
     let frame = boundary_point_frame(&definition, &evaluation, &definition.pieces[0], "p1")
         .unwrap()

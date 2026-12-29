@@ -120,11 +120,13 @@ without `tension` is straight; otherwise an inline span is interpolated as a
 Catmull-Rom through-point curve with default tension `1`.
 
 Boundary edges are directed in the order written. A segment or curve entity
-reference traverses that entity in its stored `from`→`to` or `through` order;
-schema v0 has no reverse flag. When a piece boundary needs the opposite
-direction, use an inline ordered point span rather than duplicating the named
-construction entity. Named entities should still carry the semantic role and
-remain available for measurement and operations.
+reference traverses that entity in its stored `from`→`to` or `through` order
+unless the reference carries `"reverse": true` (§9.5). When a piece boundary
+needs the opposite direction without reverse, use an inline ordered point
+span rather than duplicating the named construction entity — noting that
+inline spans lose entity identity for `len()` and labeling. Named entities
+should still carry the semantic role and remain available for measurement
+and operations.
 
 ## 3. Expression language v1
 
@@ -441,7 +443,158 @@ it unchanged.
   (boundary) line only and are not validated against allowance geometry.
   In production a notch is clipped into the allowance at making time;
   its printed depth bearing no relation to the allowance width is normal
-  and intended. Notch geometry constants are fixed in v0; configurable
-  notch geometry is a schema-vNext candidate tracked in the piece-metadata
-  gap matrix.
+  and intended. Notch geometry is configurable per notch since schema
+  vNext (#44); see §9.1. The defaults exactly equal the v0 fixed constants.
 
+## 9. Piece metadata vNext (#44)
+
+Schema vNext is an **additive-minor** evolution per the versioning policy:
+every addition is optional-with-defaults, so schema v0 documents remain
+valid unchanged and evaluate identically. No migration chain exists.
+
+### 9.1 Richer notch geometry
+
+`Notch` gains three optional fields; defaults reproduce the v0 fixed print
+constants exactly:
+
+```jsonc
+{ "point": "back hip notch", "style": "single",
+  "depthMm": 4.0, "widthMm": 6.0, "angleDeg": 73.7 }
+```
+
+- **`depthMm`** — depth of the V into the fabric, measured along the inward
+  normal from the boundary. Optional; positive finite; default `4.0` mm
+  (the v0 constant).
+- **`widthMm`** — mouth width of the V at the boundary. Optional; positive
+  finite; mutually exclusive with `angleDeg`. When neither is present the
+  default is `6.0` mm (the v0 constant: half-width 3 mm each side).
+- **`angleDeg`** — opening angle of the V in degrees. Optional; positive
+  finite; strictly below 170; mutually exclusive with `widthMm`. When
+  present the mouth width derives as `2 · depthMm · tan(angleDeg / 2)`.
+  (`angleDeg` 73.7397… with depth 4 reproduces the v0 6 mm mouth exactly.)
+
+`widthMm` and `angleDeg` are alternative specifications of the same degree
+of freedom; a notch carrying both is a controlled validation error.
+Non-finite or non-positive values for any of the three fields are
+controlled validation errors. Double notches apply the same geometry to
+both marks. Notches remain independent overlay markings per §8.6 — richer
+geometry changes rendering only, never validation against allowances.
+
+### 9.2 Internal construction and marking paths
+
+A piece gains an optional `internalPaths` list — production-critical marks
+that must print inside the piece and travel with it in print packing
+(pocket placement lines, buttonhole marks, topstitching guides, fold
+guides beyond dart folds):
+
+```jsonc
+"internalPaths": [
+  { "edge": { "segment": "pocket placement" }, "style": "placement" },
+  { "edge": { "curve": "lapel roll" }, "style": "foldGuide" }
+]
+```
+
+- **`edge`** — any boundary edge form (§2): a segment or curve entity
+  reference, or an inline point span. Entity references keep the entity
+  name available for `len()` and point labeling, exactly like boundary
+  edges.
+- **`style`** — one of `placement`, `buttonhole`, `topstitching`,
+  `foldGuide`. Print mapping: `placement` → dashed, `buttonhole` → solid
+  marking weight, `topstitching` → dash-dot, `foldGuide` → dotted (the
+  same visual vocabulary dart folds already use).
+
+Print semantics: internal paths render inside the piece, within the
+piece's primitive span, so print packing carries them with the piece
+automatically. Layer visibility is honored — a path on a hidden layer does
+not print, matching all other printables. Internal paths are markings,
+never construction geometry: they do not affect the boundary, allowances,
+or validation of the piece outline.
+
+Validation: referencing an unknown entity is a controlled error naming the
+piece and path. Referencing an entity that is already part of the piece's
+own boundary is a controlled error (the boundary already renders it;
+duplication is meaningless). Referencing an entity owned by another
+piece's boundary is permitted — construction geometry is shared — because
+ownership rules govern print labeling, not geometric reuse.
+
+### 9.3 Cut-on-fold semantics
+
+A piece gains an optional `foldEdge` — the index (into `boundary`) of the
+edge that is a fabric fold line:
+
+```jsonc
+{ "id": "back", "boundary": [ … ], "foldEdge": 0 }
+```
+
+Semantics:
+
+- **No allowance on the fold.** The fold edge's seam allowance is zero by
+  construction. Writing a non-zero `allowanceMm` on the fold edge is a
+  controlled validation error — the contradiction is an authoring mistake,
+  not a meaningful state. (The designation itself is what removes the
+  allowance; authors write `"allowanceMm": 0` explicitly.)
+- **Fold marking in print.** The fold edge renders with the universal
+  cut-on-fold notation: short ticks perpendicular to the edge pointing
+  into the fabric — 8 mm long, starting 10 mm in from each end of the
+  edge — plus the text `fold` at the edge midpoint, offset 6 mm inward,
+  at 3 mm. The edge line itself renders as outline exactly like any other
+  boundary edge.
+- **Validation.** A `foldEdge` index outside the boundary array is a
+  controlled validation error naming the piece. Fold edges are typically
+  straight but a curved fold edge is not forbidden — the notation applies
+  to whatever edge geometry is present.
+- **Cloth interaction.** Fold edges are exactly the mirror-closure lines
+  the N9 drape solver simulates for mirrored garment halves. This issue
+  documents the correspondence only; no solver change is in scope. A
+  future assembly arc can consume `foldEdge` directly instead of
+  re-deriving mirror structure.
+
+### 9.4 Piece labels
+
+A piece gains an optional `label` — sewist-facing text inside the piece
+boundary:
+
+```jsonc
+"label": { "template": "{name} — cut {quantity} · size {sizeIndex}", "sizeMm": 3.5 }
+```
+
+- **`template`** — bounded to 200 characters. Supported placeholders,
+  substituted at print time: `{name}` (piece name), `{quantity}` (cut
+  quantity), `{patternName}` (pattern meta name), `{sizeIndex}` (the
+  evaluated `sizeIndex` parameter, rendered as an integer when integral),
+  `{date}` (the print date, substituted from explicit print metadata the
+  caller supplies; empty when none is supplied — the kernel itself is
+  deterministic and never reads a clock). Any other `{…}` placeholder is a
+  controlled validation error listing the supported set.
+- **`sizeMm`** — optional; positive finite; default `3.5` mm.
+
+When `label` is absent the v0 default rendering applies unchanged: the
+piece name at the centroid at 4 mm with `Cut N` below it at 3 mm. When
+present, the template output replaces both lines, printed at the centroid
+at `sizeMm`. Piece labels print inside their piece's primitive span, so
+packing keeps label and piece together — labels can never overlap across
+packed pieces because piece boxes never overlap.
+
+### 9.5 Reverse-traversal flag on entity edge references
+
+`EdgeRef` segment and curve references gain an optional `reverse` boolean
+(default `false`):
+
+```jsonc
+{ "edge": { "segment": "cb seam", "reverse": true }, "allowanceMm": 15 }
+```
+
+`true` traverses the entity in reverse order (`to`→`from` for segments,
+reversed `through` order for curves). This restores entity identity for
+boundary edges that must run opposite the entity's stored direction:
+previously the only expression was an inline reversed point span, which
+loses the entity reference — breaking `len()` targets, point labeling,
+and entity naming in print and piece ownership. The inline-span workaround
+remains valid for edges that exist only inside the piece.
+
+`reverse` on an inline point span is meaningless — the author controls the
+point order directly — and its presence (true or false) is a controlled
+validation error. Reversal composes with everything downstream: closure
+validation, boundary polygons, allowances, notch frames, and print all
+consume the effective traversal order, so no downstream code special-cases
+the flag.

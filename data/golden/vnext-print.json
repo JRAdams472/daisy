@@ -1,0 +1,457 @@
+{
+  "boundsMm": {
+    "maxX": 320.0,
+    "maxY": 938.5,
+    "minX": 0.0,
+    "minY": 0.0
+  },
+  "pieceSpans": [
+    {
+      "end": 30,
+      "start": 0
+    }
+  ],
+  "primitives": [
+    {
+      "a": {
+        "x": 0.0,
+        "y": 10.0
+      },
+      "b": {
+        "x": 300.0,
+        "y": 10.0
+      },
+      "kind": "line",
+      "style": "outline"
+    },
+    {
+      "a": {
+        "x": 300.0,
+        "y": 10.0
+      },
+      "b": {
+        "x": 300.0,
+        "y": 410.0
+      },
+      "kind": "line",
+      "style": "outline"
+    },
+    {
+      "a": {
+        "x": 300.0,
+        "y": 410.0
+      },
+      "b": {
+        "x": 0.0,
+        "y": 410.0
+      },
+      "kind": "line",
+      "style": "outline"
+    },
+    {
+      "a": {
+        "x": 0.0,
+        "y": 410.0
+      },
+      "b": {
+        "x": 0.0,
+        "y": 10.0
+      },
+      "kind": "line",
+      "style": "outline"
+    },
+    {
+      "a": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "b": {
+        "x": 315.0,
+        "y": 0.0
+      },
+      "kind": "line",
+      "style": "dash"
+    },
+    {
+      "a": {
+        "x": 315.0,
+        "y": 0.0
+      },
+      "b": {
+        "x": 315.0,
+        "y": 435.0
+      },
+      "kind": "line",
+      "style": "dash"
+    },
+    {
+      "a": {
+        "x": 315.0,
+        "y": 435.0
+      },
+      "b": {
+        "x": 0.0,
+        "y": 435.0
+      },
+      "kind": "line",
+      "style": "dash"
+    },
+    {
+      "a": {
+        "x": 0.0,
+        "y": 435.0
+      },
+      "b": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "kind": "line",
+      "style": "dash"
+    },
+    {
+      "a": {
+        "x": 120.0,
+        "y": 70.0
+      },
+      "b": {
+        "x": 120.0,
+        "y": 350.0
+      },
+      "kind": "line",
+      "style": "marking"
+    },
+    {
+      "a": {
+        "x": 120.0,
+        "y": 350.0
+      },
+      "b": {
+        "x": 118.0,
+        "y": 346.53589838486226
+      },
+      "kind": "line",
+      "style": "marking"
+    },
+    {
+      "a": {
+        "x": 120.0,
+        "y": 350.0
+      },
+      "b": {
+        "x": 122.0,
+        "y": 346.53589838486226
+      },
+      "kind": "line",
+      "style": "marking"
+    },
+    {
+      "a": {
+        "x": 120.0,
+        "y": 70.0
+      },
+      "b": {
+        "x": 122.0,
+        "y": 73.46410161513776
+      },
+      "kind": "line",
+      "style": "marking"
+    },
+    {
+      "a": {
+        "x": 120.0,
+        "y": 70.0
+      },
+      "b": {
+        "x": 118.0,
+        "y": 73.46410161513776
+      },
+      "kind": "line",
+      "style": "marking"
+    },
+    {
+      "depthMm": 6.0,
+      "inward": {
+        "x": -1.0,
+        "y": 0.0
+      },
+      "kind": "vnotch",
+      "style": "outline",
+      "tangent": {
+        "x": 0.0,
+        "y": 1.0
+      },
+      "tip": {
+        "x": 300.0,
+        "y": 210.0
+      },
+      "widthMm": 8.0
+    },
+    {
+      "depthMm": 4.0,
+      "inward": {
+        "x": 0.7071067811865475,
+        "y": 0.7071067811865475
+      },
+      "kind": "vnotch",
+      "style": "outline",
+      "tangent": {
+        "x": -0.7071067811865475,
+        "y": 0.7071067811865475
+      },
+      "tip": {
+        "x": 297.1715728752538,
+        "y": 12.82842712474619
+      },
+      "widthMm": 6.0
+    },
+    {
+      "depthMm": 4.0,
+      "inward": {
+        "x": 0.7071067811865475,
+        "y": 0.7071067811865475
+      },
+      "kind": "vnotch",
+      "style": "outline",
+      "tangent": {
+        "x": -0.7071067811865475,
+        "y": 0.7071067811865475
+      },
+      "tip": {
+        "x": 302.8284271247462,
+        "y": 7.17157287525381
+      },
+      "widthMm": 6.0
+    },
+    {
+      "a": {
+        "x": 75.0,
+        "y": 190.0
+      },
+      "b": {
+        "x": 225.0,
+        "y": 190.0
+      },
+      "kind": "line",
+      "style": "dash"
+    },
+    {
+      "a": {
+        "x": 75.0,
+        "y": 270.0
+      },
+      "b": {
+        "x": 225.0,
+        "y": 270.0
+      },
+      "kind": "line",
+      "style": "dash"
+    },
+    {
+      "a": {
+        "x": 285.0,
+        "y": 20.0
+      },
+      "b": {
+        "x": 285.0,
+        "y": 400.0
+      },
+      "kind": "line",
+      "style": "dashdot"
+    },
+    {
+      "a": {
+        "x": 0.0,
+        "y": 400.0
+      },
+      "b": {
+        "x": 8.0,
+        "y": 400.0
+      },
+      "kind": "line",
+      "style": "marking"
+    },
+    {
+      "a": {
+        "x": 0.0,
+        "y": 20.0
+      },
+      "b": {
+        "x": 8.0,
+        "y": 20.0
+      },
+      "kind": "line",
+      "style": "marking"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 6.0,
+        "y": 210.0
+      },
+      "sizeMm": 3.0,
+      "text": "fold"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 150.0,
+        "y": 210.0
+      },
+      "sizeMm": 4.0,
+      "text": "Demo back — cut 1 · size 12 · 2026-06-10"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 2.0,
+        "y": 408.0
+      },
+      "sizeMm": 2.5,
+      "text": "fold bottom"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 2.0,
+        "y": 8.0
+      },
+      "sizeMm": 2.5,
+      "text": "fold top"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 122.0,
+        "y": 348.0
+      },
+      "sizeMm": 2.5,
+      "text": "grain bottom"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 122.0,
+        "y": 68.0
+      },
+      "sizeMm": 2.5,
+      "text": "grain top"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 302.0,
+        "y": 408.0
+      },
+      "sizeMm": 2.5,
+      "text": "outer bottom"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 302.0,
+        "y": 8.0
+      },
+      "sizeMm": 2.5,
+      "text": "outer top"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 302.0,
+        "y": 208.0
+      },
+      "sizeMm": 2.5,
+      "text": "waist notch"
+    },
+    {
+      "a": {
+        "x": 0.0,
+        "y": 808.5
+      },
+      "b": {
+        "x": 150.0,
+        "y": 808.5
+      },
+      "kind": "line",
+      "style": "outline"
+    },
+    {
+      "a": {
+        "x": 0.0,
+        "y": 728.5
+      },
+      "b": {
+        "x": 150.0,
+        "y": 728.5
+      },
+      "kind": "line",
+      "style": "outline"
+    },
+    {
+      "a": {
+        "x": 210.0,
+        "y": 558.5
+      },
+      "b": {
+        "x": 210.0,
+        "y": 938.5
+      },
+      "kind": "line",
+      "style": "outline"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 2.0,
+        "y": 806.5
+      },
+      "sizeMm": 2.5,
+      "text": "pocket bottom left"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 152.0,
+        "y": 806.5
+      },
+      "sizeMm": 2.5,
+      "text": "pocket bottom right"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 2.0,
+        "y": 726.5
+      },
+      "sizeMm": 2.5,
+      "text": "pocket top left"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 152.0,
+        "y": 726.5
+      },
+      "sizeMm": 2.5,
+      "text": "pocket top right"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 212.0,
+        "y": 936.5
+      },
+      "sizeMm": 2.5,
+      "text": "topstitch bottom"
+    },
+    {
+      "kind": "text",
+      "pos": {
+        "x": 212.0,
+        "y": 556.5
+      },
+      "sizeMm": 2.5,
+      "text": "topstitch top"
+    }
+  ]
+}

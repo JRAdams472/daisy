@@ -6,7 +6,7 @@ const primitives: PrintPrimitive[] = [
   { kind: 'line', a: { x: -20, y: 0 }, b: { x: 160, y: 80 }, style: 'outline' },
   { kind: 'cubics', segments: [{ p0: { x: 0, y: 0 }, c1: { x: 40, y: 20 }, c2: { x: 80, y: 20 }, p3: { x: 120, y: 0 } }], style: 'dash' },
   { kind: 'circle', center: { x: 50, y: 50 }, radiusMm: 4, style: 'marking' },
-  { kind: 'vnotch', tip: { x: 80, y: 10 }, tangent: { x: 1, y: 0 }, inward: { x: 0, y: 1 }, style: 'outline' },
+  { kind: 'vnotch', tip: { x: 80, y: 10 }, tangent: { x: 1, y: 0 }, inward: { x: 0, y: 1 }, depthMm: 4, widthMm: 6, style: 'outline' },
   { kind: 'text', pos: { x: 20, y: 30 }, text: 'Fixture piece', sizeMm: 4 },
 ];
 

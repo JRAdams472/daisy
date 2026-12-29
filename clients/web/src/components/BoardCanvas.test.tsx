@@ -138,12 +138,13 @@ describe('BoardCanvas interactions', () => {
       seamAllowance: { segments: [{ a: { x: 0, y: 0 }, b: { x: 100, y: 0 } }], curves: [cubic] },
       grainline: { from: 'P1', to: 'P1', a: { x: 20, y: 20 }, b: { x: 80, y: 80 } },
       notches: [
-        { point: 'P1', style: 'single', frame: { pos: { x: 30, y: 0 }, tangent: { x: 1, y: 0 }, inward: { x: 0, y: 1 } } },
-        { point: 'P1', style: 'double', frame: { pos: { x: 50, y: 0 }, tangent: { x: 1, y: 0 }, inward: { x: 0, y: 1 } } },
+        { point: 'P1', style: 'single', frame: { pos: { x: 30, y: 0 }, tangent: { x: 1, y: 0 }, inward: { x: 0, y: 1 } }, depthMm: 4, widthMm: 6 },
+        { point: 'P1', style: 'double', frame: { pos: { x: 50, y: 0 }, tangent: { x: 1, y: 0 }, inward: { x: 0, y: 1 } }, depthMm: 4, widthMm: 6 },
       ],
       dartIntakes: [{ name: 'D1', a: { x: 30, y: 30 }, b: { x: 45, y: 45 } }],
       dartFolds: [{ name: 'D1', a: { x: 35, y: 30 }, b: { x: 50, y: 45 } }],
       drillHoles: [{ center: 'P1', radiusMm: 2, position: { x: 60, y: 60 } }],
+      internalPaths: [], foldEdge: null, label: null,
       entityNames: ['P1', 'D1'],
     }];
     harness(definition, { render: renderModel, showSeamAllowance: true });
@@ -158,7 +159,7 @@ describe('BoardCanvas interactions', () => {
     const piece = {
       id: 'piece', name: 'Piece', cutQuantity: 1, mirrorPair: false, boundary: [], polygon: [],
       centroid: { x: 0, y: 0 }, seamAllowance: { segments: [], curves: [] }, grainline: null,
-      notches: [], dartIntakes: [], dartFolds: [], drillHoles: [], entityNames: ['P1', 'S1'],
+      notches: [], dartIntakes: [], dartFolds: [], drillHoles: [], internalPaths: [], foldEdge: null, label: null, entityNames: ['P1', 'S1'],
     };
     expect(pieceVisible(definition, piece)).toBe(false);
     definition.layers[0].visible = true;

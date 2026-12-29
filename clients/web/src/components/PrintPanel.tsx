@@ -18,7 +18,7 @@ export function PrintPanel({ busy, error, includeSeamAllowance, onGenerate }: Pr
     setGenerating(true);
     setDownloadError(null);
     try {
-      const result = await onGenerate({ includeSeamAllowance, format, pack: true });
+      const result = await onGenerate({ includeSeamAllowance, format, pack: true, printDate: new Date().toISOString().slice(0, 10) });
       const bytes = await generatePdf(result, { fileName: 'Daisy pattern' });
       const blob = new Blob([bytes.slice().buffer], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);

@@ -118,7 +118,7 @@ pub struct GarmentAssembly {
 
 fn edge_point_names(definition: &PatternDefinition, edge: &EdgeRef) -> KernelResult<Vec<String>> {
     match edge {
-        EdgeRef::Segment { segment } => {
+        EdgeRef::Segment { segment, reverse } => {
             let segment =
                 definition
                     .segments
@@ -126,16 +126,24 @@ fn edge_point_names(definition: &PatternDefinition, edge: &EdgeRef) -> KernelRes
                     .ok_or_else(|| KernelError::UnknownEntity {
                         name: segment.clone(),
                     })?;
-            Ok(vec![segment.from.clone(), segment.to.clone()])
+            let mut points = vec![segment.from.clone(), segment.to.clone()];
+            if matches!(reverse, Some(true)) {
+                points.reverse();
+            }
+            Ok(points)
         }
-        EdgeRef::Curve { curve } => {
+        EdgeRef::Curve { curve, reverse } => {
             let curve = definition
                 .curves
                 .get(curve)
                 .ok_or_else(|| KernelError::UnknownEntity {
                     name: curve.clone(),
                 })?;
-            Ok(curve.through.clone())
+            let mut through = curve.through.clone();
+            if matches!(reverse, Some(true)) {
+                through.reverse();
+            }
+            Ok(through)
         }
         EdgeRef::InlinePoints { points, .. } => Ok(points.clone()),
     }
@@ -147,11 +155,11 @@ pub(crate) fn edge_has_role(
     role: &str,
 ) -> KernelResult<bool> {
     let entity_has_role = match edge {
-        EdgeRef::Segment { segment } => definition
+        EdgeRef::Segment { segment, .. } => definition
             .segments
             .get(segment)
             .is_some_and(|segment| segment.roles.iter().any(|candidate| candidate == role)),
-        EdgeRef::Curve { curve } => definition
+        EdgeRef::Curve { curve, .. } => definition
             .curves
             .get(curve)
             .is_some_and(|curve| curve.roles.iter().any(|candidate| candidate == role)),

@@ -406,12 +406,12 @@ struct PieceBuildResult {
 
 fn edge_entity_roles(definition: &PatternDefinition, edge: &EdgeRef) -> Vec<String> {
     match edge {
-        EdgeRef::Segment { segment } => definition
+        EdgeRef::Segment { segment, .. } => definition
             .segments
             .get(segment)
             .map(|segment| segment.roles.clone())
             .unwrap_or_default(),
-        EdgeRef::Curve { curve } => definition
+        EdgeRef::Curve { curve, .. } => definition
             .curves
             .get(curve)
             .map(|curve| curve.roles.clone())

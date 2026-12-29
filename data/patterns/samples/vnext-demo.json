@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "name": "vNext metadata demo",
+    "description": "Synthetic demonstration of schema-vNext piece metadata (#44): notch geometry, internal paths, cut-on-fold, labels, reverse traversal. Not a canonical garment.",
+    "source": "internal",
+    "tags": ["demo", "schema-vnext", "synthetic"]
+  },
+  "parameters": {
+    "sizeIndex": { "kind": "body", "defaultMm": 12 },
+    "panelWidth": { "kind": "construction", "defaultMm": 300 },
+    "panelHeight": { "kind": "construction", "defaultMm": 400 }
+  },
+  "layers": [
+    { "id": "main", "visible": true },
+    { "id": "markings", "visible": true }
+  ],
+  "points": {
+    "fold top": { "layer": "main", "x": "0", "y": "0" },
+    "fold bottom": { "layer": "main", "x": "0", "y": "panelHeight" },
+    "outer bottom": { "layer": "main", "x": "panelWidth", "y": "panelHeight" },
+    "outer top": { "layer": "main", "x": "panelWidth", "y": "0" },
+    "pocket top left": { "layer": "markings", "x": "panelWidth * 0.25", "y": "panelHeight * 0.45" },
+    "pocket top right": { "layer": "markings", "x": "panelWidth * 0.75", "y": "panelHeight * 0.45" },
+    "pocket bottom right": { "layer": "markings", "x": "panelWidth * 0.75", "y": "panelHeight * 0.65" },
+    "pocket bottom left": { "layer": "markings", "x": "panelWidth * 0.25", "y": "panelHeight * 0.65" },
+    "topstitch top": { "layer": "markings", "x": "panelWidth - 15", "y": "10" },
+    "topstitch bottom": { "layer": "markings", "x": "panelWidth - 15", "y": "panelHeight - 10" },
+    "waist notch": { "layer": "main", "x": "panelWidth", "y": "panelHeight * 0.5" },
+    "grain top": { "layer": "markings", "x": "panelWidth * 0.4", "y": "panelHeight * 0.15" },
+    "grain bottom": { "layer": "markings", "x": "panelWidth * 0.4", "y": "panelHeight * 0.85" }
+  },
+  "segments": {
+    "outer seam": { "layer": "main", "from": "outer bottom", "to": "outer top", "roles": ["side-seam"] },
+    "pocket placement top": { "layer": "markings", "from": "pocket top left", "to": "pocket top right", "roles": ["placement"] },
+    "pocket placement bottom": { "layer": "markings", "from": "pocket bottom left", "to": "pocket bottom right", "roles": ["placement"] },
+    "topstitching line": { "layer": "markings", "from": "topstitch top", "to": "topstitch bottom", "roles": ["topstitching"] }
+  },
+  "curves": {},
+  "pieces": [
+    {
+      "id": "back",
+      "name": "Demo back",
+      "cutQuantity": 1,
+      "mirrorPair": false,
+      "boundary": [
+        { "edge": { "points": ["fold top", "outer top"] }, "allowanceMm": 10 },
+        { "edge": { "segment": "outer seam", "reverse": true }, "allowanceMm": 15 },
+        { "edge": { "points": ["outer bottom", "fold bottom"] }, "allowanceMm": 25 },
+        { "edge": { "points": ["fold bottom", "fold top"] }, "allowanceMm": 0 }
+      ],
+      "foldEdge": 3,
+      "grainline": { "from": "grain top", "to": "grain bottom" },
+      "notches": [
+        { "point": "waist notch", "style": "single", "depthMm": 6.0, "widthMm": 8.0 },
+        { "point": "outer top", "style": "double" }
+      ],
+      "internalPaths": [
+        { "edge": { "segment": "pocket placement top" }, "style": "placement" },
+        { "edge": { "segment": "pocket placement bottom" }, "style": "placement" },
+        { "edge": { "segment": "topstitching line" }, "style": "topstitching" }
+      ],
+      "label": { "template": "{name} — cut {quantity} · size {sizeIndex} · {date}", "sizeMm": 4.0 }
+    }
+  ],
+  "ops": []
+}

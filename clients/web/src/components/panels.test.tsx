@@ -131,7 +131,7 @@ describe('PrintPanel', () => {
     render(<PrintPanel busy={false} error={null} includeSeamAllowance={true} onGenerate={onGenerate} />);
     fireEvent.change(screen.getByLabelText('Paper'), { target: { value: 'a4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
-    await waitFor(() => expect(onGenerate).toHaveBeenCalledWith({ includeSeamAllowance: true, format: 'a4', pack: true }));
+    await waitFor(() => expect(onGenerate).toHaveBeenCalledWith({ includeSeamAllowance: true, format: 'a4', pack: true, printDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
     await waitFor(() => expect(createObjectUrl).toHaveBeenCalled());
     expect(revokeObjectUrl).toHaveBeenCalled();
   });

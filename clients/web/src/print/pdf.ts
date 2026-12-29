@@ -30,6 +30,7 @@ const STROKES: Record<PrintStyle, StrokeOpts> = {
   outline: { color: BLACK, thickness: 0.5 },
   dash: { color: DARK_GRAY, thickness: 0.5, dashArray: [4, 3] },
   dot: { color: GRAY, thickness: 0.5, dashArray: [1, 2] },
+  dashdot: { color: GRAY, thickness: 0.5, dashArray: [4, 2, 1, 2] },
   marking: { color: GRAY, thickness: 0.5 },
   label: { color: BLACK, thickness: 0.5 },
 };
@@ -197,10 +198,14 @@ function flatten(primitive: PrintPrimitive): { a: Vec2; b: Vec2 }[] {
       return segments;
     }
     case 'vnotch': {
-      const apex = add(primitive.tip, scale(primitive.inward, NOTCH_DEPTH_MM));
+      // Per-notch geometry resolved kernel-side (schema doc section 9.1);
+      // the constants remain only as a fallback for pre-vNext data.
+      const depth = primitive.depthMm ?? NOTCH_DEPTH_MM;
+      const halfWidth = (primitive.widthMm ?? NOTCH_HALF_WIDTH_MM * 2) / 2;
+      const apex = add(primitive.tip, scale(primitive.inward, depth));
       return [
-        { a: sub(primitive.tip, scale(primitive.tangent, NOTCH_HALF_WIDTH_MM)), b: apex },
-        { a: apex, b: add(primitive.tip, scale(primitive.tangent, NOTCH_HALF_WIDTH_MM)) },
+        { a: sub(primitive.tip, scale(primitive.tangent, halfWidth)), b: apex },
+        { a: apex, b: add(primitive.tip, scale(primitive.tangent, halfWidth)) },
       ];
     }
     case 'text':

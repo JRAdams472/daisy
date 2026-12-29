@@ -5,7 +5,7 @@ use crate::pieces::{
     boundary_point_frame, compute_seam_allowance_boundary, piece_boundary_polygon, piece_centroid,
     piece_entity_names, resolve_edge_path, BoundaryPointFrame, SeamAllowanceBoundary,
 };
-use pattern_schema::{EdgeRef, NotchStyle, PatternDefinition};
+use pattern_schema::{EdgeRef, InternalPathStyle, NotchStyle, PatternDefinition, PieceLabel};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use ts_rs::TS;
@@ -47,6 +47,35 @@ pub struct RenderedNotch {
     pub point: String,
     pub style: NotchStyle,
     pub frame: Option<BoundaryPointFrame>,
+    pub depth_mm: f64,
+    pub width_mm: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RenderedInternalPath {
+    pub entity_name: Option<String>,
+    pub style: InternalPathStyle,
+    pub edge: RenderedEdge,
+}
+
+// Schema doc section 9.1 defaults, exactly the v0 fixed print constants.
+pub const DEFAULT_NOTCH_DEPTH_MM: f64 = 4.0;
+pub const DEFAULT_NOTCH_WIDTH_MM: f64 = 6.0;
+
+// Resolve a notch's printed geometry: widthMm wins when present, angleDeg
+// derives the mouth width from depth, otherwise the v0 defaults apply.
+pub fn resolve_notch_geometry(notch: &pattern_schema::Notch) -> (f64, f64) {
+    let depth = notch.depth_mm.unwrap_or(DEFAULT_NOTCH_DEPTH_MM);
+    let width = if let Some(width) = notch.width_mm {
+        width
+    } else if let Some(angle) = notch.angle_deg {
+        2.0 * depth * (angle.to_radians() / 2.0).tan()
+    } else {
+        DEFAULT_NOTCH_WIDTH_MM
+    };
+    (depth, width)
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -84,6 +113,9 @@ pub struct RenderedPiece {
     pub dart_intakes: Vec<RenderedDartSegment>,
     pub dart_folds: Vec<RenderedDartSegment>,
     pub drill_holes: Vec<RenderedDrillHole>,
+    pub internal_paths: Vec<RenderedInternalPath>,
+    pub fold_edge: Option<usize>,
+    pub label: Option<PieceLabel>,
     pub entity_names: BTreeSet<String>,
 }
 
@@ -167,6 +199,7 @@ pub(crate) fn render_expanded_pattern(
                 &evaluation,
                 &EdgeRef::Segment {
                     segment: name.clone(),
+                    reverse: None,
                 },
             )?,
         );
@@ -180,6 +213,7 @@ pub(crate) fn render_expanded_pattern(
                 &evaluation,
                 &EdgeRef::Curve {
                     curve: name.clone(),
+                    reverse: None,
                 },
             )?,
         );
@@ -213,10 +247,29 @@ pub(crate) fn render_expanded_pattern(
             .notches
             .iter()
             .map(|notch| {
+                let (depth_mm, width_mm) = resolve_notch_geometry(notch);
                 Ok(RenderedNotch {
                     point: notch.point.clone(),
                     style: notch.style,
                     frame: boundary_point_frame(definition, &evaluation, piece, &notch.point)?,
+                    depth_mm,
+                    width_mm,
+                })
+            })
+            .collect::<KernelResult<Vec<_>>>()?;
+        let internal_paths = piece
+            .internal_paths
+            .iter()
+            .map(|path| {
+                let entity_name = match &path.edge {
+                    EdgeRef::Segment { segment, .. } => Some(segment.clone()),
+                    EdgeRef::Curve { curve, .. } => Some(curve.clone()),
+                    EdgeRef::InlinePoints { .. } => None,
+                };
+                Ok(RenderedInternalPath {
+                    entity_name,
+                    style: path.style,
+                    edge: rendered_edge(definition, &evaluation, &path.edge)?,
                 })
             })
             .collect::<KernelResult<Vec<_>>>()?;
@@ -255,6 +308,9 @@ pub(crate) fn render_expanded_pattern(
             dart_intakes,
             dart_folds,
             drill_holes,
+            internal_paths,
+            fold_edge: piece.fold_edge,
+            label: piece.label.clone(),
             entity_names: piece_entity_names(definition, piece)?,
         });
     }

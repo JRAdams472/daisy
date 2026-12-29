@@ -119,6 +119,39 @@ pub struct Piece {
     pub dart_folds: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drill_holes: Vec<DrillHole>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub internal_paths: Vec<InternalPath>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fold_edge: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<PieceLabel>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InternalPath {
+    pub edge: EdgeRef,
+    pub style: InternalPathStyle,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum InternalPathStyle {
+    Placement,
+    Buttonhole,
+    Topstitching,
+    FoldGuide,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PieceLabel {
+    pub template: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_mm: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -135,14 +168,22 @@ pub struct BoundaryEdge {
 pub enum EdgeRef {
     Segment {
         segment: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reverse: Option<bool>,
     },
     Curve {
         curve: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reverse: Option<bool>,
     },
     InlinePoints {
         points: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tension: Option<f64>,
+        // Present only so validation can reject it with a controlled error;
+        // reverse is meaningless on inline spans (schema doc §9.5).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reverse: Option<bool>,
     },
 }
 
@@ -160,6 +201,12 @@ pub struct Grainline {
 pub struct Notch {
     pub point: String,
     pub style: NotchStyle,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub depth_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle_deg: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, TS)]

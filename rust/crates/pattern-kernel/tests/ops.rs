@@ -134,7 +134,7 @@ fn neckline_v_style_uses_straight_front_neck() {
         .unwrap();
     assert!(front.boundary.iter().any(|edge| matches!(
         &edge.edge,
-        pattern_schema::EdgeRef::InlinePoints { points, tension: None }
+        pattern_schema::EdgeRef::InlinePoints { points, tension: None , .. }
             if points.len() == 2
                 && points.iter().any(|point| point.starts_with("N Front Neck Side"))
                 && points.iter().any(|point| point.starts_with("N Front Neck"))

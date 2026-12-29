@@ -2,4 +2,4 @@
 import type { BoundaryPointFrame } from "./BoundaryPointFrame";
 import type { NotchStyle } from "./NotchStyle";
 
-export type RenderedNotch = { point: string, style: NotchStyle, frame: BoundaryPointFrame | null, };
+export type RenderedNotch = { point: string, style: NotchStyle, frame: BoundaryPointFrame | null, depthMm: number, widthMm: number, };

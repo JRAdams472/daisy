@@ -123,14 +123,20 @@ fn points_with_all_roles(definition: &PatternDefinition, roles: &[&str]) -> Vec<
 
 fn edge_point_names(definition: &PatternDefinition, edge: &EdgeRef) -> Option<Vec<String>> {
     match edge {
-        EdgeRef::Segment { segment } => definition
-            .segments
-            .get(segment)
-            .map(|segment| vec![segment.from.clone(), segment.to.clone()]),
-        EdgeRef::Curve { curve } => definition
-            .curves
-            .get(curve)
-            .map(|curve| curve.through.clone()),
+        EdgeRef::Segment { segment, reverse } => definition.segments.get(segment).map(|segment| {
+            let mut points = vec![segment.from.clone(), segment.to.clone()];
+            if matches!(reverse, Some(true)) {
+                points.reverse();
+            }
+            points
+        }),
+        EdgeRef::Curve { curve, reverse } => definition.curves.get(curve).map(|curve| {
+            let mut through = curve.through.clone();
+            if matches!(reverse, Some(true)) {
+                through.reverse();
+            }
+            through
+        }),
         EdgeRef::InlinePoints { points, .. } => Some(points.clone()),
     }
 }
@@ -218,11 +224,13 @@ fn role_centre_edge_index(
 fn edge_shape(definition: &PatternDefinition, edge: &EdgeRef) -> Option<(bool, f64)> {
     match edge {
         EdgeRef::Segment { .. } => Some((false, 1.0)),
-        EdgeRef::Curve { curve } => definition
+        EdgeRef::Curve { curve, .. } => definition
             .curves
             .get(curve)
             .map(|curve| (true, curve.tension)),
-        EdgeRef::InlinePoints { points, tension } => Some((
+        EdgeRef::InlinePoints {
+            points, tension, ..
+        } => Some((
             points.len() > 2 || tension.is_some(),
             tension.unwrap_or(1.0),
         )),
@@ -230,7 +238,11 @@ fn edge_shape(definition: &PatternDefinition, edge: &EdgeRef) -> Option<(bool, f
 }
 
 fn inline_edge(points: Vec<String>, tension: Option<f64>) -> EdgeRef {
-    EdgeRef::InlinePoints { points, tension }
+    EdgeRef::InlinePoints {
+        points,
+        tension,
+        reverse: None,
+    }
 }
 
 fn edge_like(
@@ -421,6 +433,9 @@ fn add_notch(piece: &mut Piece, point: String) {
     piece.notches.push(Notch {
         point,
         style: NotchStyle::Single,
+        depth_mm: None,
+        width_mm: None,
+        angle_deg: None,
     });
 }
 
@@ -1012,19 +1027,31 @@ fn apply_sleeve(
             Notch {
                 point: p5,
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
             Notch {
                 point: p7,
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
             Notch {
                 point: p9,
                 style: NotchStyle::Double,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
         ],
         dart_intakes: Vec::new(),
         dart_folds: Vec::new(),
         drill_holes: Vec::new(),
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     };
     builder.definition.pieces.push(sleeve_piece);
     Ok(builder.definition)
@@ -1476,15 +1503,24 @@ fn apply_stand_collar(
             Notch {
                 point: c_join,
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
             Notch {
                 point: c0,
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
         ],
         dart_intakes: Vec::new(),
         dart_folds: Vec::new(),
         drill_holes: Vec::new(),
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     };
     builder.definition.pieces.push(piece);
     Ok(builder.definition)
@@ -1855,15 +1891,24 @@ fn apply_flat_collar(
             Notch {
                 point: inner_ids[join_index].clone(),
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
             Notch {
                 point: inner_cb_id,
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
         ],
         dart_intakes: Vec::new(),
         dart_folds: Vec::new(),
         drill_holes: Vec::new(),
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     };
     builder.definition.pieces.push(piece);
     Ok(builder.definition)
@@ -1989,15 +2034,24 @@ fn apply_ruffle(
             Notch {
                 point: gather_notch,
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
             Notch {
                 point: tl,
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             },
         ],
         dart_intakes: Vec::new(),
         dart_folds: Vec::new(),
         drill_holes: Vec::new(),
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     };
     builder.definition.pieces.push(piece);
     Ok(builder.definition)
