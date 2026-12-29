@@ -1,5 +1,7 @@
 export type { MeasurementEntry } from './types/generated/MeasurementEntry';
 export type { MeasurementRegistry } from './types/generated/MeasurementRegistry';
+export type { SizeChart } from './types/generated/SizeChart';
+export type { SizeChartEntry } from './types/generated/SizeChartEntry';
 export type { RegistryIssue } from './types/generated/RegistryIssue';
 export type { RegistryIssueSeverity } from './types/generated/RegistryIssueSeverity';
 export type { PatternDefinition } from './types/generated/PatternDefinition';

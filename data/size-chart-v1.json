@@ -1,0 +1,178 @@
+{
+  "chartVersion": 1,
+  "registryVersion": 1,
+  "description": "Standard size chart owned by the measurement registry: for each named size, a complete registry-keyed measurement set with internally consistent proportions. Synthetic data \u2014 no real body measurements. Size 12 is exactly the registry reference body. Grading increments per +1 sizeIndex step: primary circumferences (waist/hip/bust) +20 mm; widths chest +12 mm, backWidth +10 mm; neckSize +8 mm, shoulder +2.5 mm, armscyeDepth +5 mm; heights/depths grade slowly (single-height chart): hipDepth +1 mm, backWaistLength/sleeveLength +2 mm, bodyRise/waistToFloor +3 mm. Style keys (trouserBottom, skirtLength, dart) are intentionally absent: style is not size.",
+  "sizes": [
+    {
+      "name": "8",
+      "measurements": {
+        "waist": 600.0,
+        "hip": 860.0,
+        "hipDepth": 202.0,
+        "bust": 800.0,
+        "chest": 276.0,
+        "backWidth": 304.0,
+        "neckSize": 338.0,
+        "shoulder": 112.5,
+        "armscyeDepth": 190.0,
+        "backWaistLength": 402.0,
+        "sleeveLength": 577.0,
+        "bodyRise": 268.0,
+        "waistToFloor": 1028.0,
+        "sizeIndex": 8.0
+      }
+    },
+    {
+      "name": "10",
+      "measurements": {
+        "waist": 640.0,
+        "hip": 900.0,
+        "hipDepth": 204.0,
+        "bust": 840.0,
+        "chest": 300.0,
+        "backWidth": 324.0,
+        "neckSize": 354.0,
+        "shoulder": 117.5,
+        "armscyeDepth": 200.0,
+        "backWaistLength": 406.0,
+        "sleeveLength": 581.0,
+        "bodyRise": 274.0,
+        "waistToFloor": 1034.0,
+        "sizeIndex": 10.0
+      }
+    },
+    {
+      "name": "12",
+      "measurements": {
+        "waist": 680.0,
+        "hip": 940.0,
+        "hipDepth": 206.0,
+        "bust": 880.0,
+        "chest": 324.0,
+        "backWidth": 344.0,
+        "neckSize": 370.0,
+        "shoulder": 122.5,
+        "armscyeDepth": 210.0,
+        "backWaistLength": 410.0,
+        "sleeveLength": 585.0,
+        "bodyRise": 280.0,
+        "waistToFloor": 1040.0,
+        "sizeIndex": 12.0
+      }
+    },
+    {
+      "name": "14",
+      "measurements": {
+        "waist": 720.0,
+        "hip": 980.0,
+        "hipDepth": 208.0,
+        "bust": 920.0,
+        "chest": 348.0,
+        "backWidth": 364.0,
+        "neckSize": 386.0,
+        "shoulder": 127.5,
+        "armscyeDepth": 220.0,
+        "backWaistLength": 414.0,
+        "sleeveLength": 589.0,
+        "bodyRise": 286.0,
+        "waistToFloor": 1046.0,
+        "sizeIndex": 14.0
+      }
+    },
+    {
+      "name": "16",
+      "measurements": {
+        "waist": 760.0,
+        "hip": 1020.0,
+        "hipDepth": 210.0,
+        "bust": 960.0,
+        "chest": 372.0,
+        "backWidth": 384.0,
+        "neckSize": 402.0,
+        "shoulder": 132.5,
+        "armscyeDepth": 230.0,
+        "backWaistLength": 418.0,
+        "sleeveLength": 593.0,
+        "bodyRise": 292.0,
+        "waistToFloor": 1052.0,
+        "sizeIndex": 16.0
+      }
+    },
+    {
+      "name": "18",
+      "measurements": {
+        "waist": 800.0,
+        "hip": 1060.0,
+        "hipDepth": 212.0,
+        "bust": 1000.0,
+        "chest": 396.0,
+        "backWidth": 404.0,
+        "neckSize": 418.0,
+        "shoulder": 137.5,
+        "armscyeDepth": 240.0,
+        "backWaistLength": 422.0,
+        "sleeveLength": 597.0,
+        "bodyRise": 298.0,
+        "waistToFloor": 1058.0,
+        "sizeIndex": 18.0
+      }
+    },
+    {
+      "name": "20",
+      "measurements": {
+        "waist": 840.0,
+        "hip": 1100.0,
+        "hipDepth": 214.0,
+        "bust": 1040.0,
+        "chest": 420.0,
+        "backWidth": 424.0,
+        "neckSize": 434.0,
+        "shoulder": 142.5,
+        "armscyeDepth": 250.0,
+        "backWaistLength": 426.0,
+        "sleeveLength": 601.0,
+        "bodyRise": 304.0,
+        "waistToFloor": 1064.0,
+        "sizeIndex": 20.0
+      }
+    },
+    {
+      "name": "22",
+      "measurements": {
+        "waist": 880.0,
+        "hip": 1140.0,
+        "hipDepth": 216.0,
+        "bust": 1080.0,
+        "chest": 444.0,
+        "backWidth": 444.0,
+        "neckSize": 450.0,
+        "shoulder": 147.5,
+        "armscyeDepth": 260.0,
+        "backWaistLength": 430.0,
+        "sleeveLength": 605.0,
+        "bodyRise": 310.0,
+        "waistToFloor": 1070.0,
+        "sizeIndex": 22.0
+      }
+    },
+    {
+      "name": "24",
+      "measurements": {
+        "waist": 920.0,
+        "hip": 1180.0,
+        "hipDepth": 218.0,
+        "bust": 1120.0,
+        "chest": 468.0,
+        "backWidth": 464.0,
+        "neckSize": 466.0,
+        "shoulder": 152.5,
+        "armscyeDepth": 270.0,
+        "backWaistLength": 434.0,
+        "sleeveLength": 609.0,
+        "bodyRise": 316.0,
+        "waistToFloor": 1076.0,
+        "sizeIndex": 24.0
+      }
+    }
+  ]
+}

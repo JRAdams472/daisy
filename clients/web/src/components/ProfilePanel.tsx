@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { MeasurementRegistry, PatternDefinition, UnitSystem } from '../types';
+import type { MeasurementRegistry, PatternDefinition, SizeChart, UnitSystem } from '../types';
 import {
   isDimensionlessMeasurement,
   MeasurementProfile,
@@ -12,11 +12,12 @@ import { formatLength, parseLength } from '../board/units';
 interface ProfilePanelProps {
   definition: PatternDefinition;
   registry: MeasurementRegistry;
+  chart: SizeChart;
   profiles: MeasurementProfile[];
   activeProfile: MeasurementProfile;
   units: UnitSystem;
   onSelect(id: string): void;
-  onCreate(): void;
+  onCreate(sizeName: string): void;
   onDelete(): void;
   onUpdate(profile: MeasurementProfile): void;
   onImport(profile: MeasurementProfile): void;
@@ -74,6 +75,7 @@ export function ProfilePanel(props: ProfilePanelProps) {
   const { activeProfile, definition, units } = props;
   const fileRef = useRef<HTMLInputElement>(null);
   const [newKey, setNewKey] = useState('');
+  const [createSize, setCreateSize] = useState('12');
   const [newValue, setNewValue] = useState('');
   const [message, setMessage] = useState('');
   const issues = validateProfile(activeProfile, definition, props.registry);
@@ -128,7 +130,18 @@ export function ProfilePanel(props: ProfilePanelProps) {
     <section className="panel-section" aria-labelledby="measurements-heading">
       <div className="panel-heading-row">
         <h2 id="measurements-heading">Measurements</h2>
-        <button type="button" className="button button-quiet" onClick={props.onCreate}>New</button>
+        <span className="profile-create">
+          <select
+            aria-label="Size for new profile"
+            value={createSize}
+            onChange={(event) => setCreateSize(event.target.value)}
+          >
+            {props.chart.sizes.map((size) => (
+              <option key={size.name} value={size.name}>Size {size.name}</option>
+            ))}
+          </select>
+          <button type="button" className="button button-quiet" onClick={() => props.onCreate(createSize)}>New</button>
+        </span>
       </div>
       <label className="field-label">
         Profile

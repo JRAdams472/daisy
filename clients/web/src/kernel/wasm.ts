@@ -1,20 +1,23 @@
 import init, {
   measurementRegistry as measurementRegistryWasm,
+  sizeChart as sizeChartWasm,
   performKernelWork as performKernelWorkWasm,
   schemaVersion,
   validateMeasurementValues as validateMeasurementValuesWasm,
 } from '../kernel-wasm/pattern_kernel';
-import type { KernelWorkRequest, KernelWorkResponse, MeasurementRegistry, RegistryIssue } from '../types';
+import type { KernelWorkRequest, KernelWorkResponse, MeasurementRegistry, RegistryIssue, SizeChart } from '../types';
 
 export interface Kernel {
   schemaVersion: number;
   performKernelWork(request: KernelWorkRequest): KernelWorkResponse;
   measurementRegistry(): MeasurementRegistry;
+  sizeChart(): SizeChart;
   validateMeasurementValues(values: Record<string, number>): RegistryIssue[];
 }
 
 let kernelPromise: Promise<Kernel> | null = null;
 let registryCache: MeasurementRegistry | null = null;
+let chartCache: SizeChart | null = null;
 
 /** Initialize the Rust kernel once. Evaluation/geometry semantics never fall back to TypeScript. */
 export function loadKernel(): Promise<Kernel> {
@@ -29,6 +32,10 @@ export function loadKernel(): Promise<Kernel> {
       measurementRegistry(): MeasurementRegistry {
         registryCache ??= JSON.parse(measurementRegistryWasm()) as MeasurementRegistry;
         return registryCache;
+      },
+      sizeChart(): SizeChart {
+        chartCache ??= JSON.parse(sizeChartWasm()) as SizeChart;
+        return chartCache;
       },
       validateMeasurementValues(values: Record<string, number>): RegistryIssue[] {
         return JSON.parse(validateMeasurementValuesWasm(JSON.stringify(values))) as RegistryIssue[];

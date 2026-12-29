@@ -171,3 +171,35 @@ describe('validation contract through the wasm boundary (#41)', () => {
     expect(message!).toMatch(/negative seam allowance|seam allowance/i);
   });
 });
+
+describe('size chart through the wasm boundary (#43)', () => {
+  beforeAll(() => {
+    const bytes = readFileSync('src/kernel-wasm/pattern_kernel_bg.wasm');
+    initSync({ module: bytes });
+  });
+
+  it('exposes the standard size chart with complete registry-keyed entries', async () => {
+    const { sizeChart } = await import('../kernel-wasm/pattern_kernel');
+    const chart = JSON.parse(sizeChart()) as import('../types').SizeChart;
+    expect(chart.chartVersion).toBe(1);
+    expect(chart.registryVersion).toBe(1);
+    expect(chart.sizes.length).toBeGreaterThanOrEqual(9);
+    const size12 = chart.sizes.find((size) => size.name === '12');
+    expect(size12).toBeDefined();
+    // Size 12 is exactly the registry reference body (continuity with #42).
+    const registry = JSON.parse(measurementRegistry()) as import('../types').MeasurementRegistry;
+    for (const entry of registry.entries.filter((candidate) => candidate.bodyData)) {
+      expect(size12!.measurements[entry.key], entry.key).toBe(entry.syntheticDefaultMm);
+    }
+    expect(size12!.measurements.sizeIndex).toBe(12);
+    // Style keys are intentionally absent: style is not size.
+    expect(size12!.measurements.dart).toBeUndefined();
+    expect(size12!.measurements.trouserBottom).toBeUndefined();
+    // Entries are complete for every registry body key.
+    for (const size of chart.sizes) {
+      for (const entry of registry.entries.filter((candidate) => candidate.bodyData)) {
+        expect(typeof size.measurements[entry.key], `${size.name}.${entry.key}`).toBe('number');
+      }
+    }
+  });
+});

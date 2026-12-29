@@ -18,7 +18,7 @@ import { Preview3DController } from './preview3d/controller';
 import { createFastPreviewExecutor } from './preview3d/fastExecutor';
 import { DrapeWorkerClient } from './preview3d/workerClient';
 import { Preview3DPanel } from './preview3d/Preview3DPanel';
-import { createDefaultProfile, MeasurementProfile } from './measurements/profiles';
+import { createDefaultProfile, createProfileFromSize, MeasurementProfile } from './measurements/profiles';
 import type { MeasurementRegistry } from './types';
 import { loadProfiles, saveProfiles } from './measurements/storage';
 import {
@@ -579,15 +579,17 @@ export function App() {
           <ProfilePanel
             definition={snapshot.definition}
             registry={registry ?? boot.kernel.measurementRegistry()}
+            chart={boot.kernel.sizeChart()}
             profiles={profiles}
             activeProfile={activeProfile}
             units={units}
             onSelect={setActiveProfileId}
-            onCreate={() => {
-              const profile = createDefaultProfile(
+            onCreate={(sizeName) => {
+              const profile = createProfileFromSize(
                 snapshot.definition,
-                registry ?? boot.kernel.measurementRegistry(),
-                `Profile ${profiles.length + 1}`,
+                boot.kernel.sizeChart(),
+                sizeName,
+                `Size ${sizeName} profile`,
                 `profile-${Date.now()}`,
               );
               setProfiles((current) => [...current, profile]);

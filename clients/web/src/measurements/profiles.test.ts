@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MeasurementRegistry, PatternDefinition } from '../types';
-import { createDefaultProfile, isDimensionlessMeasurement, measurementKeysForPattern, validateProfile } from './profiles';
+import { createDefaultProfile, createProfileFromSize, isDimensionlessMeasurement, measurementKeysForPattern, validateProfile } from './profiles';
 import { exportProfileJson, importProfileJson, loadProfiles, saveProfiles } from './storage';
 
 const registry = JSON.parse(readFileSync('../../data/measurement-registry-v1.json', 'utf8')) as MeasurementRegistry;
@@ -39,5 +39,52 @@ describe('measurement profiles', () => {
     expect(() => importProfileJson('{"id":1}')).toThrow(/invalid/i);
     const negative = { ...profile, values: { ...profile.values, waist: -680 } };
     expect(() => importProfileJson(JSON.stringify(negative))).toThrow(/positive finite/i);
+  });
+});
+
+describe('createProfileFromSize (#43)', () => {
+  const chart = JSON.parse(readFileSync('../../data/size-chart-v1.json', 'utf8')) as import('../types').SizeChart;
+  const registry = JSON.parse(readFileSync('../../data/measurement-registry-v1.json', 'utf8')) as import('../types').MeasurementRegistry;
+
+  function bodiceDefinition(): import('../types').PatternDefinition {
+    return JSON.parse(readFileSync('../../data/patterns/bodice.json', 'utf8')) as import('../types').PatternDefinition;
+  }
+
+  it('seeds every body key from the chart entry, not per-pattern defaults', () => {
+    const profile = createProfileFromSize(bodiceDefinition(), chart, '16', 'test', 'test-id');
+    const size16 = chart.sizes.find((size) => size.name === '16')!;
+    expect(profile.values.bust).toBe(size16.measurements.bust);
+    expect(profile.values.waist).toBe(size16.measurements.waist);
+    expect(profile.values.sizeIndex).toBe(16);
+    expect(profile.values.bust).toBe(880 + 20 * 4);
+  });
+
+  it('produces one consistent body across all three canonical garments', () => {
+    // The core acceptance claim: size 12 means one thing everywhere.
+    for (const garment of ['skirt', 'bodice', 'trouser']) {
+      const definition = JSON.parse(readFileSync(`../../data/patterns/${garment}.json`, 'utf8')) as import('../types').PatternDefinition;
+      const profile = createProfileFromSize(definition, chart, '12', 'test', 'test-id');
+      for (const [key, value] of Object.entries(profile.values)) {
+        if (key === 'sizeIndex') continue;
+        const entry = registry.entries.find((candidate) => candidate.key === key);
+        if (entry?.bodyData) {
+          expect(value, `${garment}.${key}`).toBe(entry.syntheticDefaultMm);
+        }
+      }
+    }
+  });
+
+  it('fails closed on unknown size names listing what exists', () => {
+    expect(() => createProfileFromSize(bodiceDefinition(), chart, '13')).toThrow(/unknown size "13".*12/);
+  });
+
+  it('seeding passes registry validation with zero warnings for charted keys', () => {
+    const definition = bodiceDefinition();
+    for (const sizeName of ['8', '12', '24']) {
+      const profile = createProfileFromSize(definition, chart, sizeName, 'test', 'test-id');
+      const issues = validateProfile(profile, definition, registry);
+      const rangeWarnings = issues.filter((issue) => issue.message.includes('plausible range'));
+      expect(rangeWarnings, `size ${sizeName}: ${JSON.stringify(rangeWarnings)}`).toHaveLength(0);
+    }
   });
 });
