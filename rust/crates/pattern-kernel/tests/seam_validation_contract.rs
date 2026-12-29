@@ -340,3 +340,32 @@ fn interior_crossing_is_rejected_even_when_narrow() {
         .to_string();
     assert!(error.contains("self-intersects"), "{error}");
 }
+
+// §8.4: tiny positive-length edges pass through unvalidated — the kernel
+// imposes no minimum edge length; print-scale sanity is a visual review
+// concern, not a validation one.
+#[test]
+fn tiny_edge_passes_through_unvalidated() {
+    // Square with one edge subdivided by a point 0.01 mm off the corner.
+    let tiny = [
+        (0.0, 0.0),
+        (100.0, 0.0),
+        (100.0, 100.0),
+        (99.99, 100.0), // 0.01 mm from the corner — tiny edge to (0,100) side close
+        (0.0, 100.0),
+    ];
+    let definition = definition_with_piece(&tiny, &[10.0; 5], &[]);
+    render_pattern(&definition, &EvaluationOptions::default())
+        .unwrap_or_else(|error| panic!("tiny edges must pass through unvalidated: {error}"));
+}
+
+// §8.1: huge allowances pass through unvalidated — overlapping output on
+// small pieces is geometrically correct output for the input, and no sanity
+// bound can distinguish intent from error.
+#[test]
+fn huge_allowance_passes_through_unvalidated() {
+    let small = [(0.0, 0.0), (60.0, 0.0), (60.0, 40.0), (0.0, 40.0)];
+    let definition = definition_with_piece(&small, &[100.0; 4], &[]);
+    render_pattern(&definition, &EvaluationOptions::default())
+        .unwrap_or_else(|error| panic!("huge allowances must pass through unvalidated: {error}"));
+}
