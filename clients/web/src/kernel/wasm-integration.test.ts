@@ -202,4 +202,31 @@ describe('size chart through the wasm boundary (#43)', () => {
       }
     }
   });
+
+  it('imports measurement files through the kernel with stripping and controlled errors', async () => {
+    const { importMeasurements } = await import('../kernel-wasm/pattern_kernel');
+    const xml = `<?xml version="1.0"?>
+<vit>
+  <version>0.3.3</version>
+  <notes>private notes</notes>
+  <unit>cm</unit>
+  <personal><family-name>Stripme</family-name><email>strip@example.invalid</email></personal>
+  <body-measurements>
+    <m name="waist_circ" value="68" description="private label"/>
+    <m name="hip_circ" value="94"/>
+    <m name="highhip_circ" value="88"/>
+    <m name="waist_arc_f" value="(waist_circ/2)"/>
+  </body-measurements>
+</vit>`;
+    const result = JSON.parse(importMeasurements(xml)) as import('../types').MeasurementImportResult;
+    expect(result.valuesMm).toEqual({ waist: 680, hip: 940 });
+    expect(result.unsupported.map((entry) => entry.name)).toEqual(['highhip_circ', 'waist_arc_f']);
+    const serialized = JSON.stringify(result);
+    for (const forbidden of ['Stripme', 'strip@example.invalid', 'private notes', 'private label']) {
+      expect(serialized).not.toContain(forbidden);
+    }
+    // Controlled errors cross the boundary as exceptions, never panics.
+    expect(() => importMeasurements('<vst><unit>cm</unit></vst>')).toThrow(/multisize/);
+    expect(() => importMeasurements('not xml')).toThrow();
+  });
 });

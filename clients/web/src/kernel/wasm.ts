@@ -4,8 +4,9 @@ import init, {
   performKernelWork as performKernelWorkWasm,
   schemaVersion,
   validateMeasurementValues as validateMeasurementValuesWasm,
+  importMeasurements as importMeasurementsWasm,
 } from '../kernel-wasm/pattern_kernel';
-import type { KernelWorkRequest, KernelWorkResponse, MeasurementRegistry, RegistryIssue, SizeChart } from '../types';
+import type { KernelWorkRequest, KernelWorkResponse, MeasurementImportResult, MeasurementRegistry, RegistryIssue, SizeChart } from '../types';
 
 export interface Kernel {
   schemaVersion: number;
@@ -13,6 +14,7 @@ export interface Kernel {
   measurementRegistry(): MeasurementRegistry;
   sizeChart(): SizeChart;
   validateMeasurementValues(values: Record<string, number>): RegistryIssue[];
+  importMeasurements(xml: string): MeasurementImportResult;
 }
 
 let kernelPromise: Promise<Kernel> | null = null;
@@ -39,6 +41,9 @@ export function loadKernel(): Promise<Kernel> {
       },
       validateMeasurementValues(values: Record<string, number>): RegistryIssue[] {
         return JSON.parse(validateMeasurementValuesWasm(JSON.stringify(values))) as RegistryIssue[];
+      },
+      importMeasurements(xml: string): MeasurementImportResult {
+        return JSON.parse(importMeasurementsWasm(xml)) as MeasurementImportResult;
       },
     };
   })();
