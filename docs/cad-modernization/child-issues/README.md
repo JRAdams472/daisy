@@ -1,9 +1,21 @@
 # Child issues drafted by the CAD modernization discovery (#31)
 
-These are implementation-ready contract **drafts**. None of them is approved
-work: each becomes a real GitHub issue only when the user explicitly approves
-that slice. They are single-contract issues with scope, steps, negative
-cases, acceptance, and conformance, per the ticket-contract skill.
+These were implementation-ready contract **drafts**, each becoming a real
+GitHub issue when the user explicitly approved that slice. **All seven are
+now implemented and merged** (2026-12):
+
+| draft | issue | PR |
+| --- | --- | --- |
+| 01 concave seam-allowance fix | #40 | #47 |
+| 02 seam-allowance validation contract | #41 | #50 |
+| 03 measurement registry v1 | #42 | #48 |
+| 04 registry size chart | #43 | #52 |
+| 05 schema-vNext piece metadata | #44 | #53 |
+| 06 canonical re-expression | #45 | #51 |
+| 07 measurement-file import | #46 | #54 |
+
+The drafts below remain as the design record; the issues and their
+proof-of-completion comments are the implementation record.
 
 | draft | type | priority rationale |
 | --- | --- | --- |
