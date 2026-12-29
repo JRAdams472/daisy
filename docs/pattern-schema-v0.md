@@ -338,3 +338,110 @@ This schema is validated when:
 - Versioning of platform ops invoked by `ops[]` (recommendation: op kinds
   version with the platform; patterns record the platform version they were
   authored against).
+
+## 8. Production geometry validation semantics (#41)
+
+This section is the normative contract for seam-allowance, boundary, and
+notch geometry validation. It resolves every behavior the adversarial
+catalog (`docs/cad-modernization/seam-allowance-adversarial-catalog.md`)
+classified as unspecified. Validation is fail-closed: violations are
+controlled errors naming the piece, never silent wrong geometry. Because
+validation lives in the kernel, server-side submission validation inherits
+it unchanged.
+
+### 8.1 Allowance widths
+
+- **Negative allowances are rejected** in structural validation
+  (`validate_definition`) with a controlled error naming the piece. A
+  negative allowance is meaningless in production — it does not represent
+  any cuttable geometry. NaN and infinite allowances were already rejected
+  by the finite check; zero is **valid** and means the edge carries no
+  allowance (the offset coincides with the boundary edge).
+- **Tiny positive allowances pass through unvalidated.** There is no
+  minimum allowance width: sub-millimetre allowances are unusual but
+  meaningful (e.g. edge-to-edge seams in fine work), and a floor would be
+  an opinionated authoring restriction the schema has no basis for.
+- **Huge allowances pass through unvalidated.** Overlapping or
+  self-intersecting allowance output on small pieces is geometrically
+  correct output for the input, and a sanity bound relative to piece
+  dimensions cannot distinguish intent from error. The narrow-void overlap
+  inside deep concavities (allowance wings crossing when the void is
+  narrower than twice the allowance) is likewise correct geometry for the
+  input, not a validation failure.
+
+### 8.2 Boundary self-intersection
+
+- **Proper (transversal) crossings are rejected** with a controlled error
+  naming the piece. Bowtie/figure-eight boundaries have no meaningful
+  interior, so no correct allowance geometry exists for them. Detection
+  runs on the evaluated boundary polygon in the kernel evaluation pass.
+- **Endpoint touches and collinear overlaps are permitted.** Dart slits
+  legitimately produce self-touching boundaries: the boundary descends one
+  dart leg and ascends the other, and the waist runs on either side of the
+  mouth overlap collinearly (canonical trouser-front exhibits exactly
+  this). This is intended authoring structure, not degeneracy — the
+  overlapping region is the same fabric edge traversed twice, which is how
+  slit openings are represented.
+- **Touching within epsilon is classified as touching, not crossing.**
+  Requiring authors to maintain numerical clearance would make legitimate
+  slit geometry fragile; the transversal-crossing test uses strict interior
+  parameters, so near-touches resolve to the permitted touching class.
+- **Crossings within 1.0 mm of a boundary vertex classify as corner-region
+  touching.** Endpoint neighborhoods are where legitimate slit and corner
+  structure concentrates, and sub-millimetre hooks at curve corners —
+  which splines through nearly-coincident corner points can produce even
+  in otherwise sound construction — are production-irrelevant at print
+  scale (sub-line-width). The proper-crossing rejection targets interior
+  crossings — bowtie/figure-eight topology — which occur away from
+  vertices and are unaffected by this tolerance. A crossing exactly at a
+  vertex is already endpoint-touching under the previous clause; the 1.0 mm
+  radius is the numerical-noise generalization of the same permission.
+  This tolerance is a fixed kernel constant for the same reason as the
+  miter limit (§8.3).
+
+### 8.3 Corner joins and the miter limit
+
+- At convex vertices the miter point is the intersection of the adjacent
+  offset lines; at reflex vertices the join bridges the offset line ends
+  (documented in `pieces.rs` since #40).
+- **The miter limit is `3 × the larger incident allowance`.** When the
+  miter length would exceed the limit — at acute corners below about 39°
+  for equal allowances — the join degrades to a straight bridge segment
+  between the offset line ends. Clipped miters are standard production
+  practice; the bridge prevents unbounded spike geometry.
+- The limit is a **fixed kernel constant, not configurable**. Making it
+  per-piece or per-edge data is a schema-vNext decision (#44), not
+  semantics v0 can express. Near-parallel joins (cross magnitude below
+  epsilon, i.e. straight-line continuation) never attempt a miter.
+
+### 8.4 Degenerate edges
+
+- **Zero-length edges error** (pre-existing behavior, unchanged).
+- **Tiny positive-length edges pass through.** Near-duplicate points are
+  legitimate authoring; the kernel does not impose a minimum edge length.
+  Authors are responsible for print-scale sanity, which is a visual
+  review concern rather than a validation one.
+
+### 8.5 Vertex-notch orientation
+
+- A notch at a boundary vertex orients along the **angle bisector of the
+  two incident edge tangents** (both taken as unit vectors pointing away
+  from the vertex; the bisector is their normalized sum). This replaces
+  the previous edge-order-dependent behavior where whichever incident edge
+  appeared first in the boundary array won.
+- Degenerate reversal (incident tangents exactly opposed, bisector
+  undefined) falls back to the first incident edge tangent.
+- Notches on edge interiors use the containing edge tangent as before;
+  notches off the boundary project to the nearest boundary point as
+  before. Both behaviors are unchanged.
+
+### 8.6 Notch and allowance interaction
+
+- **Notches are independent overlay markings.** They render on the seam
+  (boundary) line only and are not validated against allowance geometry.
+  In production a notch is clipped into the allowance at making time;
+  its printed depth bearing no relation to the allowance width is normal
+  and intended. Notch geometry constants are fixed in v0; configurable
+  notch geometry is a schema-vNext candidate tracked in the piece-metadata
+  gap matrix.
+

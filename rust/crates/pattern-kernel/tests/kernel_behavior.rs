@@ -584,8 +584,18 @@ fn piece_polygon_centroid_frame_and_entity_names_are_available() {
         .unwrap();
     assert!((frame.pos.x - 100.0).abs() < 1e-6);
     assert!((frame.pos.y).abs() < 1e-6);
-    assert!((frame.tangent.x - 1.0).abs() < 1e-6);
-    assert!(frame.inward.y > 0.0);
+    // Schema doc §8.5: vertex notches orient along the angle bisector of the
+    // incident edge tangents. At b=(100,0) the incident edges run back toward
+    // a (-x) and onward toward c (+y), so the bisector is (-1,1)/sqrt(2) —
+    // independent of boundary edge order, unlike the previous first-match
+    // behavior.
+    let half_sqrt2 = std::f64::consts::FRAC_1_SQRT_2;
+    assert!((frame.tangent.x + half_sqrt2).abs() < 1e-6);
+    assert!((frame.tangent.y - half_sqrt2).abs() < 1e-6);
+    // The inward normal must point toward the piece interior.
+    let to_centroid_x = 50.0 - frame.pos.x;
+    let to_centroid_y = 25.0 - frame.pos.y;
+    assert!(frame.inward.x * to_centroid_x + frame.inward.y * to_centroid_y > 0.0);
 
     let names = piece_entity_names(&definition, piece).unwrap();
     for name in ["a", "b", "c", "d"] {

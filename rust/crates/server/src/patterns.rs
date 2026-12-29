@@ -140,7 +140,12 @@ fn validate_payload(definition: &PatternDefinition) -> Result<(), ApiError> {
             }
         }
     }
-    evaluate_pattern(&fixture_definition, &EvaluationOptions::default())
+    let evaluation = evaluate_pattern(&fixture_definition, &EvaluationOptions::default())
+        .map_err(ApiError::validation)?;
+    // Geometric piece validation (schema doc §8.2): self-intersecting piece
+    // boundaries are rejected at submission so meaningless production
+    // geometry can never enter the system.
+    pattern_kernel::pieces::validate_pieces_geometric(&fixture_definition, &evaluation)
         .map_err(ApiError::validation)?;
     Ok(())
 }

@@ -155,6 +155,9 @@ pub(crate) fn render_expanded_pattern(
     options: &EvaluationOptions,
 ) -> KernelResult<RenderedPattern> {
     let evaluation = evaluate_pattern(definition, options)?;
+    // Production output fails closed on self-intersecting piece boundaries
+    // (schema doc §8.2); evaluation alone stays permissive for editing.
+    crate::pieces::validate_pieces_geometric(definition, &evaluation)?;
     let mut segments = BTreeMap::new();
     for name in definition.segments.keys() {
         segments.insert(
