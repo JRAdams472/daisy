@@ -109,3 +109,65 @@ describe('real Rust WASM kernel boundary', () => {
     expect(() => work(request(pattern))).toThrow(/error|unknown|expected/i);
   });
 });
+
+describe('validation contract through the wasm boundary (#41)', () => {
+  beforeAll(() => {
+    const bytes = readFileSync('src/kernel-wasm/pattern_kernel_bg.wasm');
+    initSync({ module: bytes });
+  });
+
+  function bowtiePattern(allowanceMm: number = 10): PatternDefinition {
+    const base = readJson('../../data/patterns/skirt.json') as PatternDefinition;
+    const template = base.pieces[0];
+    const point = (layer: string, x: string, y: string) => ({ layer, x, y, roles: [] });
+    return {
+      ...base,
+      pieces: [{
+        ...template,
+        id: 'bowtie-piece',
+        boundary: [
+          { edge: { points: ['BOWA', 'BOWB'] }, allowanceMm },
+          { edge: { points: ['BOWB', 'BOWC'] }, allowanceMm },
+          { edge: { points: ['BOWC', 'BOWD'] }, allowanceMm },
+          { edge: { points: ['BOWD', 'BOWA'] }, allowanceMm },
+        ],
+        notches: [],
+        dartIntakes: [],
+        dartFolds: [],
+        drillHoles: [],
+      }],
+      points: {
+        ...base.points,
+        BOWA: point('back', '0', '0'),
+        BOWB: point('back', '100', '100'),
+        BOWC: point('back', '0', '100'),
+        BOWD: point('back', '100', '0'),
+      },
+    } as unknown as PatternDefinition;
+  }
+
+  it('surfaces boundary self-intersection as a controlled error naming the piece, not a panic', () => {
+    const pattern = bowtiePattern();
+    let message: string | null = null;
+    try {
+      work(request(pattern));
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).not.toBeNull();
+    expect(message!).toContain('bowtie-piece');
+    expect(message!).toContain('self-intersects');
+    expect(message!).not.toContain('panicked');
+  });
+
+  it('rejects negative seam allowances through the wasm boundary', () => {
+    let message: string | null = null;
+    try {
+      work(request(bowtiePattern(-5)));
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).not.toBeNull();
+    expect(message!).toMatch(/negative seam allowance|seam allowance/i);
+  });
+});

@@ -225,6 +225,15 @@ pub fn validate_definition(definition: &PatternDefinition) -> KernelResult<()> {
                     piece.id
                 )));
             }
+            // Schema doc §8.1: negative allowances are meaningless in
+            // production and rejected; zero is valid (edge without
+            // allowance), tiny positive values pass through.
+            if boundary_edge.allowance_mm < 0.0 {
+                return Err(KernelError::validation(format!(
+                    "Piece \"{}\" seam allowances must not be negative",
+                    piece.id
+                )));
+            }
         }
         for index in 0..piece.boundary.len() {
             let current = edge_endpoint_names(definition, &piece.boundary[index].edge)?;

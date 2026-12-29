@@ -219,6 +219,106 @@ pub fn validate_piece_closure(
     Ok(())
 }
 
+/// Classify the intersection of two closed segments for boundary
+/// self-intersection validation (schema doc §8.2). Proper transversal
+/// crossings are validation failures; endpoint touches and collinear
+/// overlaps are permitted because dart slits legitimately produce
+/// self-touching boundaries (canonical trouser-front does exactly this).
+/// Strict interior parameters mean near-touches classify as touching,
+/// never as crossings.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SegmentIntersection {
+    None,
+    Touching,
+    ProperCrossing(Vec2),
+}
+
+fn classify_segment_intersection(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) -> SegmentIntersection {
+    let d1 = sub(a2, a1);
+    let d2 = sub(b2, b1);
+    let cross = d1.x * d2.y - d1.y * d2.x;
+    let r = sub(b1, a1);
+    const EPS: f64 = 1e-9;
+    if cross.abs() < EPS {
+        // Parallel or collinear: never a proper crossing. Collinear
+        // overlap and endpoint touches are permitted slit geometry.
+        return SegmentIntersection::None;
+    }
+    let t = (r.x * d2.y - r.y * d2.x) / cross;
+    let u = (r.x * d1.y - r.y * d1.x) / cross;
+    if t < -EPS || t > 1.0 + EPS || u < -EPS || u > 1.0 + EPS {
+        return SegmentIntersection::None;
+    }
+    if t < EPS || t > 1.0 - EPS || u < EPS || u > 1.0 - EPS {
+        return SegmentIntersection::Touching;
+    }
+    SegmentIntersection::ProperCrossing(add(a1, scale(d1, t)))
+}
+
+/// Crossings within this distance of a boundary vertex classify as
+/// corner-region touching rather than proper crossings (schema doc §8.2).
+/// Endpoint neighborhoods are where legitimate slit and corner structure
+/// concentrates, and sub-millimetre hooks at curve corners are
+/// production-irrelevant at print scale; interior crossings — the bowtie
+/// class the contract rejects — happen away from vertices.
+const CORNER_TOUCHING_TOLERANCE_MM: f64 = 1.0;
+
+/// Validate that the evaluated piece boundary has no proper (transversal)
+/// self-intersections. Adjacent segment pairs are exempt by construction;
+/// touching and collinear overlap are permitted per schema doc §8.2.
+pub fn validate_piece_boundary_simple(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+) -> KernelResult<()> {
+    let polygon = piece_boundary_polygon(definition, evaluation, piece)?;
+    let n = polygon.len();
+    if n < 4 {
+        return Ok(());
+    }
+    for i in 0..n {
+        for j in (i + 2)..n {
+            // Skip the wraparound adjacency of the first and last segments.
+            if i == 0 && j == n - 1 {
+                continue;
+            }
+            if let SegmentIntersection::ProperCrossing(crossing) = classify_segment_intersection(
+                polygon[i],
+                polygon[(i + 1) % n],
+                polygon[j],
+                polygon[(j + 1) % n],
+            ) {
+                let near_vertex = polygon
+                    .iter()
+                    .any(|vertex| dist(*vertex, crossing) < CORNER_TOUCHING_TOLERANCE_MM);
+                if !near_vertex {
+                    return Err(KernelError::validation(format!(
+                        "Piece \"{}\" boundary self-intersects (proper crossing between segments {i} and {j}); bowtie or figure-eight boundaries have no meaningful interior",
+                        piece.id
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Validate every piece boundary in the definition against the evaluated
+/// geometry (schema doc §8.2). This is the batch entry point invoked by the
+/// render pipeline and by server-side submission validation: production
+/// output paths fail closed on self-intersecting pieces while evaluation
+/// itself stays permissive so editing tools keep their intermediate-state
+/// feedback.
+pub fn validate_pieces_geometric(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+) -> KernelResult<()> {
+    for piece in &definition.pieces {
+        validate_piece_boundary_simple(definition, evaluation, piece)?;
+    }
+    Ok(())
+}
+
 struct OffsetEdge {
     is_curve: bool,
     start: Vec2,
@@ -432,6 +532,15 @@ pub fn boundary_point_frame(
     point_name: &str,
 ) -> KernelResult<Option<BoundaryPointFrame>> {
     let centroid = piece_centroid(definition, evaluation, piece)?;
+    // Vertex-notch orientation (schema doc §8.5): at a boundary vertex the
+    // notch tangent is the angle bisector of the two incident edge tangents,
+    // each taken as a unit vector pointing away from the vertex. This
+    // replaces the previous edge-order-dependent first-match behavior.
+    // Curve-interior through-points keep the exact containing-curve tangent;
+    // degenerate reversal or non-manifold incidence falls back to the first
+    // incident edge tangent.
+    let mut incident_away: Vec<Vec2> = Vec::new();
+    let mut first_traversal: Option<(Vec2, Vec2)> = None; // (pos, tangent)
     for boundary_edge in &piece.boundary {
         let (is_curve, point_names, tension) = edge_geometry(definition, &boundary_edge.edge)?;
         if !is_curve {
@@ -440,13 +549,18 @@ pub fn boundary_point_frame(
             }
             let a = *point_pos(evaluation, &point_names[0])?;
             let b = *point_pos(evaluation, &point_names[1])?;
-            let tangent = normalize(sub(b, a))?;
-            let pos = if point_names[0] == point_name { a } else { b };
-            return Ok(Some(BoundaryPointFrame {
-                pos,
-                tangent,
-                inward: inward_normal(tangent, pos, centroid)?,
-            }));
+            let traversal = normalize(sub(b, a))?;
+            let is_start = point_names[0] == point_name;
+            let pos = if is_start { a } else { b };
+            if first_traversal.is_none() {
+                first_traversal = Some((pos, traversal));
+            }
+            incident_away.push(if is_start {
+                traversal
+            } else {
+                scale(traversal, -1.0)
+            });
+            continue;
         }
         let Some(index) = point_names.iter().position(|name| name == point_name) else {
             continue;
@@ -462,8 +576,36 @@ pub fn boundary_point_frame(
         } else {
             0.0
         };
-        let tangent = normalize(cubic_derivative(cubics[cubic_index], t))?;
+        let traversal = normalize(cubic_derivative(cubics[cubic_index], t))?;
         let pos = *point_pos(evaluation, point_name)?;
+        let is_interior = index > 0 && index < point_names.len() - 1;
+        if is_interior {
+            // Curve-interior notch: exact containing-curve tangent, unchanged.
+            return Ok(Some(BoundaryPointFrame {
+                pos,
+                tangent: traversal,
+                inward: inward_normal(traversal, pos, centroid)?,
+            }));
+        }
+        if first_traversal.is_none() {
+            first_traversal = Some((pos, traversal));
+        }
+        // At the curve start the traversal tangent points away from the
+        // vertex; at the curve end it points into the vertex, so flip it.
+        incident_away.push(if index == 0 {
+            traversal
+        } else {
+            scale(traversal, -1.0)
+        });
+    }
+    if !incident_away.is_empty() {
+        let (pos, fallback) = first_traversal.expect("incidence implies a first edge");
+        let tangent = if incident_away.len() == 2 {
+            let sum = add(incident_away[0], incident_away[1]);
+            normalize(sum).unwrap_or(fallback)
+        } else {
+            fallback
+        };
         return Ok(Some(BoundaryPointFrame {
             pos,
             tangent,
