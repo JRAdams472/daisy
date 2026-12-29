@@ -77,26 +77,6 @@
       "kind": "derived",
       "expr": "bodyRise + (waistToFloor - bodyRise) / 2 - 50"
     },
-    "x5": {
-      "kind": "derived",
-      "expr": "0 - round(hip / 12 + 15, unitStep)"
-    },
-    "x8": {
-      "kind": "derived",
-      "expr": "x5 + round(hip / 4 + 5, unitStep)"
-    },
-    "x9": {
-      "kind": "derived",
-      "expr": "x5 - round(hip / 16 + 5, unitStep)"
-    },
-    "x10": {
-      "kind": "derived",
-      "expr": "x5 + 10"
-    },
-    "x11": {
-      "kind": "derived",
-      "expr": "x10 + round(waist / 4 + 22.5, unitStep)"
-    },
     "hemHalf": {
       "kind": "derived",
       "expr": "round(trouserBottom / 2 - 5, unitStep)"
@@ -105,77 +85,17 @@
       "kind": "derived",
       "expr": "round(trouserBottom / 2 - 5 + kneeEase, unitStep)"
     },
-    "x16": {
-      "kind": "derived",
-      "expr": "x5 + round((0 - x5) / 4, unitStep)"
-    },
-    "x18": {
-      "kind": "derived",
-      "expr": "x16"
-    },
-    "x19": {
-      "kind": "derived",
-      "expr": "(x16 + x18) / 2"
-    },
-    "x21": {
-      "kind": "derived",
-      "expr": "x18 - 20"
-    },
     "l22": {
       "kind": "derived",
       "expr": "round(waist / 4 + 42.5, unitStep)"
     },
-    "x22": {
-      "kind": "derived",
-      "expr": "x21 + sqrt(l22 * l22 - 20 * 20)"
-    },
-    "x23": {
-      "kind": "derived",
-      "expr": "x9 - round((x5 - x9) / 2, unitStep)"
-    },
-    "x25": {
-      "kind": "derived",
-      "expr": "x16 + round(hip / 4 + 15, unitStep)"
-    },
-    "x26": {
-      "kind": "derived",
-      "expr": "hemHalf + 10"
-    },
-    "x27": {
-      "kind": "derived",
-      "expr": "kneeHalf + 10"
-    },
-    "x28": {
-      "kind": "derived",
-      "expr": "0 - hemHalf - 10"
-    },
-    "x29": {
-      "kind": "derived",
-      "expr": "0 - kneeHalf - 10"
-    },
     "d22": {
       "kind": "derived",
-      "expr": "x22 - x21"
+      "expr": "point(\"22\").x - point(\"21\").x"
     },
     "len22": {
       "kind": "derived",
       "expr": "sqrt(d22 * d22 + 20 * 20)"
-    },
-    "x30": {
-      "kind": "derived",
-      "expr": "x21 + d22 / 3"
-    },
-    "x31": {
-      "kind": "derived",
-      "expr": "x21 + d22 * 2 / 3"
-    },
-    "y30": {
-      "kind": "derived",
-      "expr": "-20 + 20 / 3"
-    },
-    "y31": {
-      "kind": "derived",
-      "expr": "-20 + 40 / 3"
     },
     "backDartHalf": {
       "kind": "derived",
@@ -184,22 +104,6 @@
     "frontDartHalf": {
       "kind": "derived",
       "expr": "frontDartWidth / 2"
-    },
-    "dart1TipX": {
-      "kind": "derived",
-      "expr": "x30 - backDart1Length * 20 / len22"
-    },
-    "dart1TipY": {
-      "kind": "derived",
-      "expr": "y30 + backDart1Length * d22 / len22"
-    },
-    "dart2TipX": {
-      "kind": "derived",
-      "expr": "x31 - backDart2Length * 20 / len22"
-    },
-    "dart2TipY": {
-      "kind": "derived",
-      "expr": "y31 + backDart2Length * d22 / len22"
     }
   },
   "layers": [
@@ -264,7 +168,7 @@
     },
     "5": {
       "layer": "construction",
-      "x": "x5",
+      "x": "0 - round(hip / 12 + 15, unitStep)",
       "y": "bodyRise",
       "roles": [
         "construction",
@@ -273,7 +177,7 @@
     },
     "7": {
       "layer": "construction",
-      "x": "x5",
+      "x": "point(\"5\").x",
       "y": "0",
       "roles": [
         "construction",
@@ -282,7 +186,7 @@
     },
     "16": {
       "layer": "construction",
-      "x": "x16",
+      "x": "point(\"5\").x + round((0 - point(\"5\").x) / 4, unitStep)",
       "y": "bodyRise",
       "roles": [
         "construction",
@@ -291,7 +195,7 @@
     },
     "17": {
       "layer": "construction",
-      "x": "x16",
+      "x": "point(\"16\").x",
       "y": "hipDepth",
       "roles": [
         "construction",
@@ -300,7 +204,7 @@
     },
     "18": {
       "layer": "construction",
-      "x": "x18",
+      "x": "point(\"16\").x",
       "y": "0",
       "roles": [
         "construction",
@@ -309,7 +213,7 @@
     },
     "20": {
       "layer": "construction",
-      "x": "x18",
+      "x": "point(\"18\").x",
       "y": "-20",
       "roles": [
         "construction"
@@ -317,7 +221,7 @@
     },
     "23": {
       "layer": "construction",
-      "x": "x23",
+      "x": "point(\"9\").x - round((point(\"5\").x - point(\"9\").x) / 2, unitStep)",
       "y": "bodyRise",
       "roles": [
         "construction",
@@ -326,8 +230,8 @@
     },
     "30": {
       "layer": "construction",
-      "x": "x30",
-      "y": "y30",
+      "x": "point(\"21\").x + d22 / 3",
+      "y": "-20 + 20 / 3",
       "roles": [
         "construction",
         "dart-mark"
@@ -335,8 +239,8 @@
     },
     "31": {
       "layer": "construction",
-      "x": "x31",
-      "y": "y31",
+      "x": "point(\"21\").x + d22 * 2 / 3",
+      "y": "-20 + 40 / 3",
       "roles": [
         "construction",
         "dart-mark"
@@ -344,7 +248,7 @@
     },
     "6": {
       "layer": "front",
-      "x": "x5",
+      "x": "point(\"5\").x",
       "y": "hipDepth",
       "roles": [
         "fly",
@@ -353,7 +257,7 @@
     },
     "8": {
       "layer": "front",
-      "x": "x8",
+      "x": "point(\"5\").x + round(hip / 4 + 5, unitStep)",
       "y": "hipDepth",
       "roles": [
         "side-seam",
@@ -362,7 +266,7 @@
     },
     "9": {
       "layer": "front",
-      "x": "x9",
+      "x": "point(\"5\").x - round(hip / 16 + 5, unitStep)",
       "y": "bodyRise",
       "roles": [
         "inside-leg",
@@ -371,7 +275,7 @@
     },
     "10": {
       "layer": "front",
-      "x": "x10",
+      "x": "point(\"5\").x + 10",
       "y": "0",
       "roles": [
         "waistline",
@@ -380,7 +284,7 @@
     },
     "11": {
       "layer": "front",
-      "x": "x11",
+      "x": "point(\"10\").x + round(waist / 4 + 22.5, unitStep)",
       "y": "0",
       "roles": [
         "waistline",
@@ -467,7 +371,7 @@
     },
     "Front Fly Inset": {
       "layer": "front",
-      "x": "x5 - frontInset",
+      "x": "point(\"5\").x - frontInset",
       "y": "bodyRise",
       "roles": [
         "fly"
@@ -475,7 +379,7 @@
     },
     "Front Side Hip Out": {
       "layer": "front",
-      "x": "x8 + 5",
+      "x": "point(\"8\").x + 5",
       "y": "hipDepth",
       "roles": [
         "side-seam",
@@ -484,7 +388,7 @@
     },
     "Front Inleg Control": {
       "layer": "front",
-      "x": "(x9 + (0 - kneeHalf)) / 2 + 7.5",
+      "x": "(point(\"9\").x + (0 - kneeHalf)) / 2 + 7.5",
       "y": "(bodyRise + kneeY) / 2",
       "roles": [
         "curve-control",
@@ -509,7 +413,7 @@
     },
     "19": {
       "layer": "back",
-      "x": "x19",
+      "x": "(point(\"16\").x + point(\"18\").x) / 2",
       "y": "bodyRise / 2",
       "roles": [
         "fork"
@@ -517,7 +421,7 @@
     },
     "21": {
       "layer": "back",
-      "x": "x21",
+      "x": "point(\"18\").x - 20",
       "y": "-20",
       "roles": [
         "centre-back",
@@ -526,7 +430,7 @@
     },
     "22": {
       "layer": "back",
-      "x": "x22",
+      "x": "point(\"21\").x + sqrt(l22 * l22 - 20 * 20)",
       "y": "0",
       "roles": [
         "side-seam",
@@ -535,7 +439,7 @@
     },
     "24": {
       "layer": "back",
-      "x": "x23",
+      "x": "point(\"23\").x",
       "y": "bodyRise + 5",
       "roles": [
         "inside-leg",
@@ -544,7 +448,7 @@
     },
     "25": {
       "layer": "back",
-      "x": "x25",
+      "x": "point(\"16\").x + round(hip / 4 + 15, unitStep)",
       "y": "hipDepth",
       "roles": [
         "side-seam",
@@ -553,7 +457,7 @@
     },
     "26": {
       "layer": "back",
-      "x": "x26",
+      "x": "hemHalf + 10",
       "y": "waistToFloor",
       "roles": [
         "hem",
@@ -562,7 +466,7 @@
     },
     "27": {
       "layer": "back",
-      "x": "x27",
+      "x": "kneeHalf + 10",
       "y": "kneeY",
       "roles": [
         "knee",
@@ -572,7 +476,7 @@
     },
     "28": {
       "layer": "back",
-      "x": "x28",
+      "x": "0 - hemHalf - 10",
       "y": "waistToFloor",
       "roles": [
         "hem",
@@ -581,7 +485,7 @@
     },
     "29": {
       "layer": "back",
-      "x": "x29",
+      "x": "0 - kneeHalf - 10",
       "y": "kneeY",
       "roles": [
         "knee",
@@ -591,7 +495,7 @@
     },
     "Back Fork Inset": {
       "layer": "back",
-      "x": "x16 - backInset",
+      "x": "point(\"16\").x - backInset",
       "y": "bodyRise",
       "roles": [
         "fork"
@@ -599,71 +503,71 @@
     },
     "Back Dart 1 Root Side": {
       "layer": "back",
-      "x": "x30 + backDartHalf * d22 / len22",
-      "y": "y30 + backDartHalf * 20 / len22",
+      "x": "point(\"30\").x + backDartHalf * d22 / len22",
+      "y": "point(\"30\").y + backDartHalf * 20 / len22",
       "roles": [
         "dart-intake"
       ]
     },
     "Back Dart 1 Root CB": {
       "layer": "back",
-      "x": "x30 - backDartHalf * d22 / len22",
-      "y": "y30 - backDartHalf * 20 / len22",
+      "x": "point(\"30\").x - backDartHalf * d22 / len22",
+      "y": "point(\"30\").y - backDartHalf * 20 / len22",
       "roles": [
         "dart-intake"
       ]
     },
     "Back Dart 1 Tip": {
       "layer": "back",
-      "x": "dart1TipX",
-      "y": "dart1TipY",
+      "x": "point(\"30\").x - backDart1Length * 20 / len22",
+      "y": "point(\"30\").y + backDart1Length * d22 / len22",
       "roles": [
         "dart-tip"
       ]
     },
     "Back Dart 1 Drill": {
       "layer": "back",
-      "x": "dart1TipX + drillFromTip * 20 / len22",
-      "y": "dart1TipY - drillFromTip * d22 / len22",
+      "x": "point(\"Back Dart 1 Tip\").x + drillFromTip * 20 / len22",
+      "y": "point(\"Back Dart 1 Tip\").y - drillFromTip * d22 / len22",
       "roles": [
         "drill-hole"
       ]
     },
     "Back Dart 2 Root Side": {
       "layer": "back",
-      "x": "x31 + backDartHalf * d22 / len22",
-      "y": "y31 + backDartHalf * 20 / len22",
+      "x": "point(\"31\").x + backDartHalf * d22 / len22",
+      "y": "point(\"31\").y + backDartHalf * 20 / len22",
       "roles": [
         "dart-intake"
       ]
     },
     "Back Dart 2 Root CB": {
       "layer": "back",
-      "x": "x31 - backDartHalf * d22 / len22",
-      "y": "y31 - backDartHalf * 20 / len22",
+      "x": "point(\"31\").x - backDartHalf * d22 / len22",
+      "y": "point(\"31\").y - backDartHalf * 20 / len22",
       "roles": [
         "dart-intake"
       ]
     },
     "Back Dart 2 Tip": {
       "layer": "back",
-      "x": "dart2TipX",
-      "y": "dart2TipY",
+      "x": "point(\"31\").x - backDart2Length * 20 / len22",
+      "y": "point(\"31\").y + backDart2Length * d22 / len22",
       "roles": [
         "dart-tip"
       ]
     },
     "Back Dart 2 Drill": {
       "layer": "back",
-      "x": "dart2TipX + drillFromTip * 20 / len22",
-      "y": "dart2TipY - drillFromTip * d22 / len22",
+      "x": "point(\"Back Dart 2 Tip\").x + drillFromTip * 20 / len22",
+      "y": "point(\"Back Dart 2 Tip\").y - drillFromTip * d22 / len22",
       "roles": [
         "drill-hole"
       ]
     },
     "Back Side Hip Out": {
       "layer": "back",
-      "x": "x25 + 5",
+      "x": "point(\"25\").x + 5",
       "y": "hipDepth",
       "roles": [
         "side-seam",
@@ -672,7 +576,7 @@
     },
     "Back Side Knee In": {
       "layer": "back",
-      "x": "(x25 + x27) / 2 - 5",
+      "x": "(point(\"25\").x + point(\"27\").x) / 2 - 5",
       "y": "(hipDepth + kneeY) / 2",
       "roles": [
         "curve-control",
@@ -681,7 +585,7 @@
     },
     "Back Inleg Control": {
       "layer": "back",
-      "x": "(x23 + x29) / 2 + 12.5",
+      "x": "(point(\"23\").x + point(\"29\").x) / 2 + 12.5",
       "y": "((bodyRise + 5) + kneeY) / 2",
       "roles": [
         "curve-control",

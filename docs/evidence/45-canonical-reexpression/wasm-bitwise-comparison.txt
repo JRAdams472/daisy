@@ -1,0 +1,2 @@
+bodice: 52 points, 0 differing — BITWISE IDENTICAL through wasm
+trouser: 57 points, 0 differing — BITWISE IDENTICAL through wasm

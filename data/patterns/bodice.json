@@ -97,10 +97,6 @@
       "kind": "derived",
       "expr": "2.5 * max(0, sizeIndex - 14)"
     },
-    "y4": {
-      "kind": "derived",
-      "expr": "0 - cfRaise"
-    },
     "backArmscyeInset": {
       "kind": "derived",
       "expr": "select(sizeIndex > 20, 35, select(sizeIndex > 14, 30, 25))"
@@ -108,10 +104,6 @@
     "frontArmscyeInset": {
       "kind": "derived",
       "expr": "select(sizeIndex > 20, 30, select(sizeIndex > 14, 25, 20))"
-    },
-    "x9": {
-      "kind": "derived",
-      "expr": "round(neckSize / 5 - 2, unitStep)"
     },
     "guideY": {
       "kind": "derived",
@@ -125,89 +117,21 @@
       "kind": "derived",
       "expr": "sqrt(backShoulderLen * backShoulderLen - guideY * guideY)"
     },
-    "x11": {
-      "kind": "derived",
-      "expr": "x9 + backShoulderRun"
-    },
-    "x12": {
-      "kind": "derived",
-      "expr": "x9 + backShoulderRun / 2"
-    },
-    "y12": {
-      "kind": "derived",
-      "expr": "guideY / 2"
-    },
     "dartDrop": {
       "kind": "derived",
       "expr": "sqrt(shoulderDartLength * shoulderDartLength - shoulderDartSlope * shoulderDartSlope)"
-    },
-    "x13": {
-      "kind": "derived",
-      "expr": "x12 + shoulderDartSlope"
-    },
-    "y13": {
-      "kind": "derived",
-      "expr": "y12 + dartDrop"
     },
     "foldT": {
       "kind": "derived",
       "expr": "(shoulderDartSlope * backShoulderRun + dartDrop * guideY) / backShoulderLen"
     },
-    "foldX": {
-      "kind": "derived",
-      "expr": "x12 + foldT * backShoulderRun / backShoulderLen"
-    },
-    "foldY": {
-      "kind": "derived",
-      "expr": "y12 + foldT * guideY / backShoulderLen"
-    },
     "halfBackDart": {
       "kind": "derived",
       "expr": "shoulderDartWidth / 2"
     },
-    "backDartRoot1X": {
-      "kind": "derived",
-      "expr": "foldX - halfBackDart * backShoulderRun / backShoulderLen"
-    },
-    "backDartRoot1Y": {
-      "kind": "derived",
-      "expr": "foldY - halfBackDart * guideY / backShoulderLen"
-    },
-    "backDartRoot2X": {
-      "kind": "derived",
-      "expr": "foldX + halfBackDart * backShoulderRun / backShoulderLen"
-    },
-    "backDartRoot2Y": {
-      "kind": "derived",
-      "expr": "foldY + halfBackDart * guideY / backShoulderLen"
-    },
     "backArmX": {
       "kind": "derived",
       "expr": "round(backWidth / 2 + 5, unitStep)"
-    },
-    "x20": {
-      "kind": "derived",
-      "expr": "cfX - round(neckSize / 5 - 7, unitStep)"
-    },
-    "y21": {
-      "kind": "derived",
-      "expr": "y4 + round(neckSize / 5 - 2, unitStep)"
-    },
-    "x22": {
-      "kind": "derived",
-      "expr": "cfX - round(chest / 2 + dart / 2, unitStep)"
-    },
-    "x23": {
-      "kind": "derived",
-      "expr": "(cfX + x22) / 2"
-    },
-    "bustPointY": {
-      "kind": "derived",
-      "expr": "bustY + bustPointDrop"
-    },
-    "x27": {
-      "kind": "derived",
-      "expr": "x20 - dart"
     },
     "frontGuideY": {
       "kind": "derived",
@@ -215,47 +139,35 @@
     },
     "frontShoulderRun": {
       "kind": "derived",
-      "expr": "sqrt(shoulder * shoulder - (frontGuideY - y4) * (frontGuideY - y4))"
-    },
-    "x30": {
-      "kind": "derived",
-      "expr": "x27 - frontShoulderRun"
-    },
-    "y31": {
-      "kind": "derived",
-      "expr": "bustY - round((bustY - y21) / 3, unitStep)"
+      "expr": "sqrt(shoulder * shoulder - (frontGuideY - point(\"4\").y) * (frontGuideY - point(\"4\").y))"
     },
     "sideX": {
       "kind": "derived",
-      "expr": "(backArmX + x22) / 2"
-    },
-    "frontFoldX": {
-      "kind": "derived",
-      "expr": "x20 - dart / 2"
+      "expr": "(backArmX + point(\"22\").x) / 2"
     },
     "frontFoldDx": {
       "kind": "derived",
-      "expr": "frontFoldX - x23"
+      "expr": "point(\"Front Dart Mid\").x - point(\"23\").x"
     },
     "frontFoldDy": {
       "kind": "derived",
-      "expr": "y4 - bustPointY"
+      "expr": "point(\"4\").y - point(\"26\").y"
     },
     "frontFoldLen": {
       "kind": "derived",
-      "expr": "sqrt(frontFoldDx * frontFoldDx + frontFoldDy * frontFoldDy)"
+      "expr": "len(\"front dart fold\", \"26\", \"Front Dart Mid\")"
     },
     "backFoldDx": {
       "kind": "derived",
-      "expr": "foldX - x13"
+      "expr": "point(\"Back Dart Mid\").x - point(\"13\").x"
     },
     "backFoldDy": {
       "kind": "derived",
-      "expr": "foldY - y13"
+      "expr": "point(\"Back Dart Mid\").y - point(\"13\").y"
     },
     "backFoldLen": {
       "kind": "derived",
-      "expr": "sqrt(backFoldDx * backFoldDx + backFoldDy * backFoldDy)"
+      "expr": "len(\"back dart fold\", \"13\", \"Back Dart Mid\")"
     },
     "sleeveLength": {
       "kind": "body",
@@ -324,7 +236,7 @@
     "4": {
       "layer": "construction",
       "x": "cfX",
-      "y": "y4",
+      "y": "0 - cfRaise",
       "roles": [
         "construction",
         "centre-front"
@@ -370,7 +282,7 @@
     },
     "9": {
       "layer": "back",
-      "x": "x9",
+      "x": "round(neckSize / 5 - 2, unitStep)",
       "y": "0",
       "roles": [
         "neckline",
@@ -387,7 +299,7 @@
     },
     "11": {
       "layer": "back",
-      "x": "x11",
+      "x": "point(\"9\").x + backShoulderRun",
       "y": "guideY",
       "roles": [
         "shoulder",
@@ -396,16 +308,16 @@
     },
     "12": {
       "layer": "back",
-      "x": "x12",
-      "y": "y12",
+      "x": "point(\"9\").x + backShoulderRun / 2",
+      "y": "guideY / 2",
       "roles": [
         "dart-construction"
       ]
     },
     "13": {
       "layer": "back",
-      "x": "x13",
-      "y": "y13",
+      "x": "point(\"12\").x + shoulderDartSlope",
+      "y": "point(\"12\").y + dartDrop",
       "roles": [
         "dart-tip"
       ]
@@ -463,8 +375,8 @@
     },
     "20": {
       "layer": "front",
-      "x": "x20",
-      "y": "y4",
+      "x": "cfX - round(neckSize / 5 - 7, unitStep)",
+      "y": "point(\"4\").y",
       "roles": [
         "neckline",
         "shoulder"
@@ -473,7 +385,7 @@
     "21": {
       "layer": "front",
       "x": "cfX",
-      "y": "y21",
+      "y": "point(\"4\").y + round(neckSize / 5 - 2, unitStep)",
       "roles": [
         "centre-front",
         "neckline"
@@ -481,7 +393,7 @@
     },
     "22": {
       "layer": "front",
-      "x": "x22",
+      "x": "cfX - round(chest / 2 + dart / 2, unitStep)",
       "y": "bustY",
       "roles": [
         "armscye",
@@ -490,7 +402,7 @@
     },
     "23": {
       "layer": "construction",
-      "x": "x23",
+      "x": "(cfX + point(\"22\").x) / 2",
       "y": "bustY",
       "roles": [
         "construction"
@@ -498,7 +410,7 @@
     },
     "24": {
       "layer": "construction",
-      "x": "x23",
+      "x": "point(\"23\").x",
       "y": "waistY",
       "roles": [
         "construction",
@@ -507,7 +419,7 @@
     },
     "25": {
       "layer": "construction",
-      "x": "x23",
+      "x": "point(\"23\").x",
       "y": "hipY",
       "roles": [
         "construction"
@@ -515,8 +427,8 @@
     },
     "26": {
       "layer": "front",
-      "x": "x23",
-      "y": "bustPointY",
+      "x": "point(\"23\").x",
+      "y": "bustY + bustPointDrop",
       "roles": [
         "bust-point",
         "dart-tip"
@@ -524,8 +436,8 @@
     },
     "27": {
       "layer": "front",
-      "x": "x27",
-      "y": "y4",
+      "x": "point(\"20\").x - dart",
+      "y": "point(\"4\").y",
       "roles": [
         "shoulder",
         "dart-intake"
@@ -533,7 +445,7 @@
     },
     "28": {
       "layer": "construction",
-      "x": "x11",
+      "x": "point(\"11\").x",
       "y": "frontGuideY",
       "roles": [
         "construction"
@@ -541,7 +453,7 @@
     },
     "29": {
       "layer": "construction",
-      "x": "x11 + 100",
+      "x": "point(\"11\").x + 100",
       "y": "frontGuideY",
       "roles": [
         "construction"
@@ -549,7 +461,7 @@
     },
     "30": {
       "layer": "front",
-      "x": "x30",
+      "x": "point(\"27\").x - frontShoulderRun",
       "y": "frontGuideY",
       "roles": [
         "shoulder",
@@ -558,8 +470,8 @@
     },
     "31": {
       "layer": "front",
-      "x": "x22",
-      "y": "y31",
+      "x": "point(\"22\").x",
+      "y": "bustY - round((bustY - point(\"21\").y) / 3, unitStep)",
       "roles": [
         "armscye",
         "notch"
@@ -621,7 +533,7 @@
     },
     "Back Neck Control": {
       "layer": "back",
-      "x": "0.3 * x9",
+      "x": "0.3 * point(\"9\").x",
       "y": "0",
       "roles": [
         "curve-control",
@@ -630,8 +542,8 @@
     },
     "Front Neck Control": {
       "layer": "front",
-      "x": "cfX - (cfX - x20) * 0.3",
-      "y": "y21 * 0.7",
+      "x": "cfX - (cfX - point(\"20\").x) * 0.3",
+      "y": "point(\"21\").y * 0.7",
       "roles": [
         "curve-control",
         "neckline"
@@ -647,7 +559,7 @@
     },
     "Front Armscye Inset": {
       "layer": "front",
-      "x": "x22 - frontArmscyeInset",
+      "x": "point(\"22\").x - frontArmscyeInset",
       "y": "bustY",
       "roles": [
         "armscye"
@@ -655,48 +567,48 @@
     },
     "Back Dart Root 1": {
       "layer": "back",
-      "x": "backDartRoot1X",
-      "y": "backDartRoot1Y",
+      "x": "point(\"Back Dart Mid\").x - halfBackDart * backShoulderRun / backShoulderLen",
+      "y": "point(\"Back Dart Mid\").y - halfBackDart * guideY / backShoulderLen",
       "roles": [
         "dart-intake"
       ]
     },
     "Back Dart Root 2": {
       "layer": "back",
-      "x": "backDartRoot2X",
-      "y": "backDartRoot2Y",
+      "x": "point(\"Back Dart Mid\").x + halfBackDart * backShoulderRun / backShoulderLen",
+      "y": "point(\"Back Dart Mid\").y + halfBackDart * guideY / backShoulderLen",
       "roles": [
         "dart-intake"
       ]
     },
     "Back Dart Mid": {
       "layer": "back",
-      "x": "foldX",
-      "y": "foldY",
+      "x": "point(\"12\").x + foldT * backShoulderRun / backShoulderLen",
+      "y": "point(\"12\").y + foldT * guideY / backShoulderLen",
       "roles": [
         "dart-fold"
       ]
     },
     "Back Dart Drill": {
       "layer": "back",
-      "x": "x13 + drillFromTip * backFoldDx / backFoldLen",
-      "y": "y13 + drillFromTip * backFoldDy / backFoldLen",
+      "x": "point(\"13\").x + drillFromTip * backFoldDx / backFoldLen",
+      "y": "point(\"13\").y + drillFromTip * backFoldDy / backFoldLen",
       "roles": [
         "drill-hole"
       ]
     },
     "Front Dart Mid": {
       "layer": "front",
-      "x": "frontFoldX",
-      "y": "y4",
+      "x": "point(\"20\").x - dart / 2",
+      "y": "point(\"4\").y",
       "roles": [
         "dart-fold"
       ]
     },
     "Front Dart Drill": {
       "layer": "front",
-      "x": "x23 + drillFromTip * frontFoldDx / frontFoldLen",
-      "y": "bustPointY + drillFromTip * frontFoldDy / frontFoldLen",
+      "x": "point(\"23\").x + drillFromTip * frontFoldDx / frontFoldLen",
+      "y": "point(\"26\").y + drillFromTip * frontFoldDy / frontFoldLen",
       "roles": [
         "drill-hole"
       ]

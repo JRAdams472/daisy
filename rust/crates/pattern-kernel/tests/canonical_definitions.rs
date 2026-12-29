@@ -490,7 +490,7 @@ fn bodice_size_banding_is_live_schema_data() {
         assert_eq!(evaluation.parameters["frontArmscyeInset"], front_inset);
         assert_eq!(evaluation.parameters["cfRaise"], cf_raise);
         let expected_back_x = evaluation.parameters["backArmX"] + back_inset;
-        let expected_front_x = evaluation.parameters["x22"] - front_inset;
+        let expected_front_x = evaluation.points["22"].x - front_inset;
         assert!((evaluation.points["Back Armscye Inset"].x - expected_back_x).abs() < 1e-9);
         assert!((evaluation.points["Front Armscye Inset"].x - expected_front_x).abs() < 1e-9);
     }
@@ -519,8 +519,8 @@ fn trouser_size_banding_is_live_schema_data() {
         assert_eq!(evaluation.parameters["frontInset"], front_inset);
         assert_eq!(evaluation.parameters["backInset"], back_inset);
         assert_eq!(evaluation.parameters["kneeEase"], knee_ease);
-        let expected_front_x = evaluation.parameters["x5"] - front_inset;
-        let expected_back_x = evaluation.parameters["x16"] - back_inset;
+        let expected_front_x = evaluation.points["5"].x - front_inset;
+        let expected_back_x = evaluation.points["16"].x - back_inset;
         assert!((evaluation.points["Front Fly Inset"].x - expected_front_x).abs() < 1e-9);
         assert!((evaluation.points["Back Fork Inset"].x - expected_back_x).abs() < 1e-9);
     }

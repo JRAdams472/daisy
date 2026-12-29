@@ -33,3 +33,16 @@ by mean-y ambiguity. Daisy detects the hem through point roles plus
 boundary adjacency (ADR 0003), so the `box-then-slit` case intentionally
 produces the slit in Daisy where v1 produced none. Fixture comparison
 still holds because the slit does not move any boxPleat output points.
+
+## Documented correction: neckline-case drill holes (#45)
+
+The `neckline`, `neckline-clamped`, and `bodice-compose` cases originally encoded `Front Dart Drill` positions computed
+from static base-draft algebra inherited from the v1 bake pipeline. The #45
+re-expression measured that those positions sit **1.52 mm off the actual
+dart fold line** of the op-produced garment (the op re-anchors `Front Dart
+Mid` to the new neckline geometry, so the fold the drill is meant to mark no
+longer matches the static algebra). The positions were corrected on
+2026-04-25 to the on-fold positions — exactly `drillFromTip` along the real
+fold — with user approval. Verification: perpendicular distance from the
+corrected drill to the tip-to-mid fold line is 0.000045 mm; along-fold
+distance is exactly 12.000 mm. All other fixture positions are unchanged.
