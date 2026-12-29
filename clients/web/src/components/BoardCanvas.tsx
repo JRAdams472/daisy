@@ -343,8 +343,8 @@ export function BoardCanvas(props: BoardCanvasProps) {
           const tip = w2s(worldTip);
           const tangent = notch.frame!.tangent;
           const inward = notch.frame!.inward;
-          const halfWidth = 3 * camera.scale;
-          const depth = 4 * camera.scale;
+          const halfWidth = (notch.widthMm / 2) * camera.scale;
+          const depth = notch.depthMm * camera.scale;
           const apex = { x: tip.x + inward.x * depth, y: tip.y + inward.y * depth };
           ctx.strokeStyle = '#17202a';
           ctx.lineWidth = 1.3;

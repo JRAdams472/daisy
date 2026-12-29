@@ -25,6 +25,7 @@ pub enum PrintStyle {
     Outline,
     Dash,
     Dot,
+    DashDot,
     Marking,
     Label,
 }
@@ -59,6 +60,8 @@ pub enum PrintPrimitive {
         tip: Vec2,
         tangent: Vec2,
         inward: Vec2,
+        depth_mm: f64,
+        width_mm: f64,
         style: PrintStyle,
     },
 }
@@ -195,11 +198,57 @@ fn emit_point_label(primitives: &mut Vec<PrintPrimitive>, name: &str, pos: Vec2)
     });
 }
 
+fn internal_path_visible(
+    definition: &PatternDefinition,
+    path: &crate::render::RenderedInternalPath,
+) -> bool {
+    if let Some(entity) = &path.entity_name {
+        return segment_visible(definition, entity) || curve_visible(definition, entity);
+    }
+    path.edge
+        .point_names
+        .first()
+        .is_some_and(|point| point_visible(definition, point))
+}
+
+fn internal_path_print_style(style: pattern_schema::InternalPathStyle) -> PrintStyle {
+    match style {
+        pattern_schema::InternalPathStyle::Placement => PrintStyle::Dash,
+        pattern_schema::InternalPathStyle::Buttonhole => PrintStyle::Marking,
+        pattern_schema::InternalPathStyle::Topstitching => PrintStyle::DashDot,
+        pattern_schema::InternalPathStyle::FoldGuide => PrintStyle::Dot,
+    }
+}
+
+fn substitute_label_template(
+    template: &str,
+    piece: &RenderedPiece,
+    definition: &PatternDefinition,
+    parameters: &std::collections::BTreeMap<String, f64>,
+    print_date: Option<&str>,
+) -> String {
+    let mut text = template.to_string();
+    text = text.replace("{name}", &piece.name);
+    text = text.replace("{quantity}", &piece.cut_quantity.to_string());
+    text = text.replace("{patternName}", &definition.meta.name);
+    let size_index = parameters.get("sizeIndex").copied().unwrap_or(0.0);
+    let size_text = if size_index.fract().abs() < 1e-9 {
+        format!("{}", size_index as i64)
+    } else {
+        format!("{size_index}")
+    };
+    text = text.replace("{sizeIndex}", &size_text);
+    text = text.replace("{date}", print_date.unwrap_or(""));
+    text
+}
+
 fn emit_piece_printables(
     primitives: &mut Vec<PrintPrimitive>,
     definition: &PatternDefinition,
     piece: &RenderedPiece,
     include_seam_allowance: bool,
+    parameters: &std::collections::BTreeMap<String, f64>,
+    print_date: Option<&str>,
 ) {
     for boundary_edge in &piece.boundary {
         if boundary_edge.edge.is_curve {
@@ -293,6 +342,8 @@ fn emit_piece_printables(
                 tip,
                 tangent: frame.tangent,
                 inward: frame.inward,
+                depth_mm: notch.depth_mm,
+                width_mm: notch.width_mm,
                 style: PrintStyle::Outline,
             });
         };
@@ -321,25 +372,103 @@ fn emit_piece_printables(
         }
     }
 
-    primitives.push(PrintPrimitive::Text {
-        pos: piece.centroid,
-        text: piece.name.clone(),
-        size_mm: PIECE_NAME_SIZE_MM,
-    });
-    primitives.push(PrintPrimitive::Text {
-        pos: Vec2::new(
-            piece.centroid.x,
-            piece.centroid.y + PIECE_NAME_SIZE_MM + PIECE_CUT_SIZE_MM,
-        ),
-        text: format!("Cut {}", piece.cut_quantity),
-        size_mm: PIECE_CUT_SIZE_MM,
-    });
+    // Internal construction/marking paths (schema doc section 9.2): printed
+    // inside the piece span so packing carries them with the piece.
+    for path in &piece.internal_paths {
+        if !internal_path_visible(definition, path) {
+            continue;
+        }
+        let style = internal_path_print_style(path.style);
+        if path.edge.is_curve {
+            primitives.push(PrintPrimitive::Cubics {
+                segments: path.edge.cubics.clone(),
+                style,
+            });
+        } else {
+            primitives.push(PrintPrimitive::Line {
+                a: path.edge.start,
+                b: path.edge.end,
+                style,
+            });
+        }
+    }
+
+    // Cut-on-fold notation (schema doc section 9.3): 8 mm ticks pointing
+    // into the fabric, starting 10 mm in from each end of the fold edge,
+    // plus a centered "fold" label offset 6 mm inward.
+    if let Some(fold_edge) = piece.fold_edge {
+        if let Some(boundary_edge) = piece.boundary.get(fold_edge) {
+            let edge = &boundary_edge.edge;
+            let centroid = piece.centroid;
+            let inward_at = |pos: Vec2, tangent: Vec2| -> Vec2 {
+                let n = crate::geometry::perp(tangent);
+                if crate::geometry::dot(n, crate::geometry::sub(centroid, pos)) >= 0.0 {
+                    n
+                } else {
+                    crate::geometry::scale(n, -1.0)
+                }
+            };
+            let edge_len = crate::geometry::dist(edge.start, edge.end);
+            if edge_len > 24.0 {
+                for (from, towards) in [(edge.start, edge.end), (edge.end, edge.start)] {
+                    let dir = crate::geometry::normalize(crate::geometry::sub(towards, from));
+                    if let Ok(dir) = dir {
+                        let base = crate::geometry::add(from, crate::geometry::scale(dir, 10.0));
+                        let inward = inward_at(base, dir);
+                        primitives.push(PrintPrimitive::Line {
+                            a: base,
+                            b: crate::geometry::add(base, crate::geometry::scale(inward, 8.0)),
+                            style: PrintStyle::Marking,
+                        });
+                    }
+                }
+                let mid = crate::geometry::scale(crate::geometry::add(edge.start, edge.end), 0.5);
+                let mid_dir =
+                    crate::geometry::normalize(crate::geometry::sub(edge.end, edge.start));
+                if let Ok(dir) = mid_dir {
+                    let inward = inward_at(mid, dir);
+                    primitives.push(PrintPrimitive::Text {
+                        pos: crate::geometry::add(mid, crate::geometry::scale(inward, 6.0)),
+                        text: "fold".to_string(),
+                        size_mm: 3.0,
+                    });
+                }
+            }
+        }
+    }
+
+    // Piece label (schema doc section 9.4): a template replaces the v0
+    // default two-line rendering; without one the default applies unchanged.
+    if let Some(label) = &piece.label {
+        let text =
+            substitute_label_template(&label.template, piece, definition, parameters, print_date);
+        primitives.push(PrintPrimitive::Text {
+            pos: piece.centroid,
+            text,
+            size_mm: label.size_mm.unwrap_or(3.5),
+        });
+    } else {
+        primitives.push(PrintPrimitive::Text {
+            pos: piece.centroid,
+            text: piece.name.clone(),
+            size_mm: PIECE_NAME_SIZE_MM,
+        });
+        primitives.push(PrintPrimitive::Text {
+            pos: Vec2::new(
+                piece.centroid.x,
+                piece.centroid.y + PIECE_NAME_SIZE_MM + PIECE_CUT_SIZE_MM,
+            ),
+            text: format!("Cut {}", piece.cut_quantity),
+            size_mm: PIECE_CUT_SIZE_MM,
+        });
+    }
 }
 
 pub fn collect_printable(
     definition: &PatternDefinition,
     render: &RenderedPattern,
     include_seam_allowance: bool,
+    print_date: Option<&str>,
 ) -> PrintableContent {
     let mut primitives = Vec::new();
 
@@ -351,7 +480,14 @@ pub fn collect_printable(
         let mut spans = Vec::new();
         for piece in &render.pieces {
             let start = primitives.len();
-            emit_piece_printables(&mut primitives, definition, piece, include_seam_allowance);
+            emit_piece_printables(
+                &mut primitives,
+                definition,
+                piece,
+                include_seam_allowance,
+                &render.parameters,
+                print_date,
+            );
             for name in &piece.entity_names {
                 if definition.points.contains_key(name)
                     && point_visible(definition, name)
@@ -472,22 +608,20 @@ pub fn compute_bounds(primitives: &[PrintPrimitive]) -> BoundsMm {
                 tip,
                 tangent,
                 inward,
+                depth_mm,
+                width_mm,
                 ..
             } => {
-                const NOTCH_HALF_WIDTH_MM: f64 = 3.0;
-                const NOTCH_DEPTH_MM: f64 = 4.0;
+                let half_width = width_mm / 2.0;
                 grow(
-                    tip.x - tangent.x.abs() * NOTCH_HALF_WIDTH_MM,
-                    tip.y - tangent.y.abs() * NOTCH_HALF_WIDTH_MM,
+                    tip.x - tangent.x.abs() * half_width,
+                    tip.y - tangent.y.abs() * half_width,
                 );
                 grow(
-                    tip.x + tangent.x.abs() * NOTCH_HALF_WIDTH_MM,
-                    tip.y + tangent.y.abs() * NOTCH_HALF_WIDTH_MM,
+                    tip.x + tangent.x.abs() * half_width,
+                    tip.y + tangent.y.abs() * half_width,
                 );
-                grow(
-                    tip.x + inward.x * NOTCH_DEPTH_MM,
-                    tip.y + inward.y * NOTCH_DEPTH_MM,
-                );
+                grow(tip.x + inward.x * depth_mm, tip.y + inward.y * depth_mm);
             }
             PrintPrimitive::Text { pos, text, size_mm } => {
                 grow(pos.x, pos.y - size_mm);
@@ -630,11 +764,15 @@ pub fn translate_primitive(primitive: &PrintPrimitive, dx: f64, dy: f64) -> Prin
             tip,
             tangent,
             inward,
+            depth_mm,
+            width_mm,
             style,
         } => PrintPrimitive::Vnotch {
             tip: v(*tip),
             tangent: *tangent,
             inward: *inward,
+            depth_mm: *depth_mm,
+            width_mm: *width_mm,
             style: *style,
         },
     }

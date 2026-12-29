@@ -254,6 +254,116 @@ pub fn validate_definition(definition: &PatternDefinition) -> KernelResult<()> {
         }
         for notch in &piece.notches {
             require_point(definition, &notch.point)?;
+            // Schema doc section 9.1: notch geometry is positive finite;
+            // widthMm and angleDeg are alternative specifications of one
+            // degree of freedom and cannot both be present.
+            for (field, value) in [
+                ("depthMm", notch.depth_mm),
+                ("widthMm", notch.width_mm),
+                ("angleDeg", notch.angle_deg),
+            ] {
+                if let Some(value) = value {
+                    if !value.is_finite() || value <= 0.0 {
+                        return Err(KernelError::validation(format!(
+                            "Notch \"{}\" in piece \"{}\" has a non-positive or non-finite {field}",
+                            notch.point, piece.id
+                        )));
+                    }
+                }
+            }
+            if let Some(angle) = notch.angle_deg {
+                if angle >= 170.0 {
+                    return Err(KernelError::validation(format!(
+                        "Notch \"{}\" in piece \"{}\" has angleDeg >= 170, which is not a V",
+                        notch.point, piece.id
+                    )));
+                }
+            }
+            if notch.width_mm.is_some() && notch.angle_deg.is_some() {
+                return Err(KernelError::validation(format!(
+                    "Notch \"{}\" in piece \"{}\" carries both widthMm and angleDeg, which are alternative specifications of the same degree of freedom",
+                    notch.point, piece.id
+                )));
+            }
+        }
+        // Schema doc section 9.3: foldEdge must index the boundary, and the
+        // fold edge carries no allowance by construction.
+        if let Some(fold_edge) = piece.fold_edge {
+            if fold_edge >= piece.boundary.len() {
+                return Err(KernelError::validation(format!(
+                    "Piece \"{}\" foldEdge index {fold_edge} is outside the {}-edge boundary",
+                    piece.id,
+                    piece.boundary.len()
+                )));
+            }
+            if piece.boundary[fold_edge].allowance_mm != 0.0 {
+                return Err(KernelError::validation(format!(
+                    "Piece \"{}\" fold edge carries a non-zero allowanceMm; fold edges have no allowance by construction",
+                    piece.id
+                )));
+            }
+        }
+        // Schema doc section 9.2: internal paths must reference known
+        // entities and must not duplicate the piece's own boundary edges.
+        for path in &piece.internal_paths {
+            edge_endpoint_names(definition, &path.edge)?;
+            let boundary_entity = |edge: &EdgeRef| -> Option<String> {
+                match edge {
+                    EdgeRef::Segment { segment, .. } => Some(segment.clone()),
+                    EdgeRef::Curve { curve, .. } => Some(curve.clone()),
+                    EdgeRef::InlinePoints { .. } => None,
+                }
+            };
+            if let Some(entity) = boundary_entity(&path.edge) {
+                let on_boundary = piece.boundary.iter().any(|boundary_edge| {
+                    boundary_entity(&boundary_edge.edge).as_deref() == Some(entity.as_str())
+                });
+                if on_boundary {
+                    return Err(KernelError::validation(format!(
+                        "Internal path in piece \"{}\" references \"{entity}\", which is already part of the piece boundary",
+                        piece.id
+                    )));
+                }
+            }
+        }
+        // Schema doc section 9.4: label templates are bounded, carry only
+        // supported placeholders, and print at a positive finite size.
+        if let Some(label) = &piece.label {
+            if label.template.len() > 200 {
+                return Err(KernelError::validation(format!(
+                    "Piece \"{}\" label template exceeds the 200-character bound",
+                    piece.id
+                )));
+            }
+            if let Some(size_mm) = label.size_mm {
+                if !size_mm.is_finite() || size_mm <= 0.0 {
+                    return Err(KernelError::validation(format!(
+                        "Piece \"{}\" label sizeMm must be positive finite",
+                        piece.id
+                    )));
+                }
+            }
+            const PLACEHOLDERS: [&str; 5] =
+                ["name", "quantity", "patternName", "sizeIndex", "date"];
+            let mut rest = label.template.as_str();
+            while let Some(open) = rest.find('{') {
+                let after = &rest[open + 1..];
+                let Some(close) = after.find('}') else {
+                    return Err(KernelError::validation(format!(
+                        "Piece \"{}\" label template has an unterminated placeholder",
+                        piece.id
+                    )));
+                };
+                let placeholder = &after[..close];
+                if !PLACEHOLDERS.contains(&placeholder) {
+                    return Err(KernelError::validation(format!(
+                        "Piece \"{}\" label template uses unsupported placeholder \"{{{placeholder}}}\"; supported: {}",
+                        piece.id,
+                        PLACEHOLDERS.map(|p| format!("{{{p}}}")).join(", ")
+                    )));
+                }
+                rest = &after[close + 1..];
+            }
         }
         for segment in piece.dart_intakes.iter().chain(piece.dart_folds.iter()) {
             if !definition.segments.contains_key(segment) {
@@ -484,7 +594,7 @@ pub fn edge_endpoint_names(
     edge: &EdgeRef,
 ) -> KernelResult<(String, String)> {
     match edge {
-        EdgeRef::Segment { segment } => {
+        EdgeRef::Segment { segment, reverse } => {
             let segment =
                 definition
                     .segments
@@ -492,9 +602,13 @@ pub fn edge_endpoint_names(
                     .ok_or_else(|| KernelError::UnknownEntity {
                         name: segment.clone(),
                     })?;
-            Ok((segment.from.clone(), segment.to.clone()))
+            if matches!(reverse, Some(true)) {
+                Ok((segment.to.clone(), segment.from.clone()))
+            } else {
+                Ok((segment.from.clone(), segment.to.clone()))
+            }
         }
-        EdgeRef::Curve { curve } => {
+        EdgeRef::Curve { curve, reverse } => {
             let curve = definition
                 .curves
                 .get(curve)
@@ -506,12 +620,30 @@ pub fn edge_endpoint_names(
                     "Curve boundary reference requires at least two through-points",
                 ));
             }
-            Ok((
-                curve.through[0].clone(),
-                curve.through[curve.through.len() - 1].clone(),
-            ))
+            if matches!(reverse, Some(true)) {
+                Ok((
+                    curve.through[curve.through.len() - 1].clone(),
+                    curve.through[0].clone(),
+                ))
+            } else {
+                Ok((
+                    curve.through[0].clone(),
+                    curve.through[curve.through.len() - 1].clone(),
+                ))
+            }
         }
-        EdgeRef::InlinePoints { points, tension } => {
+        EdgeRef::InlinePoints {
+            points,
+            tension,
+            reverse,
+        } => {
+            if reverse.is_some() {
+                // Schema doc section 9.5: reverse is meaningless on inline
+                // spans - the author controls the point order directly.
+                return Err(KernelError::validation(
+                    "reverse is meaningless on inline point spans; order the points directly",
+                ));
+            }
             if points.len() < 2 {
                 return Err(KernelError::validation(
                     "Inline piece boundary spans require at least two points",

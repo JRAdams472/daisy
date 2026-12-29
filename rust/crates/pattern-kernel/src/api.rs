@@ -28,7 +28,7 @@ pub struct KernelWorkRequest {
     pub print: Option<PrintWorkRequest>,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, TS)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct PrintWorkRequest {
@@ -38,6 +38,8 @@ pub struct PrintWorkRequest {
     pub format: Option<PageFormat>,
     #[serde(default = "default_true")]
     pub pack: bool,
+    #[serde(default)]
+    pub print_date: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -69,8 +71,12 @@ pub fn perform_kernel_work(request: KernelWorkRequest) -> KernelResult<KernelWor
     let print = request
         .print
         .map(|print_request| -> KernelResult<KernelPrintResult> {
-            let content =
-                collect_printable(&expanded, &render, print_request.include_seam_allowance);
+            let content = collect_printable(
+                &expanded,
+                &render,
+                print_request.include_seam_allowance,
+                print_request.print_date.as_deref(),
+            );
             let mut packed = false;
             let content = if print_request.pack {
                 if let Some(format) = print_request.format {

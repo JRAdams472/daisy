@@ -3,4 +3,4 @@ import type { Cubic } from "./Cubic";
 import type { PrintStyle } from "./PrintStyle";
 import type { Vec2 } from "./Vec2";
 
-export type PrintPrimitive = { "kind": "line", a: Vec2, b: Vec2, style: PrintStyle, } | { "kind": "cubics", segments: Array<Cubic>, style: PrintStyle, } | { "kind": "circle", center: Vec2, radiusMm: number, style: PrintStyle, } | { "kind": "text", pos: Vec2, text: string, sizeMm: number, } | { "kind": "vnotch", tip: Vec2, tangent: Vec2, inward: Vec2, style: PrintStyle, };
+export type PrintPrimitive = { "kind": "line", a: Vec2, b: Vec2, style: PrintStyle, } | { "kind": "cubics", segments: Array<Cubic>, style: PrintStyle, } | { "kind": "circle", center: Vec2, radiusMm: number, style: PrintStyle, } | { "kind": "text", pos: Vec2, text: string, sizeMm: number, } | { "kind": "vnotch", tip: Vec2, tangent: Vec2, inward: Vec2, depthMm: number, widthMm: number, style: PrintStyle, };

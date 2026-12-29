@@ -110,7 +110,9 @@ fn canonical_entity_name<'a>(
 
 fn inline_edge_parts(edge: &EdgeRef) -> (&[String], Option<f64>) {
     match edge {
-        EdgeRef::InlinePoints { points, tension } => (points, *tension),
+        EdgeRef::InlinePoints {
+            points, tension, ..
+        } => (points, *tension),
         EdgeRef::Segment { .. } | EdgeRef::Curve { .. } => {
             panic!("canonical piece boundaries must use ordered inline spans")
         }

@@ -59,7 +59,7 @@ fn edge_geometry(
     edge: &EdgeRef,
 ) -> KernelResult<(bool, Vec<String>, f64)> {
     match edge {
-        EdgeRef::Segment { segment } => {
+        EdgeRef::Segment { segment, reverse } => {
             let segment =
                 definition
                     .segments
@@ -67,9 +67,13 @@ fn edge_geometry(
                     .ok_or_else(|| KernelError::UnknownEntity {
                         name: segment.clone(),
                     })?;
-            Ok((false, vec![segment.from.clone(), segment.to.clone()], 1.0))
+            let mut points = vec![segment.from.clone(), segment.to.clone()];
+            if matches!(reverse, Some(true)) {
+                points.reverse();
+            }
+            Ok((false, points, 1.0))
         }
-        EdgeRef::Curve { curve } => {
+        EdgeRef::Curve { curve, reverse } => {
             let curve = definition
                 .curves
                 .get(curve)
@@ -81,9 +85,15 @@ fn edge_geometry(
                     "Curve edges require at least two points",
                 ));
             }
-            Ok((true, curve.through.clone(), curve.tension))
+            let mut through = curve.through.clone();
+            if matches!(reverse, Some(true)) {
+                through.reverse();
+            }
+            Ok((true, through, curve.tension))
         }
-        EdgeRef::InlinePoints { points, tension } => {
+        EdgeRef::InlinePoints {
+            points, tension, ..
+        } => {
             if points.len() < 2 {
                 return Err(KernelError::validation(
                     "Inline piece boundary spans require at least two points",
@@ -390,7 +400,14 @@ pub fn compute_seam_allowance_boundary(
 
     let mut offsets = Vec::with_capacity(n);
     for (i, path) in paths.iter().enumerate() {
-        let allowance = piece.boundary[i].allowance_mm;
+        // Schema doc section 9.3: fold edges have no allowance by
+        // construction. Validation already rejects a non-zero written
+        // allowance on the fold edge; the zero here is the semantic itself.
+        let allowance = if piece.fold_edge == Some(i) {
+            0.0
+        } else {
+            piece.boundary[i].allowance_mm
+        };
         let sign = outward_sign(path)?;
         if !path.is_curve {
             let normal = scale(perp(path.end_tangent), allowance * sign);
@@ -667,10 +684,10 @@ pub fn piece_entity_names(
     for boundary_edge in &piece.boundary {
         let (is_curve, point_names, _) = edge_geometry(definition, &boundary_edge.edge)?;
         match &boundary_edge.edge {
-            EdgeRef::Segment { segment } => {
+            EdgeRef::Segment { segment, .. } => {
                 names.insert(segment.clone());
             }
-            EdgeRef::Curve { curve } => {
+            EdgeRef::Curve { curve, .. } => {
                 names.insert(curve.clone());
             }
             EdgeRef::InlinePoints { .. } => {}

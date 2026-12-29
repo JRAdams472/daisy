@@ -38,6 +38,7 @@ fn definition_with_piece(
             edge: EdgeRef::InlinePoints {
                 points: vec![names[i].clone(), names[(i + 1) % n].clone()],
                 tension: None,
+                reverse: None,
             },
             allowance_mm: allowances.get(i).copied().unwrap_or(10.0),
         })
@@ -54,11 +55,17 @@ fn definition_with_piece(
             .map(|index| Notch {
                 point: names[*index].clone(),
                 style: NotchStyle::Single,
+                depth_mm: None,
+                width_mm: None,
+                angle_deg: None,
             })
             .collect(),
         dart_intakes: vec![],
         dart_folds: vec![],
         drill_holes: vec![],
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     };
     PatternDefinition {
         schema_version: 1,

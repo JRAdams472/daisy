@@ -13,7 +13,7 @@ function skirtRequest(format: PageFormat): KernelWorkRequest {
   return {
     pattern,
     evaluation: { units: 'metric', overrides, pointDeltas: {} },
-    print: { includeSeamAllowance: true, format, pack: true },
+    print: { includeSeamAllowance: true, format, pack: true, printDate: null },
   };
 }
 

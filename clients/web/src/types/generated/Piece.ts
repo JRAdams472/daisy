@@ -2,6 +2,8 @@
 import type { BoundaryEdge } from "./BoundaryEdge";
 import type { DrillHole } from "./DrillHole";
 import type { Grainline } from "./Grainline";
+import type { InternalPath } from "./InternalPath";
 import type { Notch } from "./Notch";
+import type { PieceLabel } from "./PieceLabel";
 
-export type Piece = { id: string, name: string, cutQuantity: number, mirrorPair: boolean, boundary: Array<BoundaryEdge>, grainline?: Grainline | null, notches?: Array<Notch>, dartIntakes?: Array<string>, dartFolds?: Array<string>, drillHoles?: Array<DrillHole>, };
+export type Piece = { id: string, name: string, cutQuantity: number, mirrorPair: boolean, boundary: Array<BoundaryEdge>, grainline?: Grainline | null, notches?: Array<Notch>, dartIntakes?: Array<string>, dartFolds?: Array<string>, drillHoles?: Array<DrillHole>, internalPaths?: Array<InternalPath>, foldEdge?: number | null, label?: PieceLabel | null, };

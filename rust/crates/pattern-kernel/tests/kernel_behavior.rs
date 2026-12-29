@@ -112,6 +112,7 @@ fn inline_piece(id: &str, chains: &[&[&str]], allowance_mm: f64) -> Piece {
                 edge: EdgeRef::InlinePoints {
                     points: points.iter().map(|point| (*point).to_string()).collect(),
                     tension: Some(0.8),
+                    reverse: None,
                 },
                 allowance_mm,
             })
@@ -121,6 +122,9 @@ fn inline_piece(id: &str, chains: &[&[&str]], allowance_mm: f64) -> Piece {
         dart_intakes: vec![],
         dart_folds: vec![],
         drill_holes: vec![],
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     }
 }
 
@@ -524,6 +528,7 @@ fn rectangle_definition() -> PatternDefinition {
             .map(|segment| BoundaryEdge {
                 edge: EdgeRef::Segment {
                     segment: (*segment).to_string(),
+                    reverse: None,
                 },
                 allowance_mm: 10.0,
             })
@@ -533,6 +538,9 @@ fn rectangle_definition() -> PatternDefinition {
         dart_intakes: vec![],
         dart_folds: vec![],
         drill_holes: vec![],
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     });
     definition
 }
@@ -756,6 +764,7 @@ fn inline_two_point_spans_are_straight_when_tension_is_omitted() {
     let edge = EdgeRef::InlinePoints {
         points: vec!["a".to_string(), "b".to_string()],
         tension: None,
+        reverse: None,
     };
     let path = resolve_edge_path(&definition, &evaluation, &edge, 4).unwrap();
     assert!(!path.is_curve);
@@ -764,6 +773,7 @@ fn inline_two_point_spans_are_straight_when_tension_is_omitted() {
     let edge = EdgeRef::InlinePoints {
         points: vec!["a".to_string(), "b".to_string()],
         tension: Some(0.8),
+        reverse: None,
     };
     let path = resolve_edge_path(&definition, &evaluation, &edge, 4).unwrap();
     assert!(path.is_curve);
@@ -798,6 +808,7 @@ fn named_curve_pieces_compute_allowances_frames_and_entity_names() {
             BoundaryEdge {
                 edge: EdgeRef::Curve {
                     curve: "cap".to_string(),
+                    reverse: None,
                 },
                 allowance_mm: 5.0,
             },
@@ -805,6 +816,7 @@ fn named_curve_pieces_compute_allowances_frames_and_entity_names() {
                 edge: EdgeRef::InlinePoints {
                     points: vec!["c".to_string(), "a".to_string()],
                     tension: None,
+                    reverse: None,
                 },
                 allowance_mm: 5.0,
             },
@@ -814,6 +826,9 @@ fn named_curve_pieces_compute_allowances_frames_and_entity_names() {
         dart_intakes: vec![],
         dart_folds: vec![],
         drill_holes: vec![],
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     });
     let evaluation = evaluate_pattern(&definition, &EvaluationOptions::default()).unwrap();
     let piece = &definition.pieces[0];
@@ -894,6 +909,9 @@ fn validation_rejects_malformed_structure_matrix() {
         dart_intakes: vec![],
         dart_folds: vec![],
         drill_holes: vec![],
+        internal_paths: Vec::new(),
+        fold_edge: None,
+        label: None,
     });
     assert!(validate_definition(&bad_piece)
         .unwrap_err()
@@ -1353,6 +1371,7 @@ fn edge_endpoint_name_resolution_reports_bad_references() {
         &definition,
         &EdgeRef::Segment {
             segment: "straight".to_string(),
+            reverse: None,
         },
     )
     .unwrap();
@@ -1361,7 +1380,8 @@ fn edge_endpoint_name_resolution_reports_bad_references() {
         edge_endpoint_names(
             &definition,
             &EdgeRef::Segment {
-                segment: "missing".to_string()
+                segment: "missing".to_string(),
+                reverse: None,
             }
         ),
         Err(KernelError::UnknownEntity { .. })
@@ -1370,7 +1390,8 @@ fn edge_endpoint_name_resolution_reports_bad_references() {
         edge_endpoint_names(
             &definition,
             &EdgeRef::Curve {
-                curve: "missing".to_string()
+                curve: "missing".to_string(),
+                reverse: None,
             }
         ),
         Err(KernelError::UnknownEntity { .. })
@@ -1378,7 +1399,8 @@ fn edge_endpoint_name_resolution_reports_bad_references() {
     assert!(edge_endpoint_names(
         &definition,
         &EdgeRef::Curve {
-            curve: "degenerate".to_string()
+            curve: "degenerate".to_string(),
+            reverse: None,
         }
     )
     .unwrap_err()
@@ -1389,7 +1411,8 @@ fn edge_endpoint_name_resolution_reports_bad_references() {
             &definition,
             &EdgeRef::InlinePoints {
                 points: vec!["missing".to_string(), "a".to_string()],
-                tension: None
+                tension: None,
+                reverse: None,
             }
         ),
         Err(KernelError::UnknownPoint { .. })
@@ -1466,6 +1489,7 @@ fn piece_entity_names_include_coincident_named_geometry_like_v1() {
         edge: EdgeRef::InlinePoints {
             points: vec!["c".to_string(), "a".to_string()],
             tension: None,
+            reverse: None,
         },
         allowance_mm: 5.0,
     });
