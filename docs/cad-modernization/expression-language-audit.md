@@ -3,6 +3,15 @@
 > Workstream 4 of the CAD modernization discovery (#31). Status: **decisions
 > recorded** — no expression expansion occurs here; any accepted addition
 > requires user approval and a dedicated implementation contract.
+>
+> **Post-migration update (#45, 2026-04-25):** the re-expression migration
+> this audit recommended is implemented. Post-migration usage measurements:
+> `point()` references **93** across bodice+trouser (was 0), `len()` uses **2**
+> (the back/front dart-fold lengths, was 0), derived positional helper
+> parameters **eliminated: 46** (bodice derived params 45 -> 23, trouser
+> 35 -> 11). Evaluated geometry is bitwise identical on every canonical
+> fixture on native and wasm targets; the usage table below remains the
+> pre-migration measurement for historical reference.
 
 ## Method
 

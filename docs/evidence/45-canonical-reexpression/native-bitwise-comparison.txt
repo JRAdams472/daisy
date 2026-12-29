@@ -1,0 +1,3 @@
+bodice-size12-metric: BITWISE IDENTICAL (52 points)
+trouser-size12-metric: BITWISE IDENTICAL (57 points)
+bodice-size12-imperial: BITWISE IDENTICAL (52 points)
