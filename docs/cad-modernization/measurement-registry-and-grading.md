@@ -1,8 +1,9 @@
 # Measurement registry, profiles, and grading — decision document
 
-> Workstream 1 of the CAD modernization discovery (#31). Status: **proposal
-> for user decision** — nothing here is implemented; child issues follow
-> only for approved slices. All values are synthetic.
+> Workstream 1 of the CAD modernization discovery (#31). Status: **partially
+> implemented** — the measurement registry (#42) and the registry-owned
+> standard size chart (#43, option D phased) are merged; grading expressions
+> remain future work. All values are synthetic.
 
 ## 1. Why a registry at all
 

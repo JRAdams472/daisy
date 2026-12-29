@@ -10,6 +10,7 @@ import { LayersPanel } from './LayersPanel';
 import { PrintPanel } from './PrintPanel';
 
 const registry = JSON.parse(readFileSync('../../data/measurement-registry-v1.json', 'utf8')) as import('../types').MeasurementRegistry;
+const chart = JSON.parse(readFileSync('../../data/size-chart-v1.json', 'utf8')) as import('../types').SizeChart;
 
 function definition(): PatternDefinition {
   return {
@@ -42,11 +43,12 @@ describe('ProfilePanel', () => {
     const first = createDefaultProfile(def, registry, 'First', 'first');
     const second = createDefaultProfile(def, registry, 'Second', 'second');
     const onSelect = vi.fn(); const onCreate = vi.fn(); const onDelete = vi.fn(); const onUpdate = vi.fn(); const onImport = vi.fn();
-    render(<ProfilePanel definition={def} registry={registry} profiles={[first, second]} activeProfile={first} units="metric" onSelect={onSelect} onCreate={onCreate} onDelete={onDelete} onUpdate={onUpdate} onImport={onImport} />);
-    fireEvent.change(screen.getByLabelText(/profile/i), { target: { value: 'second' } });
+    render(<ProfilePanel definition={def} registry={registry} chart={chart} profiles={[first, second]} activeProfile={first} units="metric" onSelect={onSelect} onCreate={onCreate} onDelete={onDelete} onUpdate={onUpdate} onImport={onImport} />);
+    fireEvent.change(screen.getByLabelText('Profile'), { target: { value: 'second' } });
     expect(onSelect).toHaveBeenCalledWith('second');
+    fireEvent.change(screen.getByLabelText('Size for new profile'), { target: { value: '16' } });
     fireEvent.click(screen.getByRole('button', { name: 'New' }));
-    expect(onCreate).toHaveBeenCalled();
+    expect(onCreate).toHaveBeenCalledWith('16');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(onDelete).toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Custom fit' } });

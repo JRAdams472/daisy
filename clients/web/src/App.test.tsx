@@ -20,6 +20,7 @@ function renderResponse(request: KernelWorkRequest): KernelWorkResponse {
 
 function mockKernel(calls: KernelWorkRequest[] = []): Kernel {
   const registry = JSON.parse(readFileSync('../../data/measurement-registry-v1.json', 'utf8')) as MeasurementRegistry;
+  const chart = JSON.parse(readFileSync('../../data/size-chart-v1.json', 'utf8')) as import('./types').SizeChart;
   return {
     schemaVersion: 1,
     performKernelWork(request) {
@@ -28,6 +29,7 @@ function mockKernel(calls: KernelWorkRequest[] = []): Kernel {
       return renderResponse(request);
     },
     measurementRegistry: () => registry,
+    sizeChart: () => chart,
     validateMeasurementValues: () => [],
   };
 }

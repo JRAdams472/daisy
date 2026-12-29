@@ -1,0 +1,180 @@
+{
+  "captures": [
+    "C:\\wip\\Daisy\\docs\\evidence\\43-size-chart\\01-size-selector.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\43-size-chart\\02-created-size-8.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\43-size-chart\\03-created-size-16.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\43-size-chart\\04-size-12-cross-garment.png"
+  ],
+  "states": {
+    "initial": {
+      "sizeOptions": [
+        "8",
+        "10",
+        "12",
+        "14",
+        "16",
+        "18",
+        "20",
+        "22",
+        "24"
+      ],
+      "selectedSize": "12",
+      "rows": [
+        {
+          "label": "Hip circumference",
+          "value": "94.0 cm"
+        },
+        {
+          "label": "Hip depth",
+          "value": "20.6 cm"
+        },
+        {
+          "label": "Skirt length pref",
+          "value": "60.0 cm"
+        },
+        {
+          "label": "Waist circumference",
+          "value": "68.0 cm"
+        }
+      ],
+      "activeProfileName": "Standard size 12",
+      "profileCount": 1
+    },
+    "size8": {
+      "sizeOptions": [
+        "8",
+        "10",
+        "12",
+        "14",
+        "16",
+        "18",
+        "20",
+        "22",
+        "24"
+      ],
+      "selectedSize": "8",
+      "rows": [
+        {
+          "label": "Hip circumference",
+          "value": "86.0 cm"
+        },
+        {
+          "label": "Hip depth",
+          "value": "20.2 cm"
+        },
+        {
+          "label": "Skirt length pref",
+          "value": "60.0 cm"
+        },
+        {
+          "label": "Waist circumference",
+          "value": "60.0 cm"
+        }
+      ],
+      "activeProfileName": "Size 8 profile",
+      "profileCount": 2
+    },
+    "size16": {
+      "sizeOptions": [
+        "8",
+        "10",
+        "12",
+        "14",
+        "16",
+        "18",
+        "20",
+        "22",
+        "24"
+      ],
+      "selectedSize": "16",
+      "rows": [
+        {
+          "label": "Hip circumference",
+          "value": "102.0 cm"
+        },
+        {
+          "label": "Hip depth",
+          "value": "21.0 cm"
+        },
+        {
+          "label": "Skirt length pref",
+          "value": "60.0 cm"
+        },
+        {
+          "label": "Waist circumference",
+          "value": "76.0 cm"
+        }
+      ],
+      "activeProfileName": "Size 16 profile",
+      "profileCount": 3
+    },
+    "size12Bodice": {
+      "sizeOptions": [
+        "8",
+        "10",
+        "12",
+        "14",
+        "16",
+        "18",
+        "20",
+        "22",
+        "24"
+      ],
+      "selectedSize": "12",
+      "rows": [
+        {
+          "label": "Hip circumference",
+          "value": "94.0 cm"
+        },
+        {
+          "label": "Hip depth",
+          "value": "20.6 cm"
+        },
+        {
+          "label": "Skirt length pref",
+          "value": "60.0 cm"
+        },
+        {
+          "label": "Waist circumference",
+          "value": "68.0 cm"
+        }
+      ],
+      "activeProfileName": "Size 12 profile",
+      "profileCount": 4
+    },
+    "size12Skirt": {
+      "sizeOptions": [
+        "8",
+        "10",
+        "12",
+        "14",
+        "16",
+        "18",
+        "20",
+        "22",
+        "24"
+      ],
+      "selectedSize": "12",
+      "rows": [
+        {
+          "label": "Hip circumference",
+          "value": "94.0 cm"
+        },
+        {
+          "label": "Hip depth",
+          "value": "20.6 cm"
+        },
+        {
+          "label": "Skirt length pref",
+          "value": "60.0 cm"
+        },
+        {
+          "label": "Waist circumference",
+          "value": "68.0 cm"
+        }
+      ],
+      "activeProfileName": "Size 12 profile",
+      "profileCount": 4
+    }
+  }
+}

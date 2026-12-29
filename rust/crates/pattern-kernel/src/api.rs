@@ -392,6 +392,13 @@ pub mod wasm {
         serde_json::to_string(registry).map_err(|error| JsValue::from_str(&error.to_string()))
     }
 
+    #[wasm_bindgen(js_name = sizeChart)]
+    pub fn size_chart_wasm() -> Result<String, JsValue> {
+        let chart = crate::sizechart::try_size_chart()
+            .map_err(|error| JsValue::from_str(&error.to_string()))?;
+        serde_json::to_string(chart).map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+
     #[wasm_bindgen(js_name = validateMeasurementValues)]
     pub fn validate_measurement_values_wasm(values_json: &str) -> Result<String, JsValue> {
         let values: std::collections::BTreeMap<String, f64> = serde_json::from_str(values_json)

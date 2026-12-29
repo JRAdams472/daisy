@@ -1,4 +1,4 @@
-import type { MeasurementRegistry, PatternDefinition } from '../types';
+import type { MeasurementRegistry, PatternDefinition, SizeChart } from '../types';
 
 export interface MeasurementProfile {
   id: string;
@@ -28,12 +28,45 @@ export function measurementKeysForPattern(definition: PatternDefinition, values:
 }
 
 /**
- * Profile creation uses the measurement registry's reconciled reference body,
- * never per-pattern defaults — one consistent synthetic reference across all
- * garments, per docs/cad-modernization/measurement-registry-and-grading.md.
- * Keys the pattern does not declare as body parameters are omitted even when
- * registered; pattern body keys always resolve because the registry covers
- * exactly the canonical key set.
+ * Profile creation from a chart size uses the registry-owned standard size
+ * chart — one authoritative meaning per named size across all garments, per
+ * docs/cad-modernization/measurement-registry-and-grading.md (grading
+ * decision D). Keys the pattern does not declare as body parameters are
+ * omitted even when charted; pattern body keys always resolve because the
+ * chart covers exactly the canonical key set (integrity-tested in the kernel).
+ * Unknown size names fail closed — they are a programming error, never user
+ * input, so throwing here surfaces the defect rather than seeding bad data.
+ */
+export function createProfileFromSize(
+  definition: PatternDefinition,
+  chart: SizeChart,
+  sizeName: string,
+  name = `Standard size ${sizeName}`,
+  id = `profile-${Date.now()}`,
+): MeasurementProfile {
+  const size = chart.sizes.find((candidate) => candidate.name === sizeName);
+  if (!size) {
+    throw new Error(
+      `unknown size "${sizeName}"; the standard chart defines: ${chart.sizes.map((candidate) => candidate.name).join(', ')}`,
+    );
+  }
+  const values: Record<string, number> = {};
+  for (const [key, parameter] of Object.entries(definition.parameters)) {
+    if (parameter.kind !== 'body') continue;
+    const charted = size.measurements[key];
+    if (typeof charted === 'number') {
+      values[key] = charted;
+    } else if (typeof parameter.defaultMm === 'number') {
+      values[key] = parameter.defaultMm;
+    }
+  }
+  return { id, name, values };
+}
+
+/**
+ * Legacy default: the registry reference body, identical to chart size 12
+ * (integrity-tested in the kernel). Retained for callers that predate the
+ * chart; new profile creation should offer explicit sizes.
  */
 export function createDefaultProfile(
   definition: PatternDefinition,

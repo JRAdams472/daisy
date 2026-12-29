@@ -12,6 +12,7 @@ pub mod pieces;
 pub mod print;
 pub mod registry;
 pub mod render;
+pub mod sizechart;
 pub mod wrap;
 
 pub fn schema_version() -> u32 {
