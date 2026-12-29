@@ -1712,23 +1712,79 @@ fn apply_flat_collar(
             .fold(Vec2::new(0.0, 0.0), |acc, point| add(acc, *point)),
         1.0 / inner.len() as f64,
     );
-    let outer = inner
+    // Offset direction is a single decision for the whole edge, not a
+    // per-sample centroid test (#49). Per-sample tests are fragile twice
+    // over: the dot product hovers within millimetres of degeneracy across
+    // long stretches of a neckline, and the flipping they produce is
+    // noise-driven rather than geometric. The aggregate evidence is a
+    // magnitude-weighted vote over every sample; degenerate individual
+    // samples contribute almost nothing, and the dominant side wins
+    // deterministically. A measure-zero exact tie falls back to positive,
+    // which is arbitrary but deterministic.
+    let per_sample = |index: usize, point: &Vec2| {
+        let a = inner[index.saturating_sub(1)];
+        let b = inner[(index + 1).min(inner.len() - 1)];
+        let tangent = unit_or_zero(sub(b, a));
+        let normal = perp(tangent);
+        (normal, dot(normal, sub(*point, centroid)))
+    };
+    let evidence: f64 = inner
+        .iter()
+        .enumerate()
+        .map(|(index, point)| per_sample(index, point).1)
+        .sum();
+    let offset_sign = if evidence >= 0.0 { 1.0 } else { -1.0 };
+    let mut outer = inner
         .iter()
         .enumerate()
         .map(|(index, point)| {
-            let a = inner[index.saturating_sub(1)];
-            let b = inner[(index + 1).min(inner.len() - 1)];
-            let tangent = unit_or_zero(sub(b, a));
-            let normal = perp(tangent);
-            let sign = if dot(normal, sub(*point, centroid)) >= 0.0 {
-                1.0
-            } else {
-                -1.0
-            };
+            let (normal, _) = per_sample(index, point);
             let width = cb_width + ((cf_width - cb_width) * arcs[index]) / inner_len;
-            add(*point, scale(normal, sign * width))
+            add(*point, scale(normal, offset_sign * width))
         })
         .collect::<Vec<_>>();
+
+    // Endpoint degeneration (#49): tight inner curvature near the endpoint
+    // compresses the outer curve's advance to noise scale, and the first
+    // micro-steps can hook back across the straight CB closing edge. Samples
+    // falling outside the closing line are construction noise, not collar
+    // shape -- trim the contiguous leading run so the spline meets the
+    // corner cleanly. The interior side is determined by the outer midpoint,
+    // which is always deep inside the piece.
+    {
+        let closing_dir = sub(inner[0], outer[0]);
+        let cross = |point: Vec2| {
+            let rel = sub(point, outer[0]);
+            closing_dir.x * rel.y - closing_dir.y * rel.x
+        };
+        let interior_reference = cross(outer[outer.len() / 2]);
+        if interior_reference.abs() > 1e-9 {
+            let interior_sign = interior_reference.signum();
+            let mut trim = 0usize;
+            for point in outer.iter().skip(1) {
+                if cross(*point) * interior_sign <= EPSILON {
+                    trim += 1;
+                } else {
+                    break;
+                }
+            }
+            // Never trim the edge away entirely; the hook region is at most
+            // a few samples in any non-degenerate neckline.
+            let max_trim = outer.len().saturating_sub(3);
+            let trim = trim.min(max_trim);
+            if trim > 0 {
+                outer = outer
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| *index == 0 || *index > trim)
+                    .map(|(_, point)| *point)
+                    .collect();
+            }
+        }
+    }
+    // Numerically identical consecutive samples are compression artifacts;
+    // drop them exactly as the inner chain does.
+    outer.dedup_by(|a, b| dist(*a, *b) <= 1e-9);
 
     let inner_cf = *inner.last().expect("nonempty inner edge");
     let outer_cf = *outer.last().expect("nonempty outer edge");
