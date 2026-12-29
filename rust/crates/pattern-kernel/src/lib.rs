@@ -7,6 +7,7 @@ pub mod evaluate;
 pub mod expr;
 pub mod form;
 pub mod geometry;
+pub mod measurement_import;
 pub mod ops;
 pub mod pieces;
 pub mod print;

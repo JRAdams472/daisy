@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { MeasurementRegistry, PatternDefinition, SizeChart, UnitSystem } from '../types';
+import type { MeasurementImportResult, MeasurementRegistry, PatternDefinition, SizeChart, UnitSystem } from '../types';
 import {
   isDimensionlessMeasurement,
   MeasurementProfile,
@@ -21,6 +21,7 @@ interface ProfilePanelProps {
   onDelete(): void;
   onUpdate(profile: MeasurementProfile): void;
   onImport(profile: MeasurementProfile): void;
+  importMeasurements(xml: string): MeasurementImportResult;
 }
 
 function formatMeasurement(value: number, key: string, units: UnitSystem): string {
@@ -74,6 +75,8 @@ function MeasurementValueInput({
 export function ProfilePanel(props: ProfilePanelProps) {
   const { activeProfile, definition, units } = props;
   const fileRef = useRef<HTMLInputElement>(null);
+  const externalFileRef = useRef<HTMLInputElement>(null);
+  const [importReport, setImportReport] = useState<MeasurementImportResult | null>(null);
   const [newKey, setNewKey] = useState('');
   const [createSize, setCreateSize] = useState('12');
   const [newValue, setNewValue] = useState('');
@@ -108,6 +111,34 @@ export function ProfilePanel(props: ProfilePanelProps) {
       setMessage(error instanceof Error ? error.message : String(error));
     }
     if (fileRef.current) fileRef.current.value = '';
+  };
+
+  // External measurement-file import (#46): parse through the kernel, create
+  // a new profile from the canonical millimetre values, and surface the
+  // deterministic unsupported report plus validation warnings. Personal
+  // metadata never reaches the client — the kernel strips it structurally.
+  const importMeasurementFile = async (file: File | undefined) => {
+    if (!file) return;
+    setImportReport(null);
+    try {
+      if (file.size > 256 * 1024) throw new Error('Measurement files must be 256 KiB or smaller');
+      const result = props.importMeasurements(await file.text());
+      const count = Object.keys(result.valuesMm).length;
+      if (count === 0) {
+        throw new Error('No measurements could be imported — every entry is listed in the unsupported report');
+      }
+      const profile: MeasurementProfile = {
+        id: `profile-imported-${Date.now()}`,
+        name: 'Imported measurements',
+        values: { ...result.valuesMm },
+      };
+      props.onImport(profile);
+      setImportReport(result);
+      setMessage('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+    if (externalFileRef.current) externalFileRef.current.value = '';
   };
 
   const addMeasurement = () => {
@@ -156,6 +187,8 @@ export function ProfilePanel(props: ProfilePanelProps) {
         <button type="button" className="button button-quiet" onClick={exportFile}>Export</button>
         <button type="button" className="button button-quiet" onClick={() => fileRef.current?.click()}>Import</button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importFile(event.target.files?.[0])} />
+        <button type="button" className="button button-quiet" onClick={() => externalFileRef.current?.click()}>Import measurements file</button>
+        <input ref={externalFileRef} type="file" accept=".vit,.xml,text/xml" hidden onChange={(event) => void importMeasurementFile(event.target.files?.[0])} />
       </div>
       <label className="field-label">
         Name
@@ -191,6 +224,27 @@ export function ProfilePanel(props: ProfilePanelProps) {
       </details>
 
       {message ? <div className="error-text" role="alert">{message}</div> : null}
+      {importReport ? (
+        <div className="panel-note" role="status" aria-label="measurement import report">
+          <p>
+            Imported {Object.keys(importReport.valuesMm).length} of {importReport.entriesExamined} measurements
+            into a new profile. Personal metadata in the file is stripped at import and never stored.
+          </p>
+          {importReport.warnings.map((issue) => (
+            <p key={`warning-${issue.key}`} className="error-text">{issue.message}</p>
+          ))}
+          {importReport.unsupported.length > 0 ? (
+            <details open>
+              <summary>Unsupported entries ({importReport.unsupported.length}) — reported, never silently dropped</summary>
+              <ul>
+                {importReport.unsupported.map((entry, index) => (
+                  <li key={`${entry.name}-${index}`}><code>{entry.name}</code>: {entry.reason}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
       {issues.length > 0 ? (
         <div className="validation-list" aria-label="Measurement validation">
           {issues.map((issue, index) => (

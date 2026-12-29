@@ -602,6 +602,7 @@ export function App() {
               setActiveProfileId(remaining[0].id);
             }}
             onUpdate={(profile) => setProfiles((current) => current.map((candidate) => (candidate.id === profile.id ? profile : candidate)))}
+            importMeasurements={(xml) => boot.kernel.importMeasurements(xml)}
             onImport={(profile) => {
               const imported = { ...profile, id: `profile-${Date.now()}` };
               setProfiles((current) => [...current, imported]);

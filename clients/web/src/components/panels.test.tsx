@@ -43,7 +43,7 @@ describe('ProfilePanel', () => {
     const first = createDefaultProfile(def, registry, 'First', 'first');
     const second = createDefaultProfile(def, registry, 'Second', 'second');
     const onSelect = vi.fn(); const onCreate = vi.fn(); const onDelete = vi.fn(); const onUpdate = vi.fn(); const onImport = vi.fn();
-    render(<ProfilePanel definition={def} registry={registry} chart={chart} profiles={[first, second]} activeProfile={first} units="metric" onSelect={onSelect} onCreate={onCreate} onDelete={onDelete} onUpdate={onUpdate} onImport={onImport} />);
+    render(<ProfilePanel definition={def} registry={registry} chart={chart} profiles={[first, second]} activeProfile={first} units="metric" onSelect={onSelect} onCreate={onCreate} onDelete={onDelete} onUpdate={onUpdate} onImport={onImport} importMeasurements={() => { throw new Error('not used'); }} />);
     fireEvent.change(screen.getByLabelText('Profile'), { target: { value: 'second' } });
     expect(onSelect).toHaveBeenCalledWith('second');
     fireEvent.change(screen.getByLabelText('Size for new profile'), { target: { value: '16' } });
@@ -110,6 +110,64 @@ describe('LayersPanel', () => {
     expect(onActive).toHaveBeenCalledWith('construction');
     fireEvent.blur(screen.getByLabelText('main layer name'), { target: { value: 'draft' } });
     expect(onCommit).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('ProfilePanel measurement-file import (#46)', () => {
+  function panelProps(importMeasurements: (xml: string) => import('../types').MeasurementImportResult) {
+    const def = definition();
+    const first = createDefaultProfile(def, registry, 'First', 'first');
+    return {
+      def,
+      first,
+      onImport: vi.fn(),
+      renderProps: {
+        definition: def, registry, chart, profiles: [first], activeProfile: first, units: 'metric' as const,
+        onSelect: vi.fn(), onCreate: vi.fn(), onDelete: vi.fn(), onUpdate: vi.fn(),
+      },
+      importMeasurements,
+    };
+  }
+
+  function pickFile(xml: string) {
+    const input = document.querySelector('input[accept=".vit,.xml,text/xml"]') as HTMLInputElement;
+    const file = new File([xml], 'measurements.vit', { type: 'text/xml' });
+    fireEvent.change(input, { target: { files: [file] } });
+  }
+
+  it('imports a measurement file into a new profile and surfaces the report', async () => {
+    const result = {
+      valuesMm: { waist: 680, hip: 940 },
+      warnings: [],
+      unsupported: [{ name: 'highhip_circ', kind: 'unknownKey' as const, reason: 'not in the registry alias table' }],
+      entriesExamined: 3,
+    };
+    const props = panelProps(() => result);
+    render(<ProfilePanel {...props.renderProps} onImport={props.onImport} importMeasurements={props.importMeasurements} />);
+    pickFile('<vit/>');
+    await waitFor(() => expect(props.onImport).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Imported measurements',
+      values: { waist: 680, hip: 940 },
+    })));
+    expect(await screen.findByText(/Imported 2 of 3 measurements/)).toBeInTheDocument();
+    expect(screen.getByText('highhip_circ')).toBeInTheDocument();
+    expect(screen.getByText(/stripped at import and never stored/)).toBeInTheDocument();
+  });
+
+  it('shows controlled kernel errors without importing', async () => {
+    const props = panelProps(() => { throw new Error('unknown measurement unit "furlong"'); });
+    render(<ProfilePanel {...props.renderProps} onImport={props.onImport} importMeasurements={props.importMeasurements} />);
+    pickFile('<vit/>');
+    expect(await screen.findByText(/unknown measurement unit/)).toBeInTheDocument();
+    expect(props.onImport).not.toHaveBeenCalled();
+  });
+
+  it('refuses files importing zero measurements', async () => {
+    const props = panelProps(() => ({ valuesMm: {}, warnings: [], unsupported: [], entriesExamined: 2 }));
+    render(<ProfilePanel {...props.renderProps} onImport={props.onImport} importMeasurements={props.importMeasurements} />);
+    pickFile('<vit/>');
+    expect(await screen.findByText(/No measurements could be imported/)).toBeInTheDocument();
+    expect(props.onImport).not.toHaveBeenCalled();
   });
 });
 

@@ -30,6 +30,7 @@ function mockKernel(calls: KernelWorkRequest[] = []): Kernel {
     },
     measurementRegistry: () => registry,
     sizeChart: () => chart,
+    importMeasurements: () => { throw new Error('not used in this test'); },
     validateMeasurementValues: () => [],
   };
 }
