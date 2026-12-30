@@ -684,3 +684,97 @@ fn negative_unknown_state_version_fails() {
     resumed.resume = Some(state);
     assert!(perform_drape_work(resumed).is_err());
 }
+
+/// Radial protrusion of cloth at a horizontal band: centre-line radius vs
+/// flank mean at +-0.22 rad, in millimetres. Positive means the centre line
+/// protrudes outward relative to its neighbours - the #58 ridge signature.
+fn centre_protrusion_mm(
+    artifact: &pattern_kernel::drape::GarmentDrapeArtifact,
+    z_centre: f64,
+    z_halfwidth: f64,
+    target_angle: f64,
+) -> Option<f64> {
+    let mut ring: Vec<(f64, f64)> = Vec::new();
+    for instance in &artifact.instances {
+        for position in &instance.positions_mm {
+            if (position.z - z_centre).abs() < z_halfwidth {
+                let radius = (position.x * position.x + position.y * position.y).sqrt();
+                // Angle from the +y axis: front centre is 0, back centre is pi.
+                ring.push((position.x.atan2(position.y), radius));
+            }
+        }
+    }
+    let near = |target: f64, tolerance: f64| -> Vec<f64> {
+        ring.iter()
+            .filter(|(angle, _)| {
+                let mut d = (angle - target).abs();
+                if d > std::f64::consts::PI {
+                    d = 2.0 * std::f64::consts::PI - d;
+                }
+                d < tolerance
+            })
+            .map(|(_, radius)| *radius)
+            .collect()
+    };
+    let centre = near(target_angle, 0.06);
+    let mut flank = near(target_angle + 0.22, 0.06);
+    flank.extend(near(target_angle - 0.22, 0.06));
+    if centre.is_empty() || flank.is_empty() {
+        return None;
+    }
+    let centre_mean = centre.iter().sum::<f64>() / centre.len() as f64;
+    let flank_mean = flank.iter().sum::<f64>() / flank.len() as f64;
+    Some(centre_mean - flank_mean)
+}
+
+/// Regression coverage for the mirror-centre continuity defect (#58): hoop
+/// ease used to concentrate into a sharp vertical ridge at centre front and
+/// centre back because no bending hinge could span the mirror line. Pre-fix
+/// magnitudes on this exact case were +14.6..+17.1 mm at CF and +5.7..+9.8 mm
+/// at CB across bust/mid-torso/waist bands; post-fix they are noise-scale
+/// (within +/-2 mm). The 5 mm threshold decisively separates the two.
+#[test]
+fn mirror_centre_lines_show_no_ridge_at_equilibrium() {
+    let solver = DrapeSolverSettings {
+        batch_steps: 200,
+        max_total_steps: 3600,
+        ..DrapeSolverSettings::default()
+    };
+    let mut request = request_with(
+        BODICE,
+        measurements("bodice", "size12"),
+        ClothMeshOptions {
+            target_edge_length_mm: 25.0,
+            ..ClothMeshOptions::default()
+        },
+        solver,
+    );
+    let response = loop {
+        let response = perform_drape_work(request.clone()).expect("drape work");
+        if response.status != DrapeJobStatus::InProgress {
+            break response;
+        }
+        request.resume = Some(response.state);
+    };
+    assert_eq!(
+        response.status,
+        DrapeJobStatus::Equilibrium,
+        "bodice:size12 must reach equilibrium, got {:?}",
+        response.status
+    );
+    assert!(
+        response.diagnostics.merged_centre_vertex_count > 0,
+        "MirrorCentre closure must merge centre vertices in the default configuration"
+    );
+    for (z_centre, z_halfwidth, label) in [(190.0, 15.0, "bust"), (0.0, 10.0, "waist")] {
+        for (target_angle, side) in [(0.0, "front"), (std::f64::consts::PI, "back")] {
+            let protrusion =
+                centre_protrusion_mm(&response.artifact, z_centre, z_halfwidth, target_angle)
+                    .unwrap_or_else(|| panic!("{label} {side}: insufficient vertices in band"));
+            assert!(
+                protrusion < 5.0,
+                "{label} {side}: centre-line protrusion {protrusion:.1} mm exceeds 5 mm - the #58 ridge signature"
+            );
+        }
+    }
+}

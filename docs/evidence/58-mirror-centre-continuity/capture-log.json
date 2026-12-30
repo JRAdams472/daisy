@@ -1,0 +1,12 @@
+{
+  "captures": [
+    "bodice-accurate-front-after.png",
+    "bodice-accurate-back-after.png",
+    "skirt-accurate-front-after.png",
+    "skirt-accurate-back-after.png"
+  ],
+  "diagnostics": {
+    "bodice": "Drape diagnosticsStatusEquilibrium reachedSolver steps715 steps (1.49 s simulated)Runtime13.0 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 2.54 mm, max 4.16 mmStrainp95 2.3%, excess p95 0.53 mmSelf-collisiondisabled — panels can overlap in this phaseFabric150 gsm woven-like default",
+    "skirt": "Drape diagnosticsStatusEquilibrium reachedSolver steps632 steps (1.32 s simulated)Runtime11.9 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 1.04 mm, max 1.51 mmStrainp95 2.3%, excess p95 0.55 mmSelf-collisiondisabled — panels can overlap in this phaseFabric150 gsm woven-like default"
+  }
+}

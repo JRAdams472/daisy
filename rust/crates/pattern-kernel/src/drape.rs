@@ -409,6 +409,10 @@ pub struct DrapeDiagnostics {
     pub triangle_count: usize,
     pub stitch_constraint_count: usize,
     pub closure_constraint_count: usize,
+    /// Centre-edge vertices merged into shared solver particles across
+    /// mirrored instances (#58); zero unless the closure mode is MirrorCentre
+    /// and mirror pairs with centre edges are present.
+    pub merged_centre_vertex_count: usize,
     pub closure_mode: DrapeClosureMode,
     pub closure_alignment_mean_mm: f64,
     pub closure_alignment_max_mm: f64,
@@ -467,7 +471,11 @@ struct InstanceRegion {
     side: PreviewSide,
     mirrored: bool,
     piece_index: usize,
-    offset: usize,
+    /// Combined-solver vertex index for every local piece vertex, in local
+    /// order. Mirror-centre closure merges corresponding centre-edge vertices
+    /// of mirrored instances into shared solver particles, so the mapping is
+    /// not a contiguous range in general (#58).
+    global_indices: Vec<u32>,
     vertex_count: usize,
 }
 
@@ -483,6 +491,9 @@ struct SolverMeshBuild {
     regions: Vec<InstanceRegion>,
     stitches: Vec<GlobalStitch>,
     closure_pair_count: usize,
+    /// Centre-edge vertices merged into shared solver particles across
+    /// mirrored instances (#58). Zero unless the closure mode is MirrorCentre.
+    merged_centre_vertex_count: usize,
 }
 
 fn instance_side_present(
@@ -503,11 +514,43 @@ fn build_solver_mesh(
 ) -> KernelResult<SolverMeshBuild> {
     use rapier_cloth_core::{mesh::Stitch as RapierStitch, ClothMesh as RapierClothMesh};
 
-    let mut positions = Vec::new();
+    // Mirror-centre merge sets (#58): when the closure mode is MirrorCentre,
+    // corresponding centre-edge vertices of mirrored instances become shared
+    // solver particles. Triangles from both instances then share real edges
+    // across the centre line, so bending hinges span the junction and the
+    // finished garment hoop is continuous cloth - which it physically is once
+    // sewn or zipped closed. Positional closure ties alone transmit membrane
+    // tension but no bending continuity, which concentrated hoop ease into a
+    // sharp ridge exactly at the centre lines.
+    let mut merge_sets: BTreeMap<usize, std::collections::BTreeSet<usize>> = BTreeMap::new();
+    if closure_mode == DrapeClosureMode::MirrorCentre {
+        for (piece_index, piece) in artifact.pieces.iter().enumerate() {
+            if !piece.mirror_pair {
+                continue;
+            }
+            let has_right = instance_side_present(artifact, &piece.piece_id, PreviewSide::Right);
+            let has_left = instance_side_present(artifact, &piece.piece_id, PreviewSide::Left);
+            if !has_right || !has_left {
+                continue;
+            }
+            let locals: std::collections::BTreeSet<usize> = centre_features(piece)
+                .into_iter()
+                .flat_map(|feature| centre_edge_vertices(piece, feature))
+                .collect();
+            if !locals.is_empty() {
+                merge_sets.insert(piece_index, locals);
+            }
+        }
+    }
+
+    let mut positions: Vec<rapier_cloth_core::Vec3> = Vec::new();
     let mut triangles = Vec::new();
     let mut axes = Vec::new();
     let mut regions = Vec::new();
     let mut region_by_instance = BTreeMap::new();
+    // Shared solver vertex index for merged (piece_index, local) keys.
+    let mut merged_index_of: BTreeMap<(usize, usize), u32> = BTreeMap::new();
+    let mut merged_centre_vertex_count = 0usize;
     for instance in &artifact.instances {
         let piece_index = artifact
             .pieces
@@ -520,16 +563,72 @@ fn build_solver_mesh(
                 ))
             })?;
         let piece = &artifact.pieces[piece_index];
-        let offset = positions.len();
-        positions.extend(piece.positions_mm.iter().map(|position| {
-            rapier_cloth_core::Vec3::new(position.x * MM_TO_M, position.y * MM_TO_M, 0.0)
-        }));
+        let merge_set = merge_sets.get(&piece_index);
+        // Rest positions of mirrored instances are reflected through the
+        // piece centre line (#58). Once mirrored halves share solver
+        // particles, the rest mesh must represent continuous cloth: an
+        // unreflected copy would overlap the unmirrored half exactly, and the
+        // dihedral rest angle across the merged centre hinge would be pi
+        // (back-to-back coincident) instead of 0 (flat continuation) - the
+        // bending constraint would actively fold the centre line rather than
+        // keep it continuous. Reflection is rigid, so edge rest lengths,
+        // areas, and intra-instance hinge angles are unchanged; centre-line
+        // vertices lie on the reflection line and are invariant.
+        let reflect = instance.mirrored_across_centre;
+        let rest_position = |position: &crate::geometry::Vec2| {
+            if reflect {
+                let relative = crate::geometry::sub(*position, piece.centre_point);
+                let u = crate::geometry::dot(relative, piece.horizontal_axis);
+                crate::geometry::sub(
+                    *position,
+                    crate::geometry::scale(piece.horizontal_axis, 2.0 * u),
+                )
+            } else {
+                *position
+            }
+        };
+        let mut global_indices = Vec::with_capacity(piece.positions_mm.len());
+        for (local, position) in piece.positions_mm.iter().enumerate() {
+            let merge_key = merge_set
+                .filter(|set| set.contains(&local))
+                .map(|_| (piece_index, local));
+            if let Some(key) = merge_key {
+                if let Some(existing) = merged_index_of.get(&key) {
+                    global_indices.push(*existing);
+                    continue;
+                }
+            }
+            let fresh = positions.len() as u32;
+            let rest = rest_position(position);
+            positions.push(rapier_cloth_core::Vec3::new(
+                rest.x * MM_TO_M,
+                rest.y * MM_TO_M,
+                0.0,
+            ));
+            if let Some(key) = merge_key {
+                merged_index_of.insert(key, fresh);
+                merged_centre_vertex_count += 1;
+            }
+            global_indices.push(fresh);
+        }
+        // Mirrored instances reverse triangle winding in the solver mesh.
+        // Physically the mirrored half is the flat piece reflected through the
+        // centre line, so reflection-corrected winding is what keeps surface
+        // orientation consistent in world space; rapier-cloth-core requires
+        // consistent winding mesh-wide, and this matters structurally once
+        // mirrored instances share edges across merged centre lines. Within a
+        // consistently-wound connected patch winding orientation is otherwise
+        // behaviorally neutral for the solver constraints.
+        let mirrored = instance.mirrored_across_centre;
         triangles.extend(piece.triangles.iter().map(|triangle| {
-            [
-                triangle[0] as u32 + offset as u32,
-                triangle[1] as u32 + offset as u32,
-                triangle[2] as u32 + offset as u32,
-            ]
+            let a = global_indices[triangle[0]];
+            let b = global_indices[triangle[1]];
+            let c = global_indices[triangle[2]];
+            if mirrored {
+                [a, c, b]
+            } else {
+                [a, b, c]
+            }
         }));
         axes.extend(
             piece
@@ -544,7 +643,7 @@ fn build_solver_mesh(
             side: instance.side,
             mirrored: instance.mirrored_across_centre,
             piece_index,
-            offset,
+            global_indices,
             vertex_count: piece.positions_mm.len(),
         });
     }
@@ -614,8 +713,8 @@ fn build_solver_mesh(
                         set.kind
                     )));
                 }
-                let a = (a_region.offset + pair.a_vertex) as u32;
-                let b = (b_region.offset + pair.b_vertex) as u32;
+                let a = a_region.global_indices[pair.a_vertex];
+                let b = b_region.global_indices[pair.b_vertex];
                 let rest_length_m = pair.rest_length_mm * MM_TO_M;
                 stitches.push(GlobalStitch {
                     a,
@@ -660,8 +759,14 @@ fn build_solver_mesh(
                 if local >= right_region.vertex_count {
                     continue;
                 }
-                let a = (right_region.offset + local) as u32;
-                let b = (left_region.offset + local) as u32;
+                let a = right_region.global_indices[local];
+                let b = left_region.global_indices[local];
+                if a == b {
+                    // Merged into one solver particle (#58): continuity is
+                    // structural, no positional tie is needed or meaningful.
+                    closure_pair_count += 1;
+                    continue;
+                }
                 let rest_length_m = 0.001;
                 stitches.push(GlobalStitch {
                     a,
@@ -688,6 +793,7 @@ fn build_solver_mesh(
         regions,
         stitches,
         closure_pair_count,
+        merged_centre_vertex_count,
     })
 }
 
@@ -956,11 +1062,12 @@ fn build_attachments(
     }
     let mut targets = Vec::new();
     let mut counts = Vec::new();
+    let mut pinned_globals: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
     for region in &build.regions {
         let mut candidates: Vec<usize> =
             feature_vertices_for_attachment(artifact, region.piece_index)
                 .into_iter()
-                .filter(|local| !stitched_vertices.contains(&((region.offset + local) as u32)))
+                .filter(|local| !stitched_vertices.contains(&region.global_indices[*local]))
                 .collect();
         if candidates.is_empty() {
             return Err(KernelError::validation(format!(
@@ -971,12 +1078,18 @@ fn build_attachments(
         candidates.sort_unstable();
         candidates.dedup();
         let count = candidates.len().min(MAX_ATTACHMENTS_PER_INSTANCE);
+        let mut emitted = 0usize;
         for i in 0..count {
             let index = candidates[i * candidates.len() / count];
-            let global = region.offset + index;
-            targets.push((global as u32, placed[global]));
+            let global = region.global_indices[index];
+            // Merged centre vertices can be selected from both mirrored
+            // instances; a particle must never carry two conflicting pins.
+            if pinned_globals.insert(global) {
+                targets.push((global, placed[global as usize]));
+                emitted += 1;
+            }
         }
-        counts.push(count);
+        counts.push(emitted);
     }
     Ok(AttachmentSet { targets, counts })
 }
@@ -1017,6 +1130,20 @@ fn apply_closure_alignment(
         };
         let right_region = &build.regions[right_index];
         let left_region = &build.regions[left_index];
+        // Pieces whose centre vertices are merged into shared solver
+        // particles (#58) need no positional alignment: continuity is
+        // structural, and corrections from the two sides would cancel on the
+        // shared particle.
+        let centre_locals_probe: Vec<usize> = centre_features(piece)
+            .into_iter()
+            .flat_map(|feature| centre_edge_vertices(piece, feature))
+            .collect();
+        if centre_locals_probe
+            .iter()
+            .any(|local| right_region.global_indices[*local] == left_region.global_indices[*local])
+        {
+            continue;
+        }
         // Centre-edge vertices sorted by flat y, with pairwise midpoint
         // displacement measured on the right instance (the left is mirrored).
         let mut centre: Vec<(f64, usize)> = centre_features(piece)
@@ -1032,8 +1159,8 @@ fn apply_closure_alignment(
         let table: Vec<(f64, rapier_cloth_core::Vec3)> = centre
             .iter()
             .map(|(_, local)| {
-                let right = placed[right_region.offset + local];
-                let left = placed[left_region.offset + local];
+                let right = placed[right_region.global_indices[*local] as usize];
+                let left = placed[left_region.global_indices[*local] as usize];
                 let midpoint = (right + left) * 0.5;
                 (piece.positions_mm[*local].y, midpoint - right)
             })
@@ -1114,7 +1241,7 @@ fn apply_closure_alignment(
                     -interp(flat.y)
                 };
                 let applied = correction * weight;
-                placed[region.offset + local] += applied;
+                placed[region.global_indices[local] as usize] += applied;
                 if weight > 0.999 {
                     displacements.push(applied.length() * 1000.0);
                 }
@@ -1291,9 +1418,14 @@ fn build_output_artifact(
     let mut instances = Vec::new();
     for region in &build.regions {
         let piece = &artifact.pieces[region.piece_index];
-        let region_positions = positions[region.offset..region.offset + region.vertex_count]
+        // Gather through the merged-index mapping (#58): mirror-centre pairs
+        // read back the shared particle position, which keeps the artifact
+        // contract of 1:1 positions per source mesh vertex while the two
+        // instances of a merged pair receive identical positions by construction.
+        let region_positions = region
+            .global_indices
             .iter()
-            .map(|position| solver_to_kernel(*position))
+            .map(|global| solver_to_kernel(positions[*global as usize]))
             .collect();
         let triangles = if region.mirrored {
             piece
@@ -1470,7 +1602,15 @@ pub fn advance_drape(
         None => {
             let evaluator =
                 crate::wrap::PlacementEvaluator::plan(assembly, form, Default::default())?;
-            let mut placed = Vec::with_capacity(cloth.positions().len());
+            // Compose through the merged-index mapping (#58). Where mirrored
+            // instances share a centre particle, the two independent geometric
+            // placements are averaged into one consistent position and their
+            // pre-merge discrepancy is recorded for closure diagnostics: the
+            // merge itself is what pulls the closure together in this mode.
+            let mut placed =
+                vec![rapier_cloth_core::Vec3::new(0.0, 0.0, 0.0); cloth.positions().len()];
+            let mut written = vec![false; cloth.positions().len()];
+            let mut merge_discrepancies_mm: Vec<f64> = Vec::new();
             for region in &build.regions {
                 let piece_assembly = assembly
                     .pieces
@@ -1503,17 +1643,43 @@ pub fn advance_drape(
                         region.instance_id
                     )));
                 }
-                placed.extend(positions.iter().map(|position| kernel_to_solver(*position)));
+                for (local, position) in positions.iter().enumerate() {
+                    let global = region.global_indices[local] as usize;
+                    let solver_position = kernel_to_solver(*position);
+                    if written[global] {
+                        let existing = placed[global];
+                        let discrepancy = existing.distance(solver_position) * 1000.0;
+                        merge_discrepancies_mm.push(discrepancy);
+                        placed[global] = (existing + solver_position) * 0.5;
+                    } else {
+                        placed[global] = solver_position;
+                        written[global] = true;
+                    }
+                }
             }
-            if placed.len() != cloth.positions().len() {
+            if written.iter().any(|done| !done) {
                 return Err(KernelError::validation(
-                    "Initial placement vertex count does not match the combined solver mesh",
+                    "Initial placement did not cover every solver vertex",
                 ));
             }
             if settings.closure_mode == DrapeClosureMode::MirrorCentre {
-                let (closure_mean_mm, closure_max_mm) =
-                    apply_closure_alignment(artifact, &build, &mut placed);
-                closure_alignment = Some((closure_mean_mm, closure_max_mm));
+                if build.merged_centre_vertex_count > 0 {
+                    // Merged mode: continuity is structural, so the positional
+                    // alignment pass has nothing left to correct; report the
+                    // pre-merge placement discrepancy instead.
+                    let mean = if merge_discrepancies_mm.is_empty() {
+                        0.0
+                    } else {
+                        merge_discrepancies_mm.iter().sum::<f64>()
+                            / merge_discrepancies_mm.len() as f64
+                    };
+                    let max = merge_discrepancies_mm.iter().copied().fold(0.0, f64::max);
+                    closure_alignment = Some((mean, max));
+                } else {
+                    let (closure_mean_mm, closure_max_mm) =
+                        apply_closure_alignment(artifact, &build, &mut placed);
+                    closure_alignment = Some((closure_mean_mm, closure_max_mm));
+                }
             }
             let penetration = measure_penetration(form, &placed)?;
             if penetration.max_penetration_mm > MAX_INITIAL_PENETRATION_MM {
@@ -1729,6 +1895,7 @@ pub fn advance_drape(
         triangle_count: build.mesh.triangles().len(),
         stitch_constraint_count: build.stitches.len(),
         closure_constraint_count: build.closure_pair_count,
+        merged_centre_vertex_count: build.merged_centre_vertex_count,
         closure_mode: settings.closure_mode,
         closure_alignment_mean_mm: closure_alignment.map(|(mean, _)| mean).unwrap_or(0.0),
         closure_alignment_max_mm: closure_alignment.map(|(_, max)| max).unwrap_or(0.0),
@@ -1795,6 +1962,7 @@ fn failed_output(
             triangle_count: build.mesh.triangles().len(),
             stitch_constraint_count: build.stitches.len(),
             closure_constraint_count: build.closure_pair_count,
+            merged_centre_vertex_count: build.merged_centre_vertex_count,
             closure_mode: settings.closure_mode,
             closure_alignment_mean_mm: 0.0,
             closure_alignment_max_mm: 0.0,
@@ -1813,7 +1981,10 @@ pub fn drape_cache_key(
     cloth_json: &str,
     drape_json: &str,
 ) -> String {
+    // v2: mirror-centre vertex merging (#58) changed solver topology and
+    // output shape for the same inputs; pre-merge cached results must never
+    // be served against post-merge behavior.
     fnv1a_hex(&format!(
-        "drape-v1|{pattern_json}|{evaluation_json}|{cloth_json}|{drape_json}"
+        "drape-v2|{pattern_json}|{evaluation_json}|{cloth_json}|{drape_json}"
     ))
 }
