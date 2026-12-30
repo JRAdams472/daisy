@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RenderMeshData } from './meshbuild';
 import { colorForPiece } from './meshbuild';
+import type { FabricVisualSettings } from './fabricVisual';
+import { DEFAULT_FABRIC_VISUAL } from './fabricVisual';
+import { createSolidFallbackMaterial, createWeaveMaterial, weaveEligibility } from './weaveMaterial';
 
 export interface ViewerScene {
   pieces: RenderMeshData[];
   form: RenderMeshData | null;
   showForm: boolean;
+  /** Visual-only fabric appearance (#34). Never part of physics state. */
+  fabricVisual?: FabricVisualSettings;
 }
 
 export type ViewerStatus =
@@ -150,17 +155,38 @@ async function createThreeSurface(host: HTMLDivElement): Promise<ThreeSurface> {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+    if (data.uvsMm) {
+      geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvsMm, 2));
+    }
     geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
     const isForm = data.colorKey === 'dress-form';
-    const material = new THREE.MeshStandardMaterial({
-      color: isForm ? '#8a8f98' : colorForPiece(data.colorKey),
-      roughness: isForm ? 0.9 : 0.75,
-      metalness: 0.0,
-      side: options.doubleSided === false ? THREE.FrontSide : THREE.DoubleSide,
-      transparent: isForm,
-      opacity: isForm ? 0.28 : 1.0,
-      depthWrite: !isForm,
-    });
+    let material: InstanceType<typeof THREE.Material>;
+    if (isForm) {
+      material = new THREE.MeshStandardMaterial({
+        color: '#8a8f98',
+        roughness: 0.9,
+        metalness: 0.0,
+        side: options.doubleSided === false ? THREE.FrontSide : THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      });
+    } else {
+      const visual = currentScene?.fabricVisual ?? DEFAULT_FABRIC_VISUAL;
+      const eligibility = weaveEligibility({
+        uvsMm: data.uvsMm,
+        warpAxisUv: data.warpAxisUv,
+        settings: visual,
+      });
+      // Solid fallback is the documented degradation path: missing UVs,
+      // missing warp direction, disabled weave, or low-capability render.
+      material = (eligibility.eligible
+        ? createWeaveMaterial(THREE, visual, { warpAxisUv: eligibility.warpAxis })
+        : createSolidFallbackMaterial(THREE, visual, colorForPiece(data.colorKey))) as InstanceType<typeof THREE.Material>;
+      if (options.doubleSided === false) {
+        material.side = THREE.FrontSide;
+      }
+    }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = data.instanceId;
     group.add(mesh);

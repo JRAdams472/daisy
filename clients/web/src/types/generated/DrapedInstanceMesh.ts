@@ -9,4 +9,14 @@ import type { Vec3 } from "./Vec3";
  * provenance therefore carry over from the N8 cloth artifact unchanged.
  * Mirrored instances reverse triangle winding per the N8 convention.
  */
-export type DrapedInstanceMesh = { instanceId: string, sourcePieceId: string, side: PreviewSide, mirroredAcrossCentre: boolean, positionsMm: Array<Vec3>, triangles: Array<[number, number, number]>, uvsMm: Array<Vec2>, };
+export type DrapedInstanceMesh = { instanceId: string, sourcePieceId: string, side: PreviewSide, mirroredAcrossCentre: boolean, positionsMm: Array<Vec3>, triangles: Array<[number, number, number]>, uvsMm: Array<Vec2>, 
+/**
+ * Warp (grainline) direction in flat-pattern UV space, unit length in
+ * the source piece rest frame (#34). UVs coincide with rest positions,
+ * so this single vector orients procedural weave rendering for the
+ * whole piece. Mirrored instances keep the source-frame axis: the UV
+ * mapping travels with the cloth, so weave appearance mirrors exactly
+ * like real mirror-cut fabric. Rendering-only data — never a solver
+ * input and excluded from physics cache identity by construction.
+ */
+warpAxisUv: Vec2, };

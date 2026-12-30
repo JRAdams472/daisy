@@ -6,6 +6,8 @@ import { DEFAULT_CLOTH_OPTIONS, DEFAULT_DRAPE_OPTIONS, DEFAULT_PREVIEW_OPTIONS }
 import { buildAccurateScene, buildFastScene, MeshPayloadError } from './meshbuild';
 import type { ViewerScene } from './Viewer3D';
 import { Viewer3D } from './Viewer3D';
+import type { FabricVisualSettings, WeaveFamily } from './fabricVisual';
+import { DEFAULT_FABRIC_VISUAL, validateFabricVisualSettings, WEAVE_FAMILIES } from './fabricVisual';
 
 export interface Preview3DPanelProps {
   controller: Preview3DController;
@@ -27,6 +29,9 @@ function formatSeconds(ms: number): string {
 export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPanelProps) {
   const [snapshot, setSnapshot] = useState<Preview3DSnapshot | null>(null);
   const [showForm, setShowForm] = useState(true);
+  // Visual-only fabric appearance (#34): never part of kernel requests,
+  // never invalidates physics caches.
+  const [fabricVisual, setFabricVisual] = useState<FabricVisualSettings>(DEFAULT_FABRIC_VISUAL);
   const [resetToken, setResetToken] = useState(0);
   const [sceneError, setSceneError] = useState<string | null>(null);
 
@@ -83,11 +88,11 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
         const built = buildAccurateScene(snapshot.accurate.response.artifact);
         const form =
           snapshot.fast.kind === 'ready' ? buildFastScene(snapshot.fast.preview).form : null;
-        return { pieces: built.pieces, form, showForm };
+        return { pieces: built.pieces, form, showForm, fabricVisual };
       }
       if (snapshot.fast.kind === 'ready') {
         const built = buildFastScene(snapshot.fast.preview);
-        return { pieces: built.pieces, form: built.form, showForm };
+        return { pieces: built.pieces, form: built.form, showForm, fabricVisual };
       }
       return null;
     } catch (error) {
@@ -97,7 +102,7 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
       }
       throw error;
     }
-  }, [snapshot, showForm]);
+  }, [snapshot, showForm, fabricVisual]);
 
   const accurate = snapshot?.accurate ?? { kind: 'idle' as const };
   const fast = snapshot?.fast ?? { kind: 'idle' as const };
@@ -128,6 +133,46 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
         <label className="check-inline">
           <input type="checkbox" checked={showForm} onChange={(event) => setShowForm(event.target.checked)} />
           Dress form
+        </label>
+        <label className="check-inline">
+          <input
+            type="checkbox"
+            checked={fabricVisual.weaveEnabled}
+            onChange={(event) => setFabricVisual((current) => ({ ...current, weaveEnabled: event.target.checked }))}
+          />
+          Weave detail
+        </label>
+        <label className="check-inline">
+          Weave
+          <select
+            aria-label="Weave family"
+            value={fabricVisual.family}
+            onChange={(event) => {
+              const family = event.target.value as WeaveFamily;
+              setFabricVisual((current) => {
+                const next = { ...current, family };
+                // Validation is defensive: the control only produces valid
+                // values, but the contract validation path stays exercised.
+                const checked = validateFabricVisualSettings(next);
+                return checked.ok ? checked.settings : current;
+              });
+            }}
+          >
+            {WEAVE_FAMILIES.map((family) => (
+              <option key={family.value} value={family.value}>
+                {family.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check-inline">
+          Fabric color
+          <input
+            type="color"
+            aria-label="Fabric color"
+            value={fabricVisual.colorHex}
+            onChange={(event) => setFabricVisual((current) => ({ ...current, colorHex: event.target.value }))}
+          />
         </label>
         <button type="button" className="button button-quiet" onClick={() => setResetToken((token) => token + 1)}>
           Reset view

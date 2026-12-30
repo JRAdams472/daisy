@@ -210,6 +210,8 @@ function meshData(instanceId: string, colorKey = instanceId): RenderMeshData {
     instanceId,
     colorKey,
     mirrored: false,
+    uvsMm: null,
+    warpAxisUv: null,
   };
 }
 

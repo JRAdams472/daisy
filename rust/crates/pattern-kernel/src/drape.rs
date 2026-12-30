@@ -600,6 +600,15 @@ pub struct DrapedInstanceMesh {
     pub positions_mm: Vec<Vec3>,
     pub triangles: Vec<[usize; 3]>,
     pub uvs_mm: Vec<Vec2>,
+    /// Warp (grainline) direction in flat-pattern UV space, unit length in
+    /// the source piece rest frame (#34). UVs coincide with rest positions,
+    /// so this single vector orients procedural weave rendering for the
+    /// whole piece. Mirrored instances keep the source-frame axis: the UV
+    /// mapping travels with the cloth, so weave appearance mirrors exactly
+    /// like real mirror-cut fabric. Rendering-only data — never a solver
+    /// input and excluded from physics cache identity by construction.
+    #[serde(default)]
+    pub warp_axis_uv: Vec2,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -1869,6 +1878,11 @@ fn build_output_artifact(
             positions_mm: region_positions,
             triangles,
             uvs_mm: piece.uvs_mm.clone(),
+            warp_axis_uv: piece
+                .material_axes
+                .first()
+                .copied()
+                .unwrap_or(Vec2 { x: 0.0, y: 1.0 }),
         });
     }
     GarmentDrapeArtifact {
