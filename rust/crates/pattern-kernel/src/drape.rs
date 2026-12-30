@@ -31,10 +31,20 @@ use ts_rs::TS;
 /// `surface_density_gsm` and `contact_thickness_mm`; every compliance, scale,
 /// damping, and friction value is a solver-specific behavioral parameter of
 /// the discrete XPBD formulation, not a calibrated continuum fabric modulus.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct DrapeFabricSettings {
+    /// Optional kernel-owned material preset name (#32): one of
+    /// "crispWoven", "fluidWoven", "heavyWoven", "stretchKnit". Used when no
+    /// explicit material model is supplied; unknown names fail validation.
+    pub material_preset: Option<String>,
+    /// Optional kernel-owned material model (#32). When present, its curves
+    /// and fields take precedence over the legacy scalar fields below for
+    /// density, thickness, damping, friction, stitch compliance, stretch, and
+    /// bending: the scalars remain validated and participate in cache identity,
+    /// but the material model is the authoritative fabric description.
+    pub material: Option<crate::material::FabricMaterial>,
     /// Physical input: fabric mass per unit area in grams per square metre.
     pub surface_density_gsm: f64,
     /// Solver-specific XPBD stretch compliance in metres per newton. Zero is
@@ -64,6 +74,8 @@ pub struct DrapeFabricSettings {
 impl Default for DrapeFabricSettings {
     fn default() -> Self {
         Self {
+            material_preset: None,
+            material: None,
             surface_density_gsm: 150.0,
             stretch_compliance: 1.0e-6,
             warp_stretch_scale: 0.8,
@@ -84,7 +96,17 @@ impl Default for DrapeFabricSettings {
 }
 
 impl DrapeFabricSettings {
-    pub fn validate(self) -> KernelResult<()> {
+    pub fn validate(&self) -> KernelResult<()> {
+        if let Some(name) = &self.material_preset {
+            if crate::material::preset_by_name(name).is_none() {
+                return Err(KernelError::validation(format!(
+                    "Unknown fabric material preset \"{name}\"; expected one of crispWoven, fluidWoven, heavyWoven, stretchKnit"
+                )));
+            }
+        }
+        if let Some(material) = &self.material {
+            material.validate()?;
+        }
         if !self.surface_density_gsm.is_finite()
             || !(40.0..=600.0).contains(&self.surface_density_gsm)
         {
@@ -131,6 +153,69 @@ impl DrapeFabricSettings {
             ));
         }
         Ok(())
+    }
+}
+
+impl DrapeFabricSettings {
+    /// Effective density in gsm: the material model wins when present.
+    pub fn effective_density_gsm(&self) -> f64 {
+        self.effective_material()
+            .as_ref()
+            .map(|m| m.surface_density_gsm)
+            .unwrap_or(self.surface_density_gsm)
+    }
+    /// Effective contact thickness in millimetres.
+    pub fn effective_contact_thickness_mm(&self) -> f64 {
+        self.effective_material()
+            .as_ref()
+            .map(|m| m.thickness_mm)
+            .unwrap_or(self.contact_thickness_mm)
+    }
+    /// Effective exponential damping in inverse seconds.
+    pub fn effective_damping(&self) -> f64 {
+        self.effective_material()
+            .as_ref()
+            .map(|m| m.damping)
+            .unwrap_or(self.damping)
+    }
+    /// Effective Coulomb friction coefficient.
+    pub fn effective_friction(&self) -> f64 {
+        self.effective_material()
+            .as_ref()
+            .map(|m| m.friction)
+            .unwrap_or(self.friction)
+    }
+    /// Effective XPBD stitch compliance.
+    pub fn effective_stitch_compliance(&self) -> f64 {
+        self.effective_material()
+            .as_ref()
+            .map(|m| m.stitch_compliance)
+            .unwrap_or(self.stitch_compliance)
+    }
+    /// Base XPBD stretch compliance in metres per newton: the warp-direction
+    /// secant fit over the working strain range when a material model is
+    /// present, otherwise the legacy scalar. Directional variation is applied
+    /// per-edge relative to this base during mesh construction.
+    pub fn base_stretch_compliance(&self) -> f64 {
+        self.effective_material()
+            .as_ref()
+            .map(|m| m.warp.secant_compliance(crate::material::WORKING_STRAIN))
+            .unwrap_or(self.stretch_compliance)
+    }
+    /// The effective material model: explicit material wins, then the
+    /// named preset, then no model (legacy scalar path).
+    pub fn effective_material(&self) -> Option<crate::material::FabricMaterial> {
+        if let Some(material) = &self.material {
+            return Some(material.clone());
+        }
+        self.material_preset
+            .as_deref()
+            .and_then(crate::material::preset_by_name)
+    }
+
+    /// Whether a kernel material model drives this fabric.
+    pub fn has_material_model(&self) -> bool {
+        self.effective_material().is_some()
     }
 }
 
@@ -399,6 +484,8 @@ pub struct DrapeDiagnostics {
     /// scalar, so bending is isotropic in this first accurate slice.
     pub material_axis_usage: String,
     pub self_collision_note: String,
+    /// Nonlinear strain limiting / yarn-lock decision and evidence (#32).
+    pub strain_limiting_note: String,
     pub stage_records: Vec<DrapeStageRecord>,
     pub initial_penetration: DrapePenetrationDiagnostics,
     pub initial_stitch_mismatch: DrapeStitchDiagnostics,
@@ -494,6 +581,7 @@ struct SolverMeshBuild {
     /// Centre-edge vertices merged into shared solver particles across
     /// mirrored instances (#58). Zero unless the closure mode is MirrorCentre.
     merged_centre_vertex_count: usize,
+    material_mapping: Option<MaterialMapping>,
 }
 
 fn instance_side_present(
@@ -507,9 +595,182 @@ fn instance_side_present(
         .any(|instance| instance.source_piece_id == piece_id && instance.side == side)
 }
 
+/// Mean inverse-mass-weighted hinge gradient sum over the rest mesh. This
+/// is the normalization reference for dimensionless bending numbers: XPBD
+/// hinge constraints only respond to compliance near `alpha/h^2 ~ sum
+/// w_i |grad_i|^2`, so the solver compliance is derived as
+/// `B * h^2 * stat`, making one bending-number unit the yielding threshold
+/// regardless of mesh resolution, density, or timestep.
+pub(crate) fn hinge_bending_stat(
+    mesh: &rapier_cloth_core::ClothMesh,
+    surface_density_kg_per_m2: f64,
+) -> f64 {
+    let rest = mesh.rest_positions();
+    let areas = mesh.vertex_areas();
+    let inverse_masses: Vec<f64> = areas
+        .iter()
+        .map(|area| {
+            let mass = surface_density_kg_per_m2 * area;
+            if mass > 0.0 {
+                1.0 / mass
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let mut total = 0.0;
+    let mut count = 0usize;
+    for hinge in mesh.hinges() {
+        let ids = hinge.vertices.map(|i| i as usize);
+        if let Some((_angle, gradients)) =
+            rapier_cloth_core::constraints::bend::angle_and_gradients(ids.map(|i| rest[i]))
+        {
+            let sum: f64 = gradients
+                .iter()
+                .zip(ids)
+                .map(|(g, i)| inverse_masses[i] * g.length_squared())
+                .sum();
+            total += sum;
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return 1.0;
+    }
+    total / count as f64
+}
+
+/// Nonlinear strain limiting rejection evidence, echoed in diagnostics (#32).
+pub const STRAIN_LIMITING_NOTE: &str = "nonlinear strain limiting / yarn-lock is REJECTED for the selected solver with concrete evidence: XPBD edge compliance is constant per edge and baked into the immutable Arc-shared mesh at construction, and the only position override (set_positions) zeroes velocities and clears contact history, so a kernel-side projection pass cannot limit strain without corrupting solver dynamics. Fabric tensile response is linear-secant-fitted over the documented working strain range; behavior beyond the range is reported as mapping error by the swatch harness.";
+
+/// Directional stretch interpolation over the angle theta between an edge
+/// and the grainline warp axis: exact at the three measured directions
+/// (warp at 0, weft at 90 degrees, bias at 45) and smooth in between. The
+/// bias contribution vanishes along the principal directions because
+/// sin^2(2 theta) is zero there and peaks at the bias angle.
+fn directional_compliance(cos_sq: f64, alpha_w: f64, alpha_f: f64, alpha_b: f64) -> f64 {
+    let sin_sq = 1.0 - cos_sq;
+    let bias_weight = 4.0 * cos_sq * sin_sq;
+    alpha_w * cos_sq + alpha_f * sin_sq + (alpha_b - (alpha_w + alpha_f) * 0.5) * bias_weight
+}
+
+/// Derived curve-to-solver mapping values, echoed in diagnostics so every
+/// drape result states which calibration produced its solver parameters.
+#[derive(Clone, Copy, Debug)]
+pub struct MaterialMapping {
+    pub warp_secant_compliance: f64,
+    pub weft_secant_compliance: f64,
+    pub bias_secant_compliance: f64,
+    pub working_strain: f64,
+}
+
+/// Applies the kernel-owned material model to the solver mesh: per-edge
+/// directional stretch scaling from the secant-fitted force-elongation
+/// curves, and per-hinge directional bending scaling. This is the documented
+/// curve-to-solver calibration: XPBD constraints are linear, so one secant
+/// compliance per direction is fitted across the working strain range and
+/// the swatch harness measures the residual error at every curve point.
+pub(crate) fn apply_material_directional_scaling(
+    mesh: &mut rapier_cloth_core::ClothMesh,
+    material: &crate::material::FabricMaterial,
+    positions: &[rapier_cloth_core::Vec3],
+    axes: &[rapier_cloth_core::Vec3],
+) -> KernelResult<MaterialMapping> {
+    use std::collections::HashMap;
+    let mapping = MaterialMapping {
+        warp_secant_compliance: material
+            .warp
+            .secant_compliance(crate::material::WORKING_STRAIN),
+        weft_secant_compliance: material
+            .weft
+            .secant_compliance(crate::material::WORKING_STRAIN),
+        bias_secant_compliance: material
+            .bias
+            .secant_compliance(crate::material::WORKING_STRAIN),
+        working_strain: crate::material::WORKING_STRAIN,
+    };
+    let (alpha_w, alpha_f, alpha_b) = (
+        mapping.warp_secant_compliance,
+        mapping.weft_secant_compliance,
+        mapping.bias_secant_compliance,
+    );
+
+    // First-incident-face grainline axis per edge vertex pair, mirroring the
+    // upstream helper's semantics so the directional frame is consistent.
+    let mut edge_axis: HashMap<[u32; 2], rapier_cloth_core::Vec3> = HashMap::new();
+    for (k, tri) in mesh.triangles().iter().enumerate() {
+        for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+            edge_axis.entry([a.min(b), a.max(b)]).or_insert(axes[k]);
+        }
+    }
+    let pos = positions.to_vec();
+    let edge_axis_for_stretch = edge_axis.clone();
+    mesh.scale_edge_compliance(move |edge| {
+        let d =
+            (pos[edge.vertices[1] as usize] - pos[edge.vertices[0] as usize]).normalize_or_zero();
+        let key = [
+            edge.vertices[0].min(edge.vertices[1]),
+            edge.vertices[0].max(edge.vertices[1]),
+        ];
+        let cos_sq = match edge_axis_for_stretch.get(&key) {
+            Some(axis) => axis.normalize_or_zero().dot(d).powi(2),
+            None => 1.0,
+        };
+        let directional = directional_compliance(cos_sq, alpha_w, alpha_f, alpha_b);
+        // The base compliance carried by the cloth material is the warp
+        // value, so scales are dimensionless ratios relative to it. A zero
+        // warp compliance makes every edge inextensible regardless of scale
+        // in the upstream solver; the ratio is meaningless there and the
+        // fallback keeps the constraint rigid uniformly.
+        let scale = if alpha_w > 1.0e-12 {
+            directional / alpha_w
+        } else {
+            1.0
+        };
+        scale.clamp(0.05, 20.0)
+    })
+    .map_err(|error| {
+        KernelError::validation(format!(
+            "rapier-cloth-core rejected material directional stretch scaling: {error}"
+        ))
+    })?;
+
+    // Directional bending: the fold axis of a hinge is its shared edge. The
+    // upstream scaling multiplies bending *stiffness*, which for XPBD divides
+    // the hinge's bend compliance; the base compliance is the warp value, so
+    // scale = warp / directional gives effective compliance = directional.
+    let pos = positions.to_vec();
+    let c_wb = material.bending.warp_bending_number;
+    let c_fb = material.bending.weft_bending_number;
+    mesh.scale_hinge_stiffness(move |hinge| {
+        let d =
+            (pos[hinge.vertices[1] as usize] - pos[hinge.vertices[0] as usize]).normalize_or_zero();
+        let key = [
+            hinge.vertices[0].min(hinge.vertices[1]),
+            hinge.vertices[0].max(hinge.vertices[1]),
+        ];
+        let cos_sq = match edge_axis.get(&key) {
+            Some(axis) => axis.normalize_or_zero().dot(d).powi(2),
+            None => 1.0,
+        };
+        let directional = c_wb * cos_sq + c_fb * (1.0 - cos_sq);
+        if directional <= 1.0e-12 {
+            return 1.0;
+        }
+        (c_wb / directional).clamp(0.05, 20.0)
+    })
+    .map_err(|error| {
+        KernelError::validation(format!(
+            "rapier-cloth-core rejected material directional bending scaling: {error}"
+        ))
+    })?;
+
+    Ok(mapping)
+}
+
 fn build_solver_mesh(
     artifact: &GarmentClothArtifact,
-    fabric: DrapeFabricSettings,
+    fabric: &DrapeFabricSettings,
     closure_mode: DrapeClosureMode,
 ) -> KernelResult<SolverMeshBuild> {
     use rapier_cloth_core::{mesh::Stitch as RapierStitch, ClothMesh as RapierClothMesh};
@@ -633,12 +894,25 @@ fn build_solver_mesh(
                 [a, b, c]
             }
         }));
-        axes.extend(
-            piece
-                .material_axes
-                .iter()
-                .map(|axis| rapier_cloth_core::Vec3::new(axis.x, axis.y, 0.0)),
-        );
+        // Directional material axes transform with the geometry (#32
+        // negative cases): a mirrored fabric piece has mirrored anisotropy,
+        // which is the physically correct transformation, so the axis vectors
+        // reflect through the centre line exactly like positions do. Without
+        // this, off-axis grainlines would silently reverse their directional
+        // behavior relative to the cloth piece. Warp/weft responses are
+        // sign-symmetric and unaffected either way; bias is not.
+        axes.extend(piece.material_axes.iter().map(|axis| {
+            let reflected = if reflect {
+                let u = crate::geometry::dot(*axis, piece.horizontal_axis);
+                crate::geometry::sub(
+                    *axis,
+                    crate::geometry::scale(piece.horizontal_axis, 2.0 * u),
+                )
+            } else {
+                *axis
+            };
+            rapier_cloth_core::Vec3::new(reflected.x, reflected.y, 0.0)
+        }));
         region_by_instance.insert(instance.instance_id.clone(), regions.len());
         regions.push(InstanceRegion {
             instance_id: instance.instance_id.clone(),
@@ -651,6 +925,8 @@ fn build_solver_mesh(
         });
     }
 
+    let scaling_positions = positions.clone();
+    let scaling_axes = axes.clone();
     let mut mesh = RapierClothMesh::new(positions, triangles).map_err(|error| {
         KernelError::validation(format!(
             "rapier-cloth-core rejected the combined drape topology: {error}"
@@ -661,15 +937,26 @@ fn build_solver_mesh(
             "rapier-cloth-core rejected drape material axes: {error}"
         ))
     })?;
-    mesh.scale_edge_compliance_by_material_axes(
-        fabric.warp_stretch_scale,
-        fabric.weft_stretch_scale,
-    )
-    .map_err(|error| {
-        KernelError::validation(format!(
-            "rapier-cloth-core rejected drape directional stretch scaling: {error}"
-        ))
-    })?;
+    let effective_material = fabric.effective_material();
+    let material_mapping = if let Some(material) = effective_material.as_ref() {
+        Some(apply_material_directional_scaling(
+            &mut mesh,
+            material,
+            &scaling_positions,
+            &scaling_axes,
+        )?)
+    } else {
+        mesh.scale_edge_compliance_by_material_axes(
+            fabric.warp_stretch_scale,
+            fabric.weft_stretch_scale,
+        )
+        .map_err(|error| {
+            KernelError::validation(format!(
+                "rapier-cloth-core rejected drape directional stretch scaling: {error}"
+            ))
+        })?;
+        None
+    };
 
     let mut stitches = Vec::new();
     let mut rapier_stitches = Vec::new();
@@ -797,6 +1084,7 @@ fn build_solver_mesh(
         stitches,
         closure_pair_count,
         merged_centre_vertex_count,
+        material_mapping,
     })
 }
 
@@ -1556,16 +1844,25 @@ pub fn advance_drape(
 ) -> KernelResult<DrapeRunOutput> {
     fabric.validate()?;
     settings.validate()?;
-    let build = build_solver_mesh(artifact, fabric, settings.closure_mode)?;
+    let build = build_solver_mesh(artifact, &fabric, settings.closure_mode)?;
 
+    let density_kg_per_m2 = fabric.effective_density_gsm() * 0.001;
+    let h = 1.0 / settings.timestep_hz;
+    let bend_compliance = match &fabric.effective_material() {
+        Some(model) => {
+            let stat = hinge_bending_stat(&build.mesh, density_kg_per_m2);
+            model.bending.warp_bending_number * h * h * stat
+        }
+        None => fabric.bend_compliance,
+    };
     let material = rapier_cloth_core::ClothMaterial {
-        surface_density: fabric.surface_density_gsm * 0.001,
-        stretch_compliance: fabric.stretch_compliance,
-        bend_compliance: fabric.bend_compliance,
-        damping: fabric.damping,
-        friction: fabric.friction,
-        contact_radius: fabric.contact_thickness_mm * MM_TO_M * 0.5,
-        stitch_compliance: fabric.stitch_compliance,
+        surface_density: density_kg_per_m2,
+        stretch_compliance: fabric.base_stretch_compliance(),
+        bend_compliance,
+        damping: fabric.effective_damping(),
+        friction: fabric.effective_friction(),
+        contact_radius: fabric.effective_contact_thickness_mm() * MM_TO_M * 0.5,
+        stitch_compliance: fabric.effective_stitch_compliance(),
     };
     material.validate().map_err(|error| {
         KernelError::validation(format!(
@@ -1581,7 +1878,7 @@ pub fn advance_drape(
         })?;
     cloth
         .set_contact_settings(Some(rapier_cloth_core::ClothContactSettings {
-            thickness: fabric.contact_thickness_mm * MM_TO_M,
+            thickness: fabric.effective_contact_thickness_mm() * MM_TO_M,
             self_collision: fabric.self_collision,
             continuous_self_collision: false,
             rigid_surface_collision: false,
@@ -1765,7 +2062,6 @@ pub fn advance_drape(
     }
 
     let attachments = build_attachments(artifact, &build, cloth.positions())?;
-    let h = 1.0 / settings.timestep_hz;
     let solver_settings = rapier_cloth_core::SolverSettings {
         iterations: settings.iterations,
         ..Default::default()
@@ -1773,7 +2069,7 @@ pub fn advance_drape(
     let mut solver = rapier_cloth_core::Solver::new();
     let mut source = FormContactSource {
         form,
-        friction: fabric.friction,
+        friction: fabric.effective_friction(),
         activation_margin_m: 0.0005,
     };
 
@@ -1867,18 +2163,28 @@ pub fn advance_drape(
 
     let diagnostics = DrapeDiagnostics {
         cache_key: cache_key.to_string(),
-        fabric,
+        fabric: fabric.clone(),
         solver: settings,
         parameter_classification: "physical-unit inputs: surface_density_gsm, contact_thickness_mm; solver-specific behavioral XPBD parameters: stretch_compliance, warp/weft_stretch_scale, bend_compliance, damping, friction, stitch_compliance. Results are physically constrained simulation, not calibrated physical fabric measurement.".to_string(),
-        material_axis_usage: format!(
-            "direction-scaled XPBD edge stretch using N8 grainline material axes (warp scale {}, weft scale {}); hinge bending isotropic scalar XPBD - directional bending is deferred to N12 material fidelity",
-            fabric.warp_stretch_scale, fabric.weft_stretch_scale
-        ),
+        material_axis_usage: match &build.material_mapping {
+            Some(mapping) => format!(
+                "kernel material model (#32): secant-fitted directional XPBD edge stretch (warp {:.3e}, weft {:.3e}, bias {:.3e} m/N over working strain {:.1}%) with per-hinge directional bending; curve-to-solver mapping error is measured by the swatch harness",
+                mapping.warp_secant_compliance,
+                mapping.weft_secant_compliance,
+                mapping.bias_secant_compliance,
+                mapping.working_strain * 100.0
+            ),
+            None => format!(
+                "legacy direction-scaled XPBD edge stretch using N8 grainline material axes (warp scale {}, weft scale {}); isotropic scalar XPBD bending",
+                fabric.warp_stretch_scale, fabric.weft_stretch_scale
+            ),
+        },
         self_collision_note: if fabric.self_collision {
             "self-collision enabled for this run".to_string()
         } else {
             "self-collision disabled in this first accurate slice; cloth can pass through itself where panels overlap, and this limitation is part of the result contract until N12".to_string()
         },
+        strain_limiting_note: STRAIN_LIMITING_NOTE.to_string(),
         stage_records: stage_records(&settings, step_index, attachments.total_count()),
         initial_penetration: initial_penetration.unwrap_or(DrapePenetrationDiagnostics {
             penetrating_vertex_count: 0,
@@ -1950,6 +2256,7 @@ fn failed_output(
             parameter_classification: String::new(),
             material_axis_usage: String::new(),
             self_collision_note: String::new(),
+            strain_limiting_note: STRAIN_LIMITING_NOTE.to_string(),
             stage_records: Vec::new(),
             initial_penetration: penetration,
             initial_stitch_mismatch: DrapeStitchDiagnostics {

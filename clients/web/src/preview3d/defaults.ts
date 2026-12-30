@@ -35,6 +35,8 @@ export const DEFAULT_CLOTH_OPTIONS: ClothMeshOptions = {
 
 export const DEFAULT_DRAPE_OPTIONS: DrapeOptions = {
   fabric: {
+    materialPreset: null,
+    material: null,
     surfaceDensityGsm: 150.0,
     stretchCompliance: 1.0e-6,
     warpStretchScale: 0.8,

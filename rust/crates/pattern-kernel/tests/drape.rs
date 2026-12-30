@@ -499,36 +499,41 @@ fn negative_invalid_fabric_settings_fail_validation() {
     for (fabric, label) in [
         (
             pattern_kernel::drape::DrapeFabricSettings {
+                material: None,
                 surface_density_gsm: 0.0,
-                ..base.fabric
+                ..base.fabric.clone()
             },
             "zero density",
         ),
         (
             pattern_kernel::drape::DrapeFabricSettings {
+                material: None,
                 surface_density_gsm: f64::NAN,
-                ..base.fabric
+                ..base.fabric.clone()
             },
             "non-finite density",
         ),
         (
             pattern_kernel::drape::DrapeFabricSettings {
+                material: None,
                 surface_density_gsm: 10_000.0,
-                ..base.fabric
+                ..base.fabric.clone()
             },
             "density beyond bound",
         ),
         (
             pattern_kernel::drape::DrapeFabricSettings {
+                material: None,
                 contact_thickness_mm: -1.0,
-                ..base.fabric
+                ..base.fabric.clone()
             },
             "negative contact thickness",
         ),
         (
             pattern_kernel::drape::DrapeFabricSettings {
+                material: None,
                 stretch_compliance: f64::INFINITY,
-                ..base.fabric
+                ..base.fabric.clone()
             },
             "infinite compliance",
         ),
