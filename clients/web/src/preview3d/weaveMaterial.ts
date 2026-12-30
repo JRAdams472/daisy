@@ -63,9 +63,38 @@ vec3 weavePerturbNormal(vec3 normal, vec3 tangentW, vec3 tangentV, vec2 uvMm) {
   float h0 = weaveHeight(uvMm);
   float hx = weaveHeight(uvMm + vec2(e, 0.0));
   float hy = weaveHeight(uvMm + vec2(0.0, e));
-  vec2 grad = vec2(hx - h0, hy - h0) / max(e, 1e-4) * uCrimpStrength * 0.06;
+  vec2 grad = vec2(hx - h0, hy - h0) / max(e, 1e-4) * uCrimpStrength * 0.14;
+  // Anti-aliasing: when the thread frequency approaches the pixel frequency
+  // the unfiltered pattern moirés into swirl artifacts that read as neither
+  // cloth nor weave. Fade the perturbation out as the screen-space footprint
+  // of one thread cell grows past a fraction of a pixel; the weave then
+  // dissolves into flat fabric at distance instead of aliasing, and resolves
+  // into visible thread structure when the view is close enough to support it.
+  vec2 t = uvMm * uThreadsPerMm;
+  float footprint = max(fwidth(t.x), fwidth(t.y));
+  float aa = clamp(1.15 - footprint * 1.15, 0.0, 1.0);
+  grad *= aa;
   vec3 n = normalize(normal - tangentW * grad.x - tangentV * grad.y);
   return n;
+}
+
+// Tone response: interlacing dominance also modulates the diffuse thread
+// color slightly, which is what makes plain/twill/satin read as different
+// cloths at a glance rather than as identical-height noise. Anti-aliased
+// by the same footprint logic so distant fabric stays flat.
+vec3 weaveTint(vec3 baseColor, vec2 uvMm) {
+  vec2 t = uvMm * uThreadsPerMm;
+  float dom = weaveDominance(t, uFamily);
+  vec2 f = fract(t);
+  float warpCrown = sin(3.14159265 * f.x);
+  float weftCrown = sin(3.14159265 * f.y);
+  float thread = mix(weftCrown, warpCrown, dom);
+  float footprint = max(fwidth(t.x), fwidth(t.y));
+  float aa = clamp(1.15 - footprint * 1.15, 0.0, 1.0);
+  // Warp-dominant cells read fractionally lighter (yarn crown catches light)
+  // — the signed modulation is small enough to stay cloth-like.
+  float shade = (thread - 0.5) * 0.34 * aa + (dom - 0.5) * 0.10 * aa;
+  return baseColor * (1.0 + shade);
 }
 `;
 
@@ -206,11 +235,17 @@ ${WEAVE_GLSL}`)
     vec3 dirU = normalize(q0 * st1.y - q1 * st0.y);
     vec3 dirV = normalize(q1 * st0.x - q0 * st1.x);
     normal = weavePerturbNormal(normal, dirU, dirV, aligned);
+    diffuseColor.rgb = weaveTint(diffuseColor.rgb, aligned);
     // Directional sheen: roughness drops when the view aligns with the
     // warp direction — the satin/twill highlight follows the grain.
     vec3 viewDir = normalize(vViewPosition);
     float warpAlign = abs(dot(viewDir, dirV));
-    float sheenDrop = uSheenStrength * warpAlign * 0.45;
+    // Family character: satin's long floats are lustrous, plain matte,
+    // twill in between — the aggregate sheen difference is what distinguishes
+    // these cloths at garment distance where individual threads cannot
+    // resolve, exactly as in real fabric photography.
+    float familySheen = uFamily > 1.5 ? 1.8 : (uFamily > 0.5 ? 1.0 : 0.55);
+    float sheenDrop = uSheenStrength * familySheen * warpAlign * 0.45;
     roughnessFactor = clamp(roughnessFactor - sheenDrop, 0.08, 1.0);
   }
 }`,

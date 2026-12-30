@@ -1,0 +1,17 @@
+{
+  "weaveOn": {
+    "label": "weave-on",
+    "frames": 220,
+    "medianMs": 6.900000095367432,
+    "p95Ms": 7.199999928474426
+  },
+  "weaveOff": {
+    "label": "weave-off",
+    "frames": 220,
+    "medianMs": 6.900000095367432,
+    "p95Ms": 7.200000047683716
+  },
+  "deltaMedianMs": 0,
+  "capturedAt": "2026-12-30T23:08:45.902Z",
+  "note": "headless SwiftShader CPU rasterizer — relative cost evidence, not absolute GPU frame times"
+}

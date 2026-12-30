@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RenderMeshData } from './meshbuild';
-import { colorForPiece } from './meshbuild';
 import type { FabricVisualSettings } from './fabricVisual';
 import { DEFAULT_FABRIC_VISUAL } from './fabricVisual';
 import { createSolidFallbackMaterial, createWeaveMaterial, weaveEligibility } from './weaveMaterial';
@@ -208,9 +207,13 @@ async function createThreeSurface(host: HTMLDivElement): Promise<ThreeSurface> {
           });
       // Solid fallback is the documented degradation path: missing UVs,
       // missing warp direction, disabled weave, or low-capability render.
+      // The fabric color control governs every rendering path — weave and
+      // fallback alike. A fallback that ignores the user's chosen color
+      // would make the control silently inert exactly when the user is
+      // most likely inspecting it.
       material = (eligibility.eligible
         ? createWeaveMaterial(THREE, visual, { warpAxisUv: eligibility.warpAxis })
-        : createSolidFallbackMaterial(THREE, visual, colorForPiece(data.colorKey))) as InstanceType<typeof THREE.Material>;
+        : createSolidFallbackMaterial(THREE, visual)) as InstanceType<typeof THREE.Material>;
       if (options.doubleSided === false) {
         material.side = THREE.FrontSide;
       }

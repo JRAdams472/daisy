@@ -530,8 +530,7 @@ fn assert_uv_provenance(artifact: &pattern_kernel::drape::GarmentDrapeArtifact) 
             .instances
             .iter()
             .find(|other| {
-                other.source_piece_id == instance.source_piece_id
-                    && !other.mirrored_across_centre
+                other.source_piece_id == instance.source_piece_id && !other.mirrored_across_centre
             })
             .expect("mirrored instance must have an unmirrored sibling");
         assert_eq!(

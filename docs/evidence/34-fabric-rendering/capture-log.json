@@ -1,0 +1,35 @@
+{
+  "captures": [
+    "C:\\wip\\Daisy\\docs\\evidence\\34-fabric-rendering\\01-fast-preview-solid-fallback.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\34-fabric-rendering\\02-accurate-plain-weave.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\34-fabric-rendering\\02b-plain-weave-closeup.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\34-fabric-rendering\\03-accurate-twill-weave.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\34-fabric-rendering\\04-accurate-satin-weave.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\34-fabric-rendering\\05-satin-weave-closeup.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\34-fabric-rendering\\06-accurate-weave-disabled-solid.png"
+  ],
+  "states": [
+    {
+      "label": "fast-preview-weave-fallback",
+      "status": "Approximate geometric preview — not a physical fit validation — weave detail needs flat-pattern UVs, so the fast preview renders in solid color",
+      "at": "2026-12-30T23:10:21.937Z"
+    },
+    {
+      "label": "accurate-plain-weave",
+      "status": "Accurate drape complete",
+      "at": "2026-12-30T23:10:37.226Z"
+    },
+    {
+      "label": "accurate-twill-weave-no-redrape",
+      "status": "Accurate drape complete",
+      "at": "2026-12-30T23:10:42.482Z"
+    },
+    {
+      "label": "accurate-weave-disabled-fallback",
+      "status": "Accurate drape complete",
+      "at": "2026-12-30T23:10:45.011Z"
+    }
+  ],
+  "fastPreviewFallbackDeclared": true,
+  "twillSwitchKeepsAccurateResult": true
+}

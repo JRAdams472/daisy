@@ -33,7 +33,7 @@ export interface FabricVisualSettings {
 export const DEFAULT_FABRIC_VISUAL: FabricVisualSettings = {
   weaveEnabled: true,
   family: 'plain',
-  threadsPerMm: 3.0,
+  threadsPerMm: 0.8,
   crimpStrength: 0.55,
   roughness: 0.75,
   sheenStrength: 0.25,
