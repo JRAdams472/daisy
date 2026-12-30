@@ -109,6 +109,7 @@
         },
         "tensile": [
           {
+            "axisDiagnostic": "grain 0.0 deg: warp axis (0.0000, 1.0000, 0) in the rest plane; warp curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 0.0,
             "mappingError": [
@@ -125,9 +126,15 @@
                 "measuredStrain": 0.00084,
                 "stepsToEquilibrium": 96
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003405,
+              "mean": 0.000124,
+              "min": -0.002367
+            }
           },
           {
+            "axisDiagnostic": "grain 45.0 deg: warp axis (0.7071, 0.7071, 0) in the rest plane; bias curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 45.0,
             "mappingError": [
@@ -144,9 +151,15 @@
                 "measuredStrain": 0.00086,
                 "stepsToEquilibrium": 96
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003436,
+              "mean": 0.000132,
+              "min": -0.002355
+            }
           },
           {
+            "axisDiagnostic": "grain 90.0 deg: warp axis (1.0000, 0.0000, 0) in the rest plane; weft curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 90.0,
             "mappingError": [
@@ -163,7 +176,12 @@
                 "measuredStrain": 0.000842,
                 "stepsToEquilibrium": 96
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003407,
+              "mean": 0.000125,
+              "min": -0.002366
+            }
           }
         ]
       },
@@ -279,6 +297,7 @@
         },
         "tensile": [
           {
+            "axisDiagnostic": "grain 0.0 deg: warp axis (0.0000, 1.0000, 0) in the rest plane; warp curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 0.0,
             "mappingError": [
@@ -295,9 +314,15 @@
                 "measuredStrain": 0.00084,
                 "stepsToEquilibrium": 97
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003404,
+              "mean": 0.000124,
+              "min": -0.002367
+            }
           },
           {
+            "axisDiagnostic": "grain 45.0 deg: warp axis (0.7071, 0.7071, 0) in the rest plane; bias curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 45.0,
             "mappingError": [
@@ -314,9 +339,15 @@
                 "measuredStrain": 0.000863,
                 "stepsToEquilibrium": 97
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003441,
+              "mean": 0.000133,
+              "min": -0.002352
+            }
           },
           {
+            "axisDiagnostic": "grain 90.0 deg: warp axis (1.0000, 0.0000, 0) in the rest plane; weft curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 90.0,
             "mappingError": [
@@ -333,7 +364,12 @@
                 "measuredStrain": 0.000841,
                 "stepsToEquilibrium": 97
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003405,
+              "mean": 0.000125,
+              "min": -0.002366
+            }
           }
         ]
       },
@@ -449,6 +485,7 @@
         },
         "tensile": [
           {
+            "axisDiagnostic": "grain 0.0 deg: warp axis (0.0000, 1.0000, 0) in the rest plane; warp curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 0.0,
             "mappingError": [
@@ -465,9 +502,15 @@
                 "measuredStrain": 0.000843,
                 "stepsToEquilibrium": 96
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003408,
+              "mean": 0.000126,
+              "min": -0.002363
+            }
           },
           {
+            "axisDiagnostic": "grain 45.0 deg: warp axis (0.7071, 0.7071, 0) in the rest plane; bias curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 45.0,
             "mappingError": [
@@ -484,9 +527,15 @@
                 "measuredStrain": 0.000873,
                 "stepsToEquilibrium": 96
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003454,
+              "mean": 0.000137,
+              "min": -0.002344
+            }
           },
           {
+            "axisDiagnostic": "grain 90.0 deg: warp axis (1.0000, 0.0000, 0) in the rest plane; weft curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 90.0,
             "mappingError": [
@@ -503,7 +552,12 @@
                 "measuredStrain": 0.000845,
                 "stepsToEquilibrium": 96
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.00341,
+              "mean": 0.000126,
+              "min": -0.002363
+            }
           }
         ]
       },
@@ -631,6 +685,7 @@
         },
         "tensile": [
           {
+            "axisDiagnostic": "grain 0.0 deg: warp axis (0.0000, 1.0000, 0) in the rest plane; warp curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 0.0,
             "mappingError": [
@@ -647,9 +702,15 @@
                 "measuredStrain": 0.000851,
                 "stepsToEquilibrium": 110
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003292,
+              "mean": 0.000138,
+              "min": -0.002195
+            }
           },
           {
+            "axisDiagnostic": "grain 45.0 deg: warp axis (0.7071, 0.7071, 0) in the rest plane; bias curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 45.0,
             "mappingError": [
@@ -666,9 +727,15 @@
                 "measuredStrain": 0.001191,
                 "stepsToEquilibrium": 111
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003799,
+              "mean": 0.000266,
+              "min": -0.001965
+            }
           },
           {
+            "axisDiagnostic": "grain 90.0 deg: warp axis (1.0000, 0.0000, 0) in the rest plane; weft curve governs directional compliance scaling",
             "converged": true,
             "grainAngleDeg": 90.0,
             "mappingError": [
@@ -685,7 +752,12 @@
                 "measuredStrain": 0.001096,
                 "stepsToEquilibrium": 111
               }
-            ]
+            ],
+            "strainDistribution": {
+              "max": 0.003655,
+              "mean": 0.000231,
+              "min": -0.002025
+            }
           }
         ]
       },

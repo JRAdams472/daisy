@@ -289,13 +289,34 @@ pub struct TensileResponsePoint {
 #[ts(export)]
 pub struct TensileSwatchResult {
     pub grain_angle_deg: f64,
+    /// Explicit material-axis diagnostic for this fixture: the warp axis
+    /// direction in the rest plane as rotated by the grain angle, and which
+    /// force-elongation curve governs directional scaling. Recorded so the
+    /// golden fixtures document axis use rather than implying it.
+    pub axis_diagnostic: String,
     pub points: Vec<TensileResponsePoint>,
     /// For each measured force level: the strain the input curve predicts at
     /// the mean distributed load, and the absolute error of the solver's
     /// measured strain against it. This is the curve-to-solver mapping error
     /// the issue contract requires reporting across the working range.
     pub mapping_error: Vec<MappingErrorPoint>,
+    /// Spatial strain distribution across every mesh edge at equilibrium
+    /// under the highest applied gravity scale: minimum, mean, and maximum
+    /// engineering strain. In a hanging strip the tension decreases linearly
+    /// towards the free end, so the distribution should span roughly from
+    /// near-zero at the free end to twice the mean at the pinned edge.
+    pub strain_distribution: StrainDistribution,
     pub converged: bool,
+}
+
+/// Spatial strain distribution summary across all mesh edges at equilibrium.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StrainDistribution {
+    pub min: f64,
+    pub mean: f64,
+    pub max: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -339,6 +360,8 @@ pub fn run_tensile_swatch(
     let mut points = Vec::new();
     let mut mapping_error = Vec::new();
     let mut all_converged = true;
+    let mut distribution_at_max_load = None;
+    let mut max_scale = 0.0_f64;
     for &scale in gravity_scales {
         let (mut cloth, strip) = build_cloth(spec, material, settings.timestep_hz)?;
         // Pin the top row (the row at maximum Y).
@@ -384,13 +407,90 @@ pub fn run_tensile_swatch(
             measured_strain: strain,
             absolute_error: (strain - curve_strain_at_mean).abs(),
         });
+        if scale >= max_scale {
+            max_scale = scale;
+            distribution_at_max_load = Some(edge_strain_distribution(&cloth, &strip));
+        }
     }
+    let angle = spec.grain_angle_deg.to_radians();
+    let axis_diagnostic = format!(
+        "grain {:.1} deg: warp axis ({:.4}, {:.4}, 0) in the rest plane; {} curve governs directional compliance scaling",
+        spec.grain_angle_deg,
+        angle.sin(),
+        angle.cos(),
+        match spec.grain_angle_deg.round() as i64 {
+            0 => "warp",
+            90 => "weft",
+            45 => "bias",
+            _ => "warp",
+        }
+    );
     Ok(TensileSwatchResult {
         grain_angle_deg: spec.grain_angle_deg,
+        axis_diagnostic,
         points,
         mapping_error,
+        strain_distribution: distribution_at_max_load.unwrap_or(StrainDistribution {
+            min: 0.0,
+            mean: 0.0,
+            max: 0.0,
+        }),
         converged: all_converged,
     })
+}
+
+/// Engineering strain of every unique triangle edge of the strip at the
+/// cloth's current positions, summarised as min/mean/max.
+fn edge_strain_distribution(
+    cloth: &rapier_cloth_core::Cloth,
+    strip: &StripMesh,
+) -> StrainDistribution {
+    let mut edges: Vec<(u32, u32)> = Vec::new();
+    for triangle in &strip.triangles {
+        for pair in [
+            (triangle[0], triangle[1]),
+            (triangle[1], triangle[2]),
+            (triangle[2], triangle[0]),
+        ] {
+            let key = if pair.0 < pair.1 {
+                (pair.0, pair.1)
+            } else {
+                (pair.1, pair.0)
+            };
+            edges.push(key);
+        }
+    }
+    edges.sort_unstable();
+    edges.dedup();
+    let positions = cloth.positions();
+    let mut min = f64::INFINITY;
+    let mut max = f64::NEG_INFINITY;
+    let mut sum = 0.0;
+    let mut count = 0usize;
+    for (a, b) in edges {
+        let rest = strip.positions[a as usize].distance(strip.positions[b as usize]);
+        if rest <= 0.0 {
+            continue;
+        }
+        let current = positions[a as usize].distance(positions[b as usize]);
+        let strain = (current - rest) / rest;
+        min = min.min(strain);
+        max = max.max(strain);
+        sum += strain;
+        count += 1;
+    }
+    if count == 0 {
+        return StrainDistribution {
+            min: 0.0,
+            mean: 0.0,
+            max: 0.0,
+        };
+    }
+    StrainDistribution {
+        min,
+        mean: sum / count as f64,
+        max,
+    }
 }
 
 /// Piecewise-linear inverse of a force-elongation curve: the strain at which

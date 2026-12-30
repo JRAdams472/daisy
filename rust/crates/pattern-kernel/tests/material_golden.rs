@@ -85,6 +85,12 @@ fn metrics_json(metrics: &PresetMetrics) -> Value {
         "tensile": metrics.tensile.iter().map(|(angle, result)| {
             json!({
                 "grainAngleDeg": angle,
+                "axisDiagnostic": result.axis_diagnostic,
+                "strainDistribution": {
+                    "min": quantize(result.strain_distribution.min),
+                    "mean": quantize(result.strain_distribution.mean),
+                    "max": quantize(result.strain_distribution.max),
+                },
                 "converged": result.converged,
                 "points": result.points.iter().map(|p| json!({
                     "forcePerWidthNPerM": quantize(p.force_per_width_n_per_m),
@@ -210,6 +216,21 @@ fn material_swatch_golden() {
                 );
             }
         }
+        for (et, at) in expected["metrics"]["tensile"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(actual["metrics"]["tensile"].as_array().unwrap())
+        {
+            let delta = (et["strainDistribution"]["mean"].as_f64().unwrap()
+                - at["strainDistribution"]["mean"].as_f64().unwrap())
+            .abs();
+            assert!(
+                delta <= tolerance_strain,
+                "{} strain distribution mean drifted by {delta} (tolerance {tolerance_strain})",
+                actual["name"]
+            );
+        }
         for (eb, ab) in expected["metrics"]["bending"]
             .as_array()
             .unwrap()
@@ -263,6 +284,17 @@ fn golden_includes_required_content() {
         for direction in tensile {
             assert!(direction["points"].as_array().unwrap()[0]["measuredStrain"].is_f64());
             assert!(direction["mappingError"].as_array().unwrap()[0]["absoluteError"].is_f64());
+            assert!(
+                direction["axisDiagnostic"].as_str().unwrap_or("").len() > 10,
+                "axis diagnostic recorded per direction"
+            );
+            let distribution = &direction["strainDistribution"];
+            assert!(
+                distribution["min"].is_f64()
+                    && distribution["mean"].is_f64()
+                    && distribution["max"].is_f64(),
+                "spatial strain distribution recorded per direction"
+            );
         }
     }
 }

@@ -28,7 +28,11 @@ force-elongation curves per direction, bending numbers, damping, friction,
 density, thickness), provenance documentation, tensile response at three
 grain angles with per-force-level curve-to-solver mapping error, cantilever
 bending deflection at two grain angles, and settling behavior, plus the
-solver-approximation disclosures.
+solver-approximation disclosures. Each tensile fixture also records an
+explicit axis diagnostic (rest-plane warp axis direction and the governing
+curve) and the spatial strain distribution across every mesh edge at
+equilibrium under the highest applied load (min/mean/max), satisfying the
+golden-fixture axis-diagnostic and strain-distribution requirements.
 
 Headline measurements at the golden fixture conditions (150 x 75 mm strip,
 15 mm spacing, 150 iterations, gravity scale 4):
