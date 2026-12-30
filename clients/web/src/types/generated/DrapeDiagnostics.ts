@@ -14,4 +14,10 @@ export type DrapeDiagnostics = { cacheKey: string, fabric: DrapeFabricSettings, 
  * only; hinge/bend stiffness and triangle scaling are per-element
  * scalar, so bending is isotropic in this first accurate slice.
  */
-materialAxisUsage: string, selfCollisionNote: string, stageRecords: Array<DrapeStageRecord>, initialPenetration: DrapePenetrationDiagnostics, initialStitchMismatch: DrapeStitchDiagnostics, finalPenetration: DrapePenetrationDiagnostics | null, finalStitchSeparation: DrapeStitchDiagnostics | null, finalStrain: DrapeStrainDiagnostics | null, vertexCount: number, triangleCount: number, stitchConstraintCount: number, closureConstraintCount: number, closureMode: DrapeClosureMode, closureAlignmentMeanMm: number, closureAlignmentMaxMm: number, simulatedSeconds: number, finalMaxVelocityMmPerS: number, incompleteReason: string | null, failureReason: string | null, };
+materialAxisUsage: string, selfCollisionNote: string, stageRecords: Array<DrapeStageRecord>, initialPenetration: DrapePenetrationDiagnostics, initialStitchMismatch: DrapeStitchDiagnostics, finalPenetration: DrapePenetrationDiagnostics | null, finalStitchSeparation: DrapeStitchDiagnostics | null, finalStrain: DrapeStrainDiagnostics | null, vertexCount: number, triangleCount: number, stitchConstraintCount: number, closureConstraintCount: number, 
+/**
+ * Centre-edge vertices merged into shared solver particles across
+ * mirrored instances (#58); zero unless the closure mode is MirrorCentre
+ * and mirror pairs with centre edges are present.
+ */
+mergedCentreVertexCount: number, closureMode: DrapeClosureMode, closureAlignmentMeanMm: number, closureAlignmentMaxMm: number, simulatedSeconds: number, finalMaxVelocityMmPerS: number, incompleteReason: string | null, failureReason: string | null, };
