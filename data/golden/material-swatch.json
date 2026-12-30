@@ -1,0 +1,718 @@
+{
+  "fixtureVersion": 1,
+  "gravityScales": [
+    4.0
+  ],
+  "issue": 32,
+  "presets": [
+    {
+      "material": {
+        "bending": {
+          "warpBendingNumber": 0.025,
+          "weftBendingNumber": 0.04
+        },
+        "bias": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 40.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 120.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 500.0,
+              "strain": 0.05
+            },
+            {
+              "forcePerWidthNPerM": 1600.0,
+              "strain": 0.1
+            }
+          ]
+        },
+        "damping": 30.0,
+        "friction": 0.5,
+        "stitchCompliance": 0.0,
+        "surfaceDensityGsm": 110.0,
+        "thicknessMm": 0.5,
+        "warp": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 150.0,
+              "strain": 0.005
+            },
+            {
+              "forcePerWidthNPerM": 500.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 1400.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 3200.0,
+              "strain": 0.05
+            }
+          ]
+        },
+        "weft": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 90.0,
+              "strain": 0.005
+            },
+            {
+              "forcePerWidthNPerM": 320.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 950.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 2400.0,
+              "strain": 0.05
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "bending": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "tipDeflectionMm": 5.318369
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "tipDeflectionMm": 8.126025
+          }
+        ],
+        "settling": {
+          "converged": true,
+          "simulatedSeconds": 2.675,
+          "stepsToEquilibrium": 321
+        },
+        "tensile": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.00083,
+                "curveStrain": 0.000011,
+                "forcePerWidthNPerM": 0.64746,
+                "measuredStrain": 0.00084
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 0.64746,
+                "measuredStrain": 0.00084,
+                "stepsToEquilibrium": 96
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 45.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000779,
+                "curveStrain": 0.000081,
+                "forcePerWidthNPerM": 0.64746,
+                "measuredStrain": 0.00086
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 0.64746,
+                "measuredStrain": 0.00086,
+                "stepsToEquilibrium": 96
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000824,
+                "curveStrain": 0.000018,
+                "forcePerWidthNPerM": 0.64746,
+                "measuredStrain": 0.000842
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 0.64746,
+                "measuredStrain": 0.000842,
+                "stepsToEquilibrium": 96
+              }
+            ]
+          }
+        ]
+      },
+      "name": "crispWoven",
+      "provenance": {
+        "direction": "warp stiffer than weft; bias softest",
+        "forceRangeNPerM": "0..=5000 N/m instrument class; curves representative within 0..=20% strain",
+        "protocol": "strip tensile, woven shirting class",
+        "sourceClass": "Representative values in the tradition of published textile-test-instrument response classes (KES/FAST-style strip tensile and pure-bending measurement); synthetic calibration, not a reproduction or certification of any commercial fabric"
+      }
+    },
+    {
+      "material": {
+        "bending": {
+          "warpBendingNumber": 0.08,
+          "weftBendingNumber": 0.12
+        },
+        "bias": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 30.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 90.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 400.0,
+              "strain": 0.05
+            },
+            {
+              "forcePerWidthNPerM": 1400.0,
+              "strain": 0.1
+            }
+          ]
+        },
+        "damping": 30.0,
+        "friction": 0.4,
+        "stitchCompliance": 0.0,
+        "surfaceDensityGsm": 100.0,
+        "thicknessMm": 0.4,
+        "warp": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 130.0,
+              "strain": 0.005
+            },
+            {
+              "forcePerWidthNPerM": 460.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 1300.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 3000.0,
+              "strain": 0.05
+            }
+          ]
+        },
+        "weft": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 100.0,
+              "strain": 0.005
+            },
+            {
+              "forcePerWidthNPerM": 350.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 1000.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 2500.0,
+              "strain": 0.05
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "bending": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "tipDeflectionMm": 16.193492
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "tipDeflectionMm": 22.42294
+          }
+        ],
+        "settling": {
+          "converged": true,
+          "simulatedSeconds": 2.708333,
+          "stepsToEquilibrium": 325
+        },
+        "tensile": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000829,
+                "curveStrain": 0.000011,
+                "forcePerWidthNPerM": 0.5886,
+                "measuredStrain": 0.00084
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 0.5886,
+                "measuredStrain": 0.00084,
+                "stepsToEquilibrium": 97
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 45.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000765,
+                "curveStrain": 0.000098,
+                "forcePerWidthNPerM": 0.5886,
+                "measuredStrain": 0.000863
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 0.5886,
+                "measuredStrain": 0.000863,
+                "stepsToEquilibrium": 97
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000826,
+                "curveStrain": 0.000015,
+                "forcePerWidthNPerM": 0.5886,
+                "measuredStrain": 0.000841
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 0.5886,
+                "measuredStrain": 0.000841,
+                "stepsToEquilibrium": 97
+              }
+            ]
+          }
+        ]
+      },
+      "name": "fluidWoven",
+      "provenance": {
+        "direction": "warp stiffer than weft; bias softest",
+        "forceRangeNPerM": "0..=5000 N/m instrument class; curves representative within 0..=20% strain",
+        "protocol": "strip tensile, woven charmeuse class",
+        "sourceClass": "Representative values in the tradition of published textile-test-instrument response classes (KES/FAST-style strip tensile and pure-bending measurement); synthetic calibration, not a reproduction or certification of any commercial fabric"
+      }
+    },
+    {
+      "material": {
+        "bending": {
+          "warpBendingNumber": 0.008,
+          "weftBendingNumber": 0.012
+        },
+        "bias": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 90.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 260.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 1000.0,
+              "strain": 0.05
+            },
+            {
+              "forcePerWidthNPerM": 3000.0,
+              "strain": 0.1
+            }
+          ]
+        },
+        "damping": 30.0,
+        "friction": 0.7,
+        "stitchCompliance": 0.0,
+        "surfaceDensityGsm": 350.0,
+        "thicknessMm": 1.2,
+        "warp": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 300.0,
+              "strain": 0.005
+            },
+            {
+              "forcePerWidthNPerM": 900.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 2400.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 4800.0,
+              "strain": 0.05
+            }
+          ]
+        },
+        "weft": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 220.0,
+              "strain": 0.005
+            },
+            {
+              "forcePerWidthNPerM": 700.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 1900.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 4200.0,
+              "strain": 0.05
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "bending": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "tipDeflectionMm": 1.685627
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "tipDeflectionMm": 2.441879
+          }
+        ],
+        "settling": {
+          "converged": true,
+          "simulatedSeconds": 2.658333,
+          "stepsToEquilibrium": 319
+        },
+        "tensile": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000826,
+                "curveStrain": 0.000017,
+                "forcePerWidthNPerM": 2.0601,
+                "measuredStrain": 0.000843
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 2.0601,
+                "measuredStrain": 0.000843,
+                "stepsToEquilibrium": 96
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 45.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000759,
+                "curveStrain": 0.000114,
+                "forcePerWidthNPerM": 2.0601,
+                "measuredStrain": 0.000873
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 2.0601,
+                "measuredStrain": 0.000873,
+                "stepsToEquilibrium": 96
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000821,
+                "curveStrain": 0.000023,
+                "forcePerWidthNPerM": 2.0601,
+                "measuredStrain": 0.000845
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 2.0601,
+                "measuredStrain": 0.000845,
+                "stepsToEquilibrium": 96
+              }
+            ]
+          }
+        ]
+      },
+      "name": "heavyWoven",
+      "provenance": {
+        "direction": "warp stiffer than weft; bias softest",
+        "forceRangeNPerM": "0..=5000 N/m instrument class; curves representative within 0..=20% strain",
+        "protocol": "strip tensile, heavy woven class",
+        "sourceClass": "Representative values in the tradition of published textile-test-instrument response classes (KES/FAST-style strip tensile and pure-bending measurement); synthetic calibration, not a reproduction or certification of any commercial fabric"
+      }
+    },
+    {
+      "material": {
+        "bending": {
+          "warpBendingNumber": 0.2,
+          "weftBendingNumber": 0.3
+        },
+        "bias": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 12.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 45.0,
+              "strain": 0.05
+            },
+            {
+              "forcePerWidthNPerM": 170.0,
+              "strain": 0.1
+            },
+            {
+              "forcePerWidthNPerM": 700.0,
+              "strain": 0.2
+            },
+            {
+              "forcePerWidthNPerM": 2200.0,
+              "strain": 0.3
+            }
+          ]
+        },
+        "damping": 35.0,
+        "friction": 0.6,
+        "stitchCompliance": 0.0,
+        "surfaceDensityGsm": 180.0,
+        "thicknessMm": 0.8,
+        "warp": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 25.0,
+              "strain": 0.01
+            },
+            {
+              "forcePerWidthNPerM": 80.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 350.0,
+              "strain": 0.05
+            },
+            {
+              "forcePerWidthNPerM": 1100.0,
+              "strain": 0.1
+            },
+            {
+              "forcePerWidthNPerM": 3200.0,
+              "strain": 0.2
+            }
+          ]
+        },
+        "weft": {
+          "points": [
+            {
+              "forcePerWidthNPerM": 0.0,
+              "strain": 0.0
+            },
+            {
+              "forcePerWidthNPerM": 15.0,
+              "strain": 0.02
+            },
+            {
+              "forcePerWidthNPerM": 60.0,
+              "strain": 0.05
+            },
+            {
+              "forcePerWidthNPerM": 220.0,
+              "strain": 0.1
+            },
+            {
+              "forcePerWidthNPerM": 900.0,
+              "strain": 0.2
+            },
+            {
+              "forcePerWidthNPerM": 2600.0,
+              "strain": 0.3
+            }
+          ]
+        }
+      },
+      "metrics": {
+        "bending": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "tipDeflectionMm": 32.102104
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "tipDeflectionMm": 39.860532
+          }
+        ],
+        "settling": {
+          "converged": true,
+          "simulatedSeconds": 3.208333,
+          "stepsToEquilibrium": 385
+        },
+        "tensile": [
+          {
+            "converged": true,
+            "grainAngleDeg": 0.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000639,
+                "curveStrain": 0.000212,
+                "forcePerWidthNPerM": 1.05948,
+                "measuredStrain": 0.000851
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 1.05948,
+                "measuredStrain": 0.000851,
+                "stepsToEquilibrium": 110
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 45.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.000308,
+                "curveStrain": 0.000883,
+                "forcePerWidthNPerM": 1.05948,
+                "measuredStrain": 0.001191
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 1.05948,
+                "measuredStrain": 0.001191,
+                "stepsToEquilibrium": 111
+              }
+            ]
+          },
+          {
+            "converged": true,
+            "grainAngleDeg": 90.0,
+            "mappingError": [
+              {
+                "absoluteError": 0.00039,
+                "curveStrain": 0.000706,
+                "forcePerWidthNPerM": 1.05948,
+                "measuredStrain": 0.001096
+              }
+            ],
+            "points": [
+              {
+                "forcePerWidthNPerM": 1.05948,
+                "measuredStrain": 0.001096,
+                "stepsToEquilibrium": 111
+              }
+            ]
+          }
+        ]
+      },
+      "name": "stretchKnit",
+      "provenance": {
+        "direction": "weft and bias softer than warp",
+        "forceRangeNPerM": "0..=5000 N/m instrument class; curves representative within 0..=20% strain",
+        "protocol": "strip tensile, single jersey class",
+        "sourceClass": "Representative values in the tradition of published textile-test-instrument response classes (KES/FAST-style strip tensile and pure-bending measurement); synthetic calibration, not a reproduction or certification of any commercial fabric"
+      }
+    }
+  ],
+  "regeneration": "DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden",
+  "solverApproximations": {
+    "bendingNormalization": "dimensionless bending numbers normalized by hinge inverse-mass gradient statistics; bending calibration is resolution-sensitive and evidence is measured at the fixture spacing",
+    "iterations": 150,
+    "shearRepresentation": "bias/shear is approximated through directional constraint interpolation; the mesh has no separate shear element",
+    "strainLimiting": "rejected for the selected solver; see diagnostics strain_limiting_note",
+    "stretchMapping": "multi-point force-elongation curves are secant-fitted to linear XPBD compliance over the documented working strain range (0..5%); mapping error is reported per force level",
+    "timestepHz": 120.0
+  },
+  "spec": {
+    "lengthMm": 150.0,
+    "spacingMm": 15.0,
+    "widthMm": 75.0
+  },
+  "syntheticMeasurementsOnly": true,
+  "toleranceDeflectionMm": 4.0,
+  "toleranceStrain": 0.002
+}

@@ -64,3 +64,17 @@ approval. The size-12 fixture is unchanged: in that profile the per-sample
 test never flipped, so the corrected aggregate sign decision reproduces the
 original positions. Regression coverage in
 `rust/crates/pattern-kernel/tests/flat_collar_corner.rs`.
+
+## material-swatch.json
+
+Material fidelity golden (#32): deterministic swatch metrics for the four
+preset families (crispWoven, fluidWoven, heavyWoven, stretchKnit) — full
+material settings, provenance documentation, tensile response at three
+grain angles with per-force-level curve-to-solver mapping error, cantilever
+bending deflection at two grain angles, settling behavior, and solver
+approximation disclosures. Regenerate deliberately with:
+
+    DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden
+
+Material settings compare exactly; solver metrics compare within documented
+tolerances stored in the fixture. Synthetic measurement only.

@@ -337,6 +337,74 @@ pub fn perform_drape_work(request: DrapeWorkRequest) -> KernelResult<DrapeWorkRe
     })
 }
 
+/// Swatch harness request: one material (or preset name) plus the strip
+/// specification and gravity levels. Used for native/wasm32 parity evidence
+/// and for material calibration review (#32).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SwatchWorkRequest {
+    pub material: Option<crate::material::FabricMaterial>,
+    pub material_preset: Option<String>,
+    pub spec: crate::swatch::SwatchSpec,
+    pub gravity_scales: Vec<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SwatchWorkResponse {
+    pub tensile: crate::swatch::TensileSwatchResult,
+    pub bending: crate::swatch::BendingSwatchResult,
+    pub settling: crate::swatch::SettlingSwatchResult,
+}
+
+pub fn perform_swatch_work(request: SwatchWorkRequest) -> KernelResult<SwatchWorkResponse> {
+    let material = if let Some(material) = &request.material {
+        material.clone()
+    } else if let Some(name) = &request.material_preset {
+        crate::material::preset_by_name(name).ok_or_else(|| {
+            crate::error::KernelError::validation(format!(
+                "Unknown fabric material preset \"{name}\""
+            ))
+        })?
+    } else {
+        return Err(crate::error::KernelError::validation(
+            "Swatch work requires a material or a material preset name",
+        ));
+    };
+    material.validate()?;
+    let settings = crate::swatch::SwatchRunSettings::default();
+    let tensile = crate::swatch::run_tensile_swatch(
+        &material,
+        &request.spec,
+        &request.gravity_scales,
+        &settings,
+    )?;
+    let bending = crate::swatch::run_bending_swatch(&material, &request.spec, &settings)?;
+    let settling = crate::swatch::run_settling_swatch(&material, &request.spec, &settings)?;
+    Ok(SwatchWorkResponse {
+        tensile,
+        bending,
+        settling,
+    })
+}
+
+pub fn perform_swatch_work_json(request_json: &str) -> Result<String, String> {
+    if request_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
+        return Err(format!(
+            "swatch work request is too large ({} bytes; maximum {} bytes)",
+            request_json.len(),
+            MAX_KERNEL_WORK_JSON_BYTES
+        ));
+    }
+    let request = serde_json::from_str::<SwatchWorkRequest>(request_json)
+        .map_err(|error| format!("invalid swatch work request: {error}"))?;
+    let response = perform_swatch_work(request).map_err(|error| error.to_string())?;
+    serde_json::to_string(&response)
+        .map_err(|error| format!("failed to serialize swatch work response: {error}"))
+}
+
 pub fn perform_drape_work_json(request_json: &str) -> Result<String, String> {
     if request_json.len() > MAX_KERNEL_WORK_JSON_BYTES {
         return Err(format!(
@@ -379,6 +447,12 @@ pub mod wasm {
     #[wasm_bindgen(js_name = performClothWork)]
     pub fn perform_cloth_work_wasm(request_json: &str) -> Result<String, JsValue> {
         crate::api::perform_cloth_work_json(request_json).map_err(|error| JsValue::from_str(&error))
+    }
+
+    #[wasm_bindgen(js_name = performSwatchWork)]
+    pub fn perform_swatch_work_wasm(request_json: &str) -> Result<String, JsValue> {
+        crate::api::perform_swatch_work_json(request_json)
+            .map_err(|error| JsValue::from_str(&error))
     }
 
     #[wasm_bindgen(js_name = performDrapeWork)]
