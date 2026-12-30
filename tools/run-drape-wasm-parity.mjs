@@ -3,7 +3,7 @@
  * JSON, performs the same batched work through performDrapeWork, and writes
  * the wasm response JSON for comparison. */
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,9 +19,16 @@ const wasmBytes = readFileSync(path.join(root, 'clients/web/src/kernel-wasm/patt
 await initModule({ module_or_path: wasmBytes });
 
 const results = [];
-for (const garment of ['bodice', 'skirt']) {
-  for (const profile of ['size12', 'large24']) {
-    const stem = `${garment}-${profile}`;
+const stems = ['bodice-size12', 'bodice-large24', 'skirt-size12', 'skirt-large24'];
+// #33: the self-collision parity stem is included when its native evidence
+// exists (emitted by the nightly-tier self-collision fixture test).
+if (existsSync(path.join(artifactDir, 'skirt-sc50-size12-request.json'))) {
+  // First: the #33 evidence is the long pole; legacy stems follow as
+  // regression confirmation.
+  stems.unshift('skirt-sc50-size12');
+}
+for (const stem of stems) {
+  {
     const requestPath = path.join(artifactDir, `${stem}-request.json`);
     const request = JSON.parse(readFileSync(requestPath, 'utf8'));
     const start = Date.now();

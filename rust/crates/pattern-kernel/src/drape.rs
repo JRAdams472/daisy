@@ -260,7 +260,32 @@ pub struct DrapeSolverSettings {
     /// Zero releases every attachment; closure constraints, not pins, are the
     /// default means of keeping canonical garments dressed.
     pub persistent_pins_per_instance: usize,
+    /// Multiplier on the upstream default collision work budgets (candidate
+    /// pairs, retained contacts, continuous-collision checks), applied when
+    /// self-collision is enabled (#33). Candidate work scales quadratically
+    /// with mesh density in the worst case: the upstream default budget
+    /// binds for fine canonical meshes (measured: 8900-triangle skirt
+    /// exceeds 2M candidate pairs during the settle transition). Values
+    /// above 1 raise worst-case time and memory linearly; values below 1
+    /// tighten budgets for cost control at the price of earlier honest
+    /// failure. Participates in cache identity through solver settings.
+    ///
+    /// Defaults to 1.0 when deserializing requests written before the
+    /// control existed, so stored requests remain replayable.
+    #[serde(default = "default_collision_work_scale")]
+    pub collision_work_scale: f64,
 }
+
+fn default_collision_work_scale() -> f64 {
+    1.0
+}
+
+/// Pending quasi-static repair blend state: the activation step at which the
+/// blend began plus one (vertex, from, to) row per displaced particle.
+type SelfCollisionBlend = (
+    usize,
+    Vec<(u32, rapier_cloth_core::Vec3, rapier_cloth_core::Vec3)>,
+);
 
 impl Default for DrapeSolverSettings {
     fn default() -> Self {
@@ -288,6 +313,7 @@ impl Default for DrapeSolverSettings {
             attachment_compliance: 1.0e-4,
             closure_mode: DrapeClosureMode::MirrorCentre,
             persistent_pins_per_instance: 0,
+            collision_work_scale: 1.0,
         }
     }
 }
@@ -345,6 +371,13 @@ impl DrapeSolverSettings {
         if !(0..=8).contains(&self.persistent_pins_per_instance) {
             return Err(KernelError::validation(
                 "Drape persistent pins require 0..=8 per instance",
+            ));
+        }
+        if !self.collision_work_scale.is_finite()
+            || !(0.25..=20.0).contains(&self.collision_work_scale)
+        {
+            return Err(KernelError::validation(
+                "Drape collision work scale requires a finite value in 0.25..=20",
             ));
         }
         if !(4..=2000).contains(&self.equilibrium_window_steps) {
@@ -1302,6 +1335,17 @@ const SELF_COLLISION_SETTLE_DELAY_STEPS: usize = 60;
 fn self_collision_repair_step_m(fabric: &DrapeFabricSettings) -> f64 {
     (fabric.effective_contact_thickness_mm() * 0.5).max(0.5) * 0.001
 }
+
+/// Upstream default collision budgets scaled by the solver quality control.
+fn scaled_collision_limits(scale: f64) -> rapier_cloth_core::CollisionLimits {
+    let defaults = rapier_cloth_core::CollisionLimits::default();
+    let scaled = |value: usize| ((value as f64) * scale).round().max(1.0) as usize;
+    rapier_cloth_core::CollisionLimits {
+        candidate_pairs: scaled(defaults.candidate_pairs),
+        retained_contacts: scaled(defaults.retained_contacts),
+        ccd_checks: scaled(defaults.ccd_checks),
+    }
+}
 /// Initial placement interpenetration beyond this depth is treated as an
 /// unrecoverable dressing failure rather than silently exploding.
 const MAX_INITIAL_PENETRATION_MM: f64 = 100.0;
@@ -1969,6 +2013,11 @@ pub fn advance_drape(
     cloth
         .set_contact_settings(Some(rapier_cloth_core::ClothContactSettings {
             thickness: fabric.effective_contact_thickness_mm() * MM_TO_M,
+            // Cloth-cloth Coulomb friction uses the same fabric input as
+            // cloth-form friction (#33): one physical fabric property.
+            static_friction: fabric.effective_friction(),
+            kinetic_friction: (fabric.effective_friction() * 0.85).max(0.0),
+            limits: scaled_collision_limits(settings.collision_work_scale),
             self_collision: false,
             continuous_self_collision: false,
             rigid_surface_collision: false,
@@ -2171,11 +2220,8 @@ pub fn advance_drape(
     let mut self_collision_active = false;
     let mut self_collision_activation_step: Option<usize> = None;
     // Pending quasi-static repair blend: (start step, vertex/from/to rows).
-    let mut self_collision_blend: Option<(
-        usize,
-        Vec<(u32, rapier_cloth_core::Vec3, rapier_cloth_core::Vec3)>,
-    )> = None;
-    let mut self_collision_report = fabric.self_collision.then(|| DrapeSelfCollisionReport {
+    let mut self_collision_blend: Option<SelfCollisionBlend> = None;
+    let mut self_collision_report = fabric.self_collision.then_some(DrapeSelfCollisionReport {
         activated: false,
         activation_step: None,
         initial_crossing_pairs: 0,

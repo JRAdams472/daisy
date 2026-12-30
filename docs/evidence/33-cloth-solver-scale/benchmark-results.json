@@ -1,0 +1,38 @@
+{
+  "hardware": {
+    "cpu": "13th Gen Intel Core i9-13900HX (32 logical processors)",
+    "os": "Windows 11, MSYS2/mingw shell, x86_64-pc-windows-msvc",
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+    "profile": "release",
+    "captured": "2026-12-30",
+    "note": "absolute wall times are hardware-dependent; ratios are the durable evidence"
+  },
+  "garmentMatrix": [
+    {"case":"skirt-50mm-base","triangles":626,"status":"Equilibrium","steps":891,"wallSeconds":3.8,"checksum":-96146.70210852839},
+    {"case":"skirt-50mm-sc","triangles":626,"status":"Equilibrium","steps":889,"wallSeconds":5.9,"checksum":-95295.86222935368,"finalCrossingPairs":0,"scCostRatio":1.56,"note":"checksum reproduces bit-identically across independent runs"},
+    {"case":"skirt-25mm-base","triangles":2294,"status":"Equilibrium","steps":1403,"wallSeconds":22.1,"checksum":-337541.2023336337},
+    {"case":"skirt-25mm-sc","triangles":2294,"status":"Equilibrium","steps":928,"wallSeconds":28.0,"checksum":-328789.78062283114,"finalCrossingPairs":0,"scCostRatio":1.27},
+    {"case":"skirt-12.5mm-base","triangles":8900,"status":"Equilibrium","steps":1522,"wallSeconds":84.6,"checksum":-1294452.646679041},
+    {"case":"skirt-12.5mm-sc-scale1","triangles":8900,"status":"Failed","steps":740,"wallSeconds":37.0,"failureReason":"surface collision CandidatePairs budget exceeded (2000000)","note":"explicit honest failure, zero crossings throughout"},
+    {"case":"skirt-12.5mm-sc-scale2","triangles":8900,"status":"Failed","steps":966,"wallSeconds":143.5,"failureReason":"surface collision CandidatePairs budget exceeded (4000000)","checksum":-1282697.4130846085,"note":"failure reproduces bit-identically (same step count and checksum across runs)"},
+    {"case":"skirt-12.5mm-sc-scale8","triangles":8900,"status":"Equilibrium","steps":1575,"wallSeconds":412.0,"checksum":-1294751.4126546907,"finalCrossingPairs":0,"scCostRatio":4.9,"collisionWorkScale":8},
+    {"case":"bodice-25mm-base","status":"IncompleteStepLimit","steps":2000,"wallSeconds":28.1,"note":"pre-existing non-convergence even without self-collision; not a regression"},
+    {"case":"bodice-25mm-sc","status":"Failed","steps":662,"wallSeconds":9.7,"note":"compare against base non-convergence"}
+  ],
+  "syntheticSwatchMatrix": [
+    {"case":"swatch-25mm","wallSeconds":5.0,"steps":469,"peakHeapBytes":30754,"status":"Equilibrium","bendingTipDeflectionMm":2.04},
+    {"case":"swatch-12.5mm","wallSeconds":21.2,"steps":515,"peakHeapBytes":107138,"status":"Equilibrium","bendingTipDeflectionMm":33.7},
+    {"case":"swatch-6.25mm","wallSeconds":99.6,"steps":628,"peakHeapBytes":400578,"status":"Equilibrium","bendingTipDeflectionMm":87.9}
+  ],
+  "thicknessEnvelope": [
+    {"thicknessMm":0.5,"outcome":"Equilibrium","wallSeconds":14.6,"proximityPairs":25,"maxDeficitMm":0.274,"finalCrossings":0},
+    {"thicknessMm":1.0,"outcome":"Equilibrium","wallSeconds":16.3,"proximityPairs":90,"maxDeficitMm":0.773,"finalCrossings":0},
+    {"thicknessMm":1.5,"outcome":"IncompleteStepLimit","wallSeconds":182.0,"proximityPairs":463,"finalCrossings":0,"note":"protection holds zero crossings even though no static equilibrium exists at this thickness"},
+    {"thicknessMm":2.0,"outcome":"Failed","wallSeconds":30.0,"proximityPairs":628,"finalCrossings":1,"note":"explicit buckling failure; never returns interpenetrating cloth"}
+  ],
+  "reproduce": {
+    "command": "cargo build -p pattern-kernel --bin drapebench --release && ./target/release/drapebench",
+    "filtered": "./target/release/drapebench skirt-25",
+    "workScale": "DB_WORK_SCALE=8 ./target/release/drapebench skirt-12.5mm-sc"
+  }
+}

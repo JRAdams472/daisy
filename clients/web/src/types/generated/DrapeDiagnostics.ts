@@ -2,6 +2,7 @@
 import type { DrapeClosureMode } from "./DrapeClosureMode";
 import type { DrapeFabricSettings } from "./DrapeFabricSettings";
 import type { DrapePenetrationDiagnostics } from "./DrapePenetrationDiagnostics";
+import type { DrapeSelfCollisionReport } from "./DrapeSelfCollisionReport";
 import type { DrapeSolverSettings } from "./DrapeSolverSettings";
 import type { DrapeStageRecord } from "./DrapeStageRecord";
 import type { DrapeStitchDiagnostics } from "./DrapeStitchDiagnostics";
@@ -15,6 +16,11 @@ export type DrapeDiagnostics = { cacheKey: string, fabric: DrapeFabricSettings, 
  * scalar, so bending is isotropic in this first accurate slice.
  */
 materialAxisUsage: string, selfCollisionNote: string, 
+/**
+ * Self-collision activation/repair evidence; absent when the fabric
+ * does not enable self-collision.
+ */
+selfCollisionReport: DrapeSelfCollisionReport | null, 
 /**
  * Nonlinear strain limiting / yarn-lock decision and evidence (#32).
  */

@@ -64,4 +64,19 @@ closureMode: DrapeClosureMode,
  * Zero releases every attachment; closure constraints, not pins, are the
  * default means of keeping canonical garments dressed.
  */
-persistentPinsPerInstance: number, };
+persistentPinsPerInstance: number, 
+/**
+ * Multiplier on the upstream default collision work budgets (candidate
+ * pairs, retained contacts, continuous-collision checks), applied when
+ * self-collision is enabled (#33). Candidate work scales quadratically
+ * with mesh density in the worst case: the upstream default budget
+ * binds for fine canonical meshes (measured: 8900-triangle skirt
+ * exceeds 2M candidate pairs during the settle transition). Values
+ * above 1 raise worst-case time and memory linearly; values below 1
+ * tighten budgets for cost control at the price of earlier honest
+ * failure. Participates in cache identity through solver settings.
+ *
+ * Defaults to 1.0 when deserializing requests written before the
+ * control existed, so stored requests remain replayable.
+ */
+collisionWorkScale: number, };
