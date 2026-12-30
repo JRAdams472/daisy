@@ -573,8 +573,10 @@ fn build_solver_mesh(
         // bending constraint would actively fold the centre line rather than
         // keep it continuous. Reflection is rigid, so edge rest lengths,
         // areas, and intra-instance hinge angles are unchanged; centre-line
-        // vertices lie on the reflection line and are invariant.
-        let reflect = instance.mirrored_across_centre;
+        // vertices lie on the reflection line and are invariant. The transform
+        // applies only where merging actually participates, so garments and
+        // closure modes without shared centre particles are bitwise unchanged.
+        let reflect = instance.mirrored_across_centre && merge_set.is_some();
         let rest_position = |position: &crate::geometry::Vec2| {
             if reflect {
                 let relative = crate::geometry::sub(*position, piece.centre_point);
@@ -618,8 +620,9 @@ fn build_solver_mesh(
         // consistent winding mesh-wide, and this matters structurally once
         // mirrored instances share edges across merged centre lines. Within a
         // consistently-wound connected patch winding orientation is otherwise
-        // behaviorally neutral for the solver constraints.
-        let mirrored = instance.mirrored_across_centre;
+        // behaviorally neutral for the solver constraints. Like the rest
+        // reflection, the flip applies only where merging participates.
+        let mirrored = instance.mirrored_across_centre && merge_set.is_some();
         triangles.extend(piece.triangles.iter().map(|triangle| {
             let a = global_indices[triangle[0]];
             let b = global_indices[triangle[1]];
