@@ -74,7 +74,7 @@ grain angles with per-force-level curve-to-solver mapping error, cantilever
 bending deflection at two grain angles, settling behavior, and solver
 approximation disclosures. Regenerate deliberately with:
 
-    DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden
+    DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden -- --include-ignored
 
 Material settings compare exactly; solver metrics compare within documented
 tolerances stored in the fixture. Synthetic measurement only.

@@ -2,7 +2,7 @@
 //! material settings, directional axis diagnostics, strain distributions,
 //! and solver approximation disclosures for the preset families.
 //!
-//! Regenerate with: `DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden`
+//! Regenerate with: `DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden -- --include-ignored`
 //! The fixture is synthetic measurement only; no commercial fabric data.
 
 use pattern_kernel::material::*;
@@ -124,7 +124,7 @@ fn generate_golden() -> Value {
         "fixtureVersion": 1,
         "issue": 32,
         "syntheticMeasurementsOnly": true,
-        "regeneration": "DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden",
+        "regeneration": "DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden -- --include-ignored",
         "solverApproximations": {
             "stretchMapping": "multi-point force-elongation curves are secant-fitted to linear XPBD compliance over the documented working strain range (0..5%); mapping error is reported per force level",
             "shearRepresentation": "bias/shear is approximated through directional constraint interpolation; the mesh has no separate shear element",
@@ -153,6 +153,7 @@ fn generate_golden() -> Value {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn material_swatch_golden() {
     let golden = generate_golden();
     let path = format!(

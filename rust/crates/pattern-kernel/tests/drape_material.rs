@@ -51,6 +51,7 @@ fn request() -> DrapeWorkRequest {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn canonical_drape_with_material_preset_progresses() {
     let mut req = request();
     req.drape.fabric.material_preset = Some("crispWoven".to_string());
@@ -91,6 +92,7 @@ fn canonical_drape_with_material_preset_progresses() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn canonical_drape_with_explicit_material_progresses() {
     let mut req = request();
     req.drape.fabric.material = Some(preset_crisp_woven());
@@ -100,6 +102,7 @@ fn canonical_drape_with_explicit_material_progresses() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn material_changes_cache_identity() {
     let legacy = request();
     let legacy_response = perform_drape_work(legacy.clone()).expect("legacy drape");
@@ -124,6 +127,7 @@ fn material_changes_cache_identity() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn resume_chain_unchanged_with_material() {
     let mut req = request();
     req.drape.fabric.material_preset = Some("fluidWoven".to_string());
@@ -154,6 +158,7 @@ fn negative_invalid_material_in_job_fails_validation() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn determinism_with_material_is_bit_exact() {
     let run = || {
         let mut req = request();
@@ -175,6 +180,7 @@ fn determinism_with_material_is_bit_exact() {
 /// cases): a bias-strong directional material on the mirrored bodice drapes
 /// symmetric finite geometry rather than reversing behavior on one side.
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn mirrored_instances_transform_directional_behavior() {
     let mut material = preset_crisp_woven();
     // Strongly bias-asymmetric configuration: soft bias, rigid principals.
