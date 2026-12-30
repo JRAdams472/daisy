@@ -121,6 +121,32 @@ async function createThreeSurface(host: HTMLDivElement): Promise<ThreeSurface> {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   host.appendChild(canvas);
 
+  // #34 graceful degradation: if the procedural weave program fails to
+  // compile on a low-capability driver, flip permanently to the documented
+  // solid-color materials rather than rendering a blank garment. The flag
+  // is one-way: once broken, never retry within this surface lifetime.
+  let weaveCompileBroken = false;
+  let shaderErrorRebuildPending = false;
+  renderer.debug.onShaderError = (gl, program, vs, fs) => {
+    // Mirror the default diagnostics so root-cause evidence is not lost.
+    console.error('THREE.WebGLProgram: shader error', gl.getError(), gl.getProgramInfoLog(program));
+    console.error(gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs));
+    if (!weaveCompileBroken) {
+      weaveCompileBroken = true;
+      // Defer the rebuild: we are inside the render call, and mutating the
+      // scene graph here risks inconsistent frame state.
+      if (!shaderErrorRebuildPending) {
+        shaderErrorRebuildPending = true;
+        queueMicrotask(() => {
+          shaderErrorRebuildPending = false;
+          const snapshot = currentScene;
+          currentScene = null;
+          updateScene(snapshot);
+        });
+      }
+    }
+  };
+
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#1e2126');
   const camera = new THREE.PerspectiveCamera(40, 1, 1, 20_000);
@@ -173,11 +199,13 @@ async function createThreeSurface(host: HTMLDivElement): Promise<ThreeSurface> {
       });
     } else {
       const visual = currentScene?.fabricVisual ?? DEFAULT_FABRIC_VISUAL;
-      const eligibility = weaveEligibility({
-        uvsMm: data.uvsMm,
-        warpAxisUv: data.warpAxisUv,
-        settings: visual,
-      });
+      const eligibility = weaveCompileBroken
+        ? ({ eligible: false as const, reason: 'weave shader failed to compile on this device' })
+        : weaveEligibility({
+            uvsMm: data.uvsMm,
+            warpAxisUv: data.warpAxisUv,
+            settings: visual,
+          });
       // Solid fallback is the documented degradation path: missing UVs,
       // missing warp direction, disabled weave, or low-capability render.
       material = (eligibility.eligible

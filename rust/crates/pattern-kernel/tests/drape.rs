@@ -494,6 +494,55 @@ fn equilibrium_drape_output_is_finite_and_inside_bounds() {
         .as_ref()
         .expect("penetration diagnostics");
     assert_eq!(penetration.penetrating_vertex_count, 0);
+    assert_uv_provenance(&response.artifact);
+}
+
+/// #34 render-orientation provenance: the artifact must carry one finite
+/// flat-pattern UV per position, a unit-length warp axis, and mirrored
+/// instances must share their sibling's source-frame UVs exactly — the UV
+/// mapping travels with the cloth so weave appearance mirrors like real
+/// mirror-cut fabric rather than reversing unintentionally.
+fn assert_uv_provenance(artifact: &pattern_kernel::drape::GarmentDrapeArtifact) {
+    for instance in &artifact.instances {
+        assert_eq!(
+            instance.uvs_mm.len(),
+            instance.positions_mm.len(),
+            "uv count must match positions for {}",
+            instance.instance_id
+        );
+        for uv in &instance.uvs_mm {
+            assert!(uv.x.is_finite() && uv.y.is_finite(), "uvs must be finite");
+        }
+        let axis_len = (instance.warp_axis_uv.x * instance.warp_axis_uv.x
+            + instance.warp_axis_uv.y * instance.warp_axis_uv.y)
+            .sqrt();
+        assert!(
+            (axis_len - 1.0).abs() < 1e-6,
+            "warp axis must be unit length, got {axis_len} for {}",
+            instance.instance_id
+        );
+    }
+    for instance in &artifact.instances {
+        if !instance.mirrored_across_centre {
+            continue;
+        }
+        let sibling = artifact
+            .instances
+            .iter()
+            .find(|other| {
+                other.source_piece_id == instance.source_piece_id
+                    && !other.mirrored_across_centre
+            })
+            .expect("mirrored instance must have an unmirrored sibling");
+        assert_eq!(
+            instance.uvs_mm, sibling.uvs_mm,
+            "mirrored UVs must be the unmirrored source-frame UVs"
+        );
+        assert_eq!(
+            instance.warp_axis_uv, sibling.warp_axis_uv,
+            "warp axis is a UV-space vector: identical for mirrored pairs"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

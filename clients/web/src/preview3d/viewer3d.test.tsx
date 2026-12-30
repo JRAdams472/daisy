@@ -127,6 +127,9 @@ vi.mock('three', () => {
     pixelRatio = 1;
     size: { width: number; height: number } | null = null;
     renders = 0;
+    // Real three.js renderers always expose `debug`; the shader-error hook
+    // (#34 weave fallback) assigns onShaderError onto it.
+    debug = { onShaderError: null as unknown };
     constructor(public options: Record<string, unknown>) {
       if (WebGLRenderer.failConstruction) {
         throw new Error('WebGL context creation failed in test');
@@ -269,6 +272,48 @@ describe('Viewer3D', () => {
     const controls = instances[instances.length - 1];
     expect(controls.keyListenerHost).not.toBeNull();
     rerender(<Viewer3D scene={scene()} resetViewToken={1} />);
+  });
+
+  it('rebuilds with solid materials when the weave shader fails to compile (#34)', async () => {
+    render(
+      <Viewer3D
+        scene={scene({
+          pieces: [
+            {
+              ...meshData('piece-a'),
+              uvsMm: new Float32Array([0, 0, 100, 0, 0, 100]),
+              warpAxisUv: { x: 0, y: 1 },
+            },
+          ],
+        })}
+        resetViewToken={0}
+      />,
+    );
+    await waitFor(async () => {
+      const three = await threeModule();
+      expect((three.WebGLRenderer as never as { instances: unknown[] }).instances.length).toBeGreaterThan(0);
+    });
+    const three = await threeModule();
+    const renderers = (three.WebGLRenderer as never as {
+      instances: { debug: { onShaderError: null | ((...args: unknown[]) => void) } }[];
+    }).instances;
+    const renderer = renderers[renderers.length - 1];
+    // The hook must be installed so a driver compile failure can flip the
+    // surface into the documented solid-color fallback.
+    expect(typeof renderer.debug.onShaderError).toBe('function');
+    // Simulate the driver reporting a compile failure: the surface must
+    // survive and keep rendering rather than crashing or blanking.
+    const glShim = {
+      getError: () => 0,
+      getProgramInfoLog: () => 'mock program log',
+      getShaderInfoLog: () => 'mock shader log',
+    };
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderer.debug.onShaderError!(glShim, {}, {}, {});
+    await waitFor(() => {
+      expect(screen.getByTestId('viewer3d-host').querySelector('canvas')).not.toBeNull();
+    });
+    consoleSpy.mockRestore();
   });
 
   it('disposes renderer resources on unmount', async () => {

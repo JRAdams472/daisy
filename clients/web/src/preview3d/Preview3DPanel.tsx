@@ -108,6 +108,11 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
   const fast = snapshot?.fast ?? { kind: 'idle' as const };
   const running = accurate.kind === 'running';
   const showAccurateResult = accurate.kind === 'complete' || accurate.kind === 'incomplete';
+  // #34 honest fast-mode behavior: the geometric preview carries no
+  // flat-pattern UVs, so weave detail cannot apply to it. The control is
+  // never silently inert — the fallback is stated in the status line.
+  const weaveUnavailableInFastPreview =
+    fabricVisual.weaveEnabled && !showAccurateResult && fast.kind === 'ready';
 
   return (
     <div className="preview3d-panel">
@@ -198,7 +203,12 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
         ) : accurate.kind === 'unavailable' ? (
           <span>Accurate drape is not supported here: {accurate.reason}</span>
         ) : fast.kind === 'ready' ? (
-          <span>Approximate geometric preview — not a physical fit validation</span>
+          <span>
+            Approximate geometric preview — not a physical fit validation
+            {weaveUnavailableInFastPreview
+              ? ' — weave detail needs flat-pattern UVs, so the fast preview renders in solid color'
+              : ''}
+          </span>
         ) : fast.kind === 'loading' ? (
           <span>Generating fast preview…</span>
         ) : fast.kind === 'error' ? (
