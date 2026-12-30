@@ -58,6 +58,7 @@ export const DEFAULT_DRAPE_OPTIONS: DrapeOptions = {
     releaseSteps: 240,
     equilibriumVelocityMmPerS: 2.0,
     equilibriumWindowSteps: 60,
+    collisionWorkScale: 1.0,
     attachmentCompliance: 1.0e-4,
     closureMode: 'mirror-centre',
     persistentPinsPerInstance: 0,

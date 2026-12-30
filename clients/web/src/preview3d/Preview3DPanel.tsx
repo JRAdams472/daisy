@@ -233,7 +233,7 @@ function AccurateDiagnostics({ snapshot }: { snapshot: Preview3DSnapshot }) {
             : 'n/a'}
         </dd>
         <dt>Self-collision</dt>
-        <dd>{diagnostics.fabric.selfCollision ? 'enabled' : 'disabled — panels can overlap in this phase'}</dd>
+        <dd>{diagnostics.fabric.selfCollision ? 'enabled' : 'disabled — overlapping panels can interpenetrate'}</dd>
         <dt>Fabric</dt>
         <dd>{diagnostics.fabric.surfaceDensityGsm} gsm woven-like default</dd>
       </dl>

@@ -188,7 +188,11 @@ path must agree with the portable CPU reference within documented tolerance.
 - **Solver maturity.** `rapier-cloth-core` is promising but young. N8 includes
   a dependency validation gate rather than assuming permanent adoption.
 - **Self-collision cost.** Measured wasm cost rises by roughly an order of
-  magnitude in the simple benchmark when self-collision is enabled.
+  magnitude in the simple benchmark when self-collision is enabled. (#33
+  update: the feared order-of-magnitude cost did not materialize in the
+  garment pipeline — measured 1.27-1.6x at production mesh densities, rising
+  to ~5x at the finest density where collision candidate work scales
+  superlinearly; see `docs/evidence/33-cloth-solver-scale/`.)
 - **Accuracy claims.** A draped mesh is still a model. Material calibration,
   body-shape accuracy, seam allowance behavior, and fit interpretation need
   careful user-facing language.

@@ -1,0 +1,173 @@
+{
+  "generatedAt": "2026-12-30T18:22:16.157Z",
+  "toleranceMm": 0.001,
+  "allWithinTolerance": false,
+  "results": [
+    {
+      "stem": "bodice-size12",
+      "toleranceMm": 0.001,
+      "numericComparisons": 20562,
+      "maxNumericDelta": 0.00013173977136101984,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "stem": "bodice-large24",
+      "toleranceMm": 0.001,
+      "numericComparisons": 28626,
+      "maxNumericDelta": 29.367167649125882,
+      "differenceCount": 249,
+      "differences": [
+        {
+          "path": "artifact.instances.0.positionsMm.0.x",
+          "native": 17.412530019892902,
+          "wasm": 23.556193285688146,
+          "delta": 6.143663265795244
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.0.y",
+          "native": -67.17516293549404,
+          "wasm": -37.80799528636816,
+          "delta": 29.367167649125882
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.0.z",
+          "native": 554.7819831910368,
+          "wasm": 530.5020008841313,
+          "delta": 24.27998230690548
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.1.x",
+          "native": -2.568134886150087,
+          "wasm": -2.5135902177929696,
+          "delta": 0.05454466835711713
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.1.y",
+          "native": -59.31960360521246,
+          "wasm": -59.93978153584476,
+          "delta": 0.6201779306323019
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.1.z",
+          "native": 550.9667881987392,
+          "wasm": 551.220485804748,
+          "delta": 0.25369760600881364
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.2.x",
+          "native": 0.6424006362124626,
+          "wasm": 0.7258526793429313,
+          "delta": 0.08345204313046872
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.2.y",
+          "native": -73.19690117220274,
+          "wasm": -73.23597445519289,
+          "delta": 0.03907328299014523
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.2.z",
+          "native": 529.907233607492,
+          "wasm": 530.0109973880458,
+          "delta": 0.103763780553777
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.3.x",
+          "native": 21.172011237076987,
+          "wasm": 21.168505659684357,
+          "delta": 0.0035055773926302436
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.3.y",
+          "native": -61.76428642771746,
+          "wasm": -61.77724839043705,
+          "delta": 0.0129619627195936
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.3.z",
+          "native": 533.8346639246773,
+          "wasm": 533.8529293118871,
+          "delta": 0.018265387209794426
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.4.x",
+          "native": 11.909913120208412,
+          "wasm": 11.906025337818537,
+          "delta": 0.003887782389874417
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.4.y",
+          "native": -78.36061968738349,
+          "wasm": -78.32775759631069,
+          "delta": 0.03286209107280058
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.4.z",
+          "native": 518.1553384061797,
+          "wasm": 518.1324361527911,
+          "delta": 0.02290225338856544
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.5.x",
+          "native": 0.521468430525431,
+          "wasm": 0.5453017125198983,
+          "delta": 0.023833281994467326
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.5.y",
+          "native": -84.87694321267469,
+          "wasm": -84.87843174158768,
+          "delta": 0.0014885289129864532
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.5.z",
+          "native": 508.505605997339,
+          "wasm": 508.48531431818043,
+          "delta": 0.020291679158560783
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.6.y",
+          "native": -86.60951248792419,
+          "wasm": -86.60556665462876,
+          "delta": 0.0039458332954325215
+        },
+        {
+          "path": "artifact.instances.0.positionsMm.6.z",
+          "native": 497.391665321136,
+          "wasm": 497.3949160151696,
+          "delta": 0.003250694033624768
+        }
+      ],
+      "withinTolerance": false
+    },
+    {
+      "stem": "skirt-size12",
+      "toleranceMm": 0.001,
+      "numericComparisons": 21335,
+      "maxNumericDelta": 1.387986947598563e-10,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "stem": "skirt-large24",
+      "toleranceMm": 0.001,
+      "numericComparisons": 29919,
+      "maxNumericDelta": 1.5789800023036094e-10,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    },
+    {
+      "stem": "skirt-sc50-size12",
+      "toleranceMm": 0.001,
+      "numericComparisons": 6452,
+      "maxNumericDelta": 2.2662119143063153e-10,
+      "differenceCount": 0,
+      "differences": [],
+      "withinTolerance": true
+    }
+  ]
+}

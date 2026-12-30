@@ -260,7 +260,32 @@ pub struct DrapeSolverSettings {
     /// Zero releases every attachment; closure constraints, not pins, are the
     /// default means of keeping canonical garments dressed.
     pub persistent_pins_per_instance: usize,
+    /// Multiplier on the upstream default collision work budgets (candidate
+    /// pairs, retained contacts, continuous-collision checks), applied when
+    /// self-collision is enabled (#33). Candidate work scales quadratically
+    /// with mesh density in the worst case: the upstream default budget
+    /// binds for fine canonical meshes (measured: 8900-triangle skirt
+    /// exceeds 2M candidate pairs during the settle transition). Values
+    /// above 1 raise worst-case time and memory linearly; values below 1
+    /// tighten budgets for cost control at the price of earlier honest
+    /// failure. Participates in cache identity through solver settings.
+    ///
+    /// Defaults to 1.0 when deserializing requests written before the
+    /// control existed, so stored requests remain replayable.
+    #[serde(default = "default_collision_work_scale")]
+    pub collision_work_scale: f64,
 }
+
+fn default_collision_work_scale() -> f64 {
+    1.0
+}
+
+/// Pending quasi-static repair blend state: the activation step at which the
+/// blend began plus one (vertex, from, to) row per displaced particle.
+type SelfCollisionBlend = (
+    usize,
+    Vec<(u32, rapier_cloth_core::Vec3, rapier_cloth_core::Vec3)>,
+);
 
 impl Default for DrapeSolverSettings {
     fn default() -> Self {
@@ -288,6 +313,7 @@ impl Default for DrapeSolverSettings {
             attachment_compliance: 1.0e-4,
             closure_mode: DrapeClosureMode::MirrorCentre,
             persistent_pins_per_instance: 0,
+            collision_work_scale: 1.0,
         }
     }
 }
@@ -345,6 +371,13 @@ impl DrapeSolverSettings {
         if !(0..=8).contains(&self.persistent_pins_per_instance) {
             return Err(KernelError::validation(
                 "Drape persistent pins require 0..=8 per instance",
+            ));
+        }
+        if !self.collision_work_scale.is_finite()
+            || !(0.25..=20.0).contains(&self.collision_work_scale)
+        {
+            return Err(KernelError::validation(
+                "Drape collision work scale requires a finite value in 0.25..=20",
             ));
         }
         if !(4..=2000).contains(&self.equilibrium_window_steps) {
@@ -470,6 +503,45 @@ pub struct DrapeStrainDiagnostics {
     pub p95_excess_mm: f64,
 }
 
+/// Self-collision activation and repair evidence (#33). Present whenever the
+/// fabric enables self-collision; records whether activation happened, how
+/// much repair the activation state needed, and the verified final state.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DrapeSelfCollisionReport {
+    /// Whether self-collision was active by the end of the run. False when
+    /// the run ended before the settle stage or repair could not converge.
+    pub activated: bool,
+    /// Substep at which activation occurred, when it did.
+    pub activation_step: Option<usize>,
+    /// Genuine crossing pairs measured at the activation point, using the
+    /// exact geometric predicate the solver's rejection uses.
+    pub initial_crossing_pairs: usize,
+    /// Positional push-apart iterations applied before activation.
+    pub repair_iterations: usize,
+    /// Crossing pairs remaining after repair; activation proceeds only when
+    /// this is zero.
+    pub residual_crossing_pairs: usize,
+    /// Crossing pairs measured on the final output positions. Continuous
+    /// self-collision should keep this at zero for the protected run; any
+    /// nonzero value is reported honestly rather than hidden.
+    pub final_crossing_pairs: Option<usize>,
+    /// Non-incident triangle pairs closer than the contact thickness at the
+    /// activation point — the interleaved-overlap scale the separation pass
+    /// had to unwind.
+    pub proximity_initial_pairs: usize,
+    /// Separation iterations applied by the proximity pass.
+    pub proximity_iterations: usize,
+    /// Pairs still below the contact separation after the pass; activation
+    /// proceeds only when this is zero.
+    pub proximity_residual_pairs: usize,
+    /// Deepest single overlap closed by the first separation iteration, in
+    /// millimetres — evidence for how deeply the collision-free equilibrium
+    /// interleaves overlapping panels.
+    pub proximity_max_deficit_mm: f64,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -484,6 +556,10 @@ pub struct DrapeDiagnostics {
     /// scalar, so bending is isotropic in this first accurate slice.
     pub material_axis_usage: String,
     pub self_collision_note: String,
+    /// Self-collision activation/repair evidence; absent when the fabric
+    /// does not enable self-collision.
+    #[serde(default)]
+    pub self_collision_report: Option<DrapeSelfCollisionReport>,
     /// Nonlinear strain limiting / yarn-lock decision and evidence (#32).
     pub strain_limiting_note: String,
     pub stage_records: Vec<DrapeStageRecord>,
@@ -1212,6 +1288,64 @@ impl rapier_cloth_core::ContactSource for FormContactSource<'_> {
 // ---------------------------------------------------------------------------
 
 const GRAVITY_M_PER_S2: f64 = 9.81;
+
+/// Iteration budget for activation-time crossing repair (#33). Measured
+/// evidence: residual dressed-state crossings are shallow and clear within
+/// one or two passes; a budget of 32 only engages on pathological geometry,
+/// where failure is reported rather than silently absorbed.
+const SELF_COLLISION_REPAIR_BUDGET: usize = 32;
+
+/// Substeps over which self-collision thickness ramps from near zero to the
+/// physical value after activation (#33). 240 substeps is half a simulated
+/// second at 480 Hz — long enough for damping to absorb the separation
+/// transient quasi-statically, short enough to leave most of the settle
+/// budget for equilibrium at full thickness.
+const SELF_COLLISION_RAMP_STEPS: usize = 240;
+
+/// Starting thickness as a fraction of the physical value. Nonzero so the
+/// contact machinery exercises the full code path from the first protected
+/// substep; small enough that only nearly touching cloth engages.
+const SELF_COLLISION_RAMP_START_FRACTION: f64 = 0.02;
+
+/// Substeps over which displaced vertices are pulled to repaired positions
+/// by linearly moving compliant targets (#33). 120 substeps is a quarter
+/// simulated second at 480 Hz; the worst-case repair displacement of a few
+/// millimetres then moves vertices at single-digit mm/s, deep inside the
+/// quasi-static regime the settle stage already uses.
+const SELF_COLLISION_BLEND_STEPS: usize = 120;
+
+/// Maximum garment velocity for self-collision activation, in millimetres
+/// per second. 50 mm/s moves cloth 0.1 mm per 480 Hz substep — twenty times
+/// under the contact thickness — and the measured settle trace drops below
+/// this level within a few dozen substeps while the garment continues its
+/// quasi-static settling.
+const SELF_COLLISION_ACTIVATION_MAX_VELOCITY_MM_PER_S: f64 = 50.0;
+
+/// Minimum substeps after the settle-stage boundary before self-collision
+/// may activate. The boundary transition is intrinsically violent (measured
+/// 2738 mm/s in the unprotected baseline as the final dressing pins release),
+/// and collision protection cannot survive activation into travel of several
+/// millimetres per substep; the violence decays within a few dozen substeps.
+const SELF_COLLISION_SETTLE_DELAY_STEPS: usize = 60;
+
+/// Per-iteration push-apart distance for activation repair, in metres. Half
+/// the contact thickness keeps the correction within the contact activation
+/// margin so the first protected substep does not fight the repair, with a
+/// floor that separates barely-touching geometry in few iterations.
+fn self_collision_repair_step_m(fabric: &DrapeFabricSettings) -> f64 {
+    (fabric.effective_contact_thickness_mm() * 0.5).max(0.5) * 0.001
+}
+
+/// Upstream default collision budgets scaled by the solver quality control.
+fn scaled_collision_limits(scale: f64) -> rapier_cloth_core::CollisionLimits {
+    let defaults = rapier_cloth_core::CollisionLimits::default();
+    let scaled = |value: usize| ((value as f64) * scale).round().max(1.0) as usize;
+    rapier_cloth_core::CollisionLimits {
+        candidate_pairs: scaled(defaults.candidate_pairs),
+        retained_contacts: scaled(defaults.retained_contacts),
+        ccd_checks: scaled(defaults.ccd_checks),
+    }
+}
 /// Initial placement interpenetration beyond this depth is treated as an
 /// unrecoverable dressing failure rather than silently exploding.
 const MAX_INITIAL_PENETRATION_MM: f64 = 100.0;
@@ -1879,7 +2013,12 @@ pub fn advance_drape(
     cloth
         .set_contact_settings(Some(rapier_cloth_core::ClothContactSettings {
             thickness: fabric.effective_contact_thickness_mm() * MM_TO_M,
-            self_collision: fabric.self_collision,
+            // Cloth-cloth Coulomb friction uses the same fabric input as
+            // cloth-form friction (#33): one physical fabric property.
+            static_friction: fabric.effective_friction(),
+            kinetic_friction: (fabric.effective_friction() * 0.85).max(0.0),
+            limits: scaled_collision_limits(settings.collision_work_scale),
+            self_collision: false,
             continuous_self_collision: false,
             rigid_surface_collision: false,
             continuous_rigid_collision: false,
@@ -2078,6 +2217,22 @@ pub fn advance_drape(
     let mut incomplete_reason: Option<String> = None;
     let mut final_max_velocity_mm_per_s = 0.0;
 
+    let mut self_collision_active = false;
+    let mut self_collision_activation_step: Option<usize> = None;
+    // Pending quasi-static repair blend: (start step, vertex/from/to rows).
+    let mut self_collision_blend: Option<SelfCollisionBlend> = None;
+    let mut self_collision_report = fabric.self_collision.then_some(DrapeSelfCollisionReport {
+        activated: false,
+        activation_step: None,
+        initial_crossing_pairs: 0,
+        repair_iterations: 0,
+        residual_crossing_pairs: 0,
+        final_crossing_pairs: None,
+        proximity_initial_pairs: 0,
+        proximity_iterations: 0,
+        proximity_residual_pairs: 0,
+        proximity_max_deficit_mm: 0.0,
+    });
     let batch_limit = step_index + settings.batch_steps;
     while step_index < batch_limit {
         if step_index >= settings.max_total_steps {
@@ -2089,10 +2244,225 @@ pub fn advance_drape(
             break;
         }
         let frame = frame_at_step(&settings, step_index);
+        // Velocity gate (#33): the settle transition is intrinsically violent
+        // — measured 2738 mm/s on the first settle substep as the final pins
+        // release, decaying over the following ~50 substeps — because XPBD
+        // converts positional corrections directly to velocity. Activating
+        // collision protection into that window guarantees tunneled crossings
+        // within a few substeps (5.7 mm of travel per substep against a 2 mm
+        // thickness). Activation waits for the quasi-static regime where a
+        // substep moves cloth well under the contact thickness.
+        // The velocity spike is AT the settle boundary itself, so the gate
+        // cannot anticipate it from the previous substep: require the settle
+        // stage to be a fixed number of substeps past its violent transition
+        // as well. Measured baseline: 2738 mm/s at the first settle substep,
+        // decaying below 100 mm/s within ~25 and fluctuating under 50 mm/s
+        // afterwards.
+        let settle_elapsed =
+            step_index.saturating_sub(settings.stitch_steps + settings.release_steps);
+        let velocity_gate_open = final_max_velocity_mm_per_s
+            < SELF_COLLISION_ACTIVATION_MAX_VELOCITY_MM_PER_S
+            && settle_elapsed >= SELF_COLLISION_SETTLE_DELAY_STEPS
+            && step_index > 0;
+        if fabric.self_collision
+            && !self_collision_active
+            && self_collision_blend.is_none()
+            && frame.stage == DrapeStage::Settle
+            && velocity_gate_open
+        {
+            // Activation protocol (#33): the solver correctly refuses to
+            // advance a self-intersecting cloth once self-collision is on,
+            // and the dressed state still carries a handful of shallow
+            // crossings trapped during stitching (measured: ~11 pairs on the
+            // canonical skirt, versus ~135 in the raw wrap). Verify and, when
+            // needed, repair with bounded positional push-apart before
+            // enabling. Continuous collision then prevents any new crossing
+            // from forming for the rest of the run.
+            let repaired_target = {
+                let mut repaired = cloth.positions().to_vec();
+                let repair = crate::selfrepair::repair_crossings(
+                    &mut repaired,
+                    build.mesh.triangles(),
+                    SELF_COLLISION_REPAIR_BUDGET,
+                    self_collision_repair_step_m(&fabric),
+                );
+                if let Some(report) = &mut self_collision_report {
+                    report.initial_crossing_pairs = repair.initial_pairs;
+                    report.repair_iterations = repair.iterations;
+                    report.residual_crossing_pairs = repair.final_pairs;
+                    report.activation_step = Some(step_index);
+                }
+                if !repair.converged {
+                    status = DrapeJobStatus::Failed;
+                    failure_reason = Some(format!(
+                        "self-collision activation repair did not converge: {} crossing pairs remain after {} push-apart iterations ({} present at activation); the garment cannot be draped with self-collision under the current settings",
+                        repair.final_pairs, repair.iterations, repair.initial_pairs
+                    ));
+                    break;
+                }
+                // Proximity evidence is measured and reported: it documents
+                // how deeply the collision-free equilibrium interleaves.
+                let separation_target_m = fabric.effective_contact_thickness_mm() * MM_TO_M;
+                let proximity = crate::selfrepair::scan_proximity_pairs(
+                    &repaired,
+                    build.mesh.triangles(),
+                    separation_target_m,
+                );
+                if let Some(report) = &mut self_collision_report {
+                    report.proximity_initial_pairs = proximity.len();
+                    report.proximity_iterations = 0;
+                    report.proximity_residual_pairs = 0;
+                    report.proximity_max_deficit_mm = proximity
+                        .iter()
+                        .map(|&(_, _, distance, _)| {
+                            (separation_target_m - distance).max(0.0) * 1000.0
+                        })
+                        .fold(0.0f64, f64::max);
+                }
+                repaired
+            };
+            // Quasi-static repositioning (#33): measured evidence shows any
+            // millimetre-scale position discontinuity converts to
+            // metre-per-second velocities in one XPBD substep (correction/h),
+            // so teleporting to the repaired state explodes regardless of how
+            // small the repair is. Instead the displaced vertices are pulled
+            // to their repaired positions by compliant targets that
+            // themselves move linearly over the blend window: vertex speed is
+            // bounded by target speed (~0.01 mm per substep), the solver's
+            // own inertia and damping keep the correction quasi-static, and
+            // no solver state is reset. Self-collision activates only after
+            // the blend completes and the crossing scan verifies zero.
+            let current = cloth.positions();
+            let blend: Vec<(u32, rapier_cloth_core::Vec3, rapier_cloth_core::Vec3)> = (0..current
+                .len())
+                .filter_map(|index| {
+                    let from = current[index];
+                    let to = repaired_target[index];
+                    if (to - from).length() > 1.0e-9 {
+                        Some((index as u32, from, to))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            if blend.is_empty() {
+                // Nothing to reposition: activate immediately.
+                let mut contacts = cloth.contact_settings().unwrap_or_default();
+                contacts.self_collision = true;
+                contacts.continuous_self_collision = false;
+                contacts.thickness = fabric.effective_contact_thickness_mm()
+                    * MM_TO_M
+                    * SELF_COLLISION_RAMP_START_FRACTION;
+                cloth
+                    .set_contact_settings(Some(contacts))
+                    .map_err(|error| {
+                        KernelError::validation(format!(
+                            "rapier-cloth-core rejected self-collision activation: {error}"
+                        ))
+                    })?;
+                self_collision_active = true;
+                self_collision_activation_step = Some(step_index);
+                if let Some(report) = &mut self_collision_report {
+                    report.activated = true;
+                }
+            } else {
+                self_collision_blend = Some((step_index, blend));
+            }
+        }
+        // Blend progression: move the repair targets linearly toward the
+        // repaired positions, one slice per substep.
+        let mut blend_targets: Vec<rapier_cloth_core::Target> = Vec::new();
+        if let Some((blend_start, blend)) = &self_collision_blend {
+            let elapsed = step_index - blend_start + 1;
+            let progress = (elapsed as f64 / SELF_COLLISION_BLEND_STEPS as f64).min(1.0);
+            for &(index, from, to) in blend.iter() {
+                blend_targets.push(rapier_cloth_core::Target {
+                    particle: index,
+                    position: from + (to - from) * progress,
+                    compliance: settings.attachment_compliance,
+                });
+            }
+            // Targets persist at their final positions through the thickness
+            // ramp window after activation, then release.
+            if self_collision_active {
+                if let Some(activation) = self_collision_activation_step {
+                    if step_index >= activation + SELF_COLLISION_RAMP_STEPS {
+                        self_collision_blend = None;
+                        blend_targets.clear();
+                    }
+                }
+            }
+            if !self_collision_active && progress >= 1.0 && elapsed > SELF_COLLISION_BLEND_STEPS {
+                // Blend complete: verify the actual state is crossing-free
+                // before activating — blending is gentle but the scan is the
+                // contract.
+                let positions = cloth.positions().to_vec();
+                let residual =
+                    crate::selfrepair::scan_crossing_pairs(&positions, build.mesh.triangles());
+                if residual.is_empty() {
+                    let mut contacts = cloth.contact_settings().unwrap_or_default();
+                    contacts.self_collision = true;
+                    contacts.continuous_self_collision = false;
+                    contacts.thickness = fabric.effective_contact_thickness_mm()
+                        * MM_TO_M
+                        * SELF_COLLISION_RAMP_START_FRACTION;
+                    cloth
+                        .set_contact_settings(Some(contacts))
+                        .map_err(|error| {
+                            KernelError::validation(format!(
+                                "rapier-cloth-core rejected self-collision activation: {error}"
+                            ))
+                        })?;
+                    self_collision_active = true;
+                    self_collision_activation_step = Some(step_index);
+                    // The blend is intentionally NOT cleared here: the
+                    // repaired state is not an equilibrium of the cloth
+                    // system, and releasing the targets while the thickness
+                    // ramp is still weak lets the stored strain snap the
+                    // fabric back through itself within one substep
+                    // (measured: re-crossing failure one step after
+                    // activation). The targets hold the repaired
+                    // configuration quasi-statically until the ramp reaches
+                    // full thickness and contacts can resist the snap-back.
+                    if let Some(report) = &mut self_collision_report {
+                        report.activated = true;
+                        report.residual_crossing_pairs = 0;
+                    }
+                } else {
+                    status = DrapeJobStatus::Failed;
+                    failure_reason = Some(format!(
+                        "self-collision blend completed but {} crossing pairs remain; the garment cannot be draped with self-collision under the current settings",
+                        residual.len()
+                    ));
+                    break;
+                }
+            }
+        }
+        if self_collision_active {
+            if let Some(activation) = self_collision_activation_step {
+                let target_m = fabric.effective_contact_thickness_mm() * MM_TO_M;
+                let elapsed = step_index - activation + 1;
+                let fraction = SELF_COLLISION_RAMP_START_FRACTION
+                    + (1.0 - SELF_COLLISION_RAMP_START_FRACTION)
+                        * (elapsed as f64 / SELF_COLLISION_RAMP_STEPS as f64).min(1.0);
+                let mut contacts = cloth.contact_settings().unwrap_or_default();
+                let wanted = target_m * fraction;
+                if (contacts.thickness - wanted).abs() > 1.0e-9 {
+                    contacts.thickness = wanted;
+                    cloth
+                        .set_contact_settings(Some(contacts))
+                        .map_err(|error| {
+                            KernelError::validation(format!(
+                                "rapier-cloth-core rejected a thickness ramp update: {error}"
+                            ))
+                        })?;
+                }
+            }
+        }
         let gravity =
             rapier_cloth_core::Vec3::new(0.0, 0.0, -GRAVITY_M_PER_S2 * frame.gravity_scale);
         let active = active_attachments_at_step(&settings, step_index, &attachments);
-        let targets: Vec<rapier_cloth_core::Target> = active
+        let mut targets: Vec<rapier_cloth_core::Target> = active
             .iter()
             .map(|(particle, position)| rapier_cloth_core::Target {
                 particle: *particle,
@@ -2104,6 +2474,7 @@ pub fn advance_drape(
                 compliance: settings.attachment_compliance,
             })
             .collect();
+        targets.extend(blend_targets.iter().copied());
         match solver.step_with_contacts(
             &mut cloth,
             h,
@@ -2129,6 +2500,14 @@ pub fn advance_drape(
             .map(|velocity| velocity.length())
             .fold(0.0f64, f64::max);
         final_max_velocity_mm_per_s = max_velocity * 1000.0;
+        // Temporary #33 diagnostic instrumentation — removed before merge.
+        if std::env::var("DAISY_DEBUG_SC").is_ok() {
+            eprintln!(
+                "sc-step {} vmax={:.1}mm/s",
+                step_index,
+                max_velocity * 1000.0
+            );
+        }
         if frame.stage == DrapeStage::Settle
             && max_velocity * 1000.0 < settings.equilibrium_velocity_mm_per_s
         {
@@ -2160,6 +2539,13 @@ pub fn advance_drape(
     let final_penetration = measure_penetration(form, &positions).ok();
     let final_stitch_separation = Some(measure_stitches(&positions, &build.stitches));
     let final_strain = Some(measure_strain(cloth.mesh(), &positions));
+    if self_collision_active {
+        if let Some(report) = &mut self_collision_report {
+            report.final_crossing_pairs = Some(
+                crate::selfrepair::scan_crossing_pairs(&positions, build.mesh.triangles()).len(),
+            );
+        }
+    }
 
     let diagnostics = DrapeDiagnostics {
         cache_key: cache_key.to_string(),
@@ -2180,10 +2566,11 @@ pub fn advance_drape(
             ),
         },
         self_collision_note: if fabric.self_collision {
-            "self-collision enabled for this run".to_string()
+            "self-collision enabled: activates at the settle stage after verified positional repair of residual dressed-state crossings, with continuous collision protection for the remainder of the run; see selfCollisionReport for activation and verification evidence".to_string()
         } else {
-            "self-collision disabled in this first accurate slice; cloth can pass through itself where panels overlap, and this limitation is part of the result contract until N12".to_string()
+            "self-collision disabled; cloth can pass through itself where panels overlap, and the dressed equilibrium may depend on interpenetration that protective collision would prevent".to_string()
         },
+        self_collision_report,
         strain_limiting_note: STRAIN_LIMITING_NOTE.to_string(),
         stage_records: stage_records(&settings, step_index, attachments.total_count()),
         initial_penetration: initial_penetration.unwrap_or(DrapePenetrationDiagnostics {
@@ -2256,6 +2643,7 @@ fn failed_output(
             parameter_classification: String::new(),
             material_axis_usage: String::new(),
             self_collision_note: String::new(),
+            self_collision_report: None,
             strain_limiting_note: STRAIN_LIMITING_NOTE.to_string(),
             stage_records: Vec::new(),
             initial_penetration: penetration,

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Compare native and wasm drape responses numerically within the documented tolerance. */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,17 +58,21 @@ function compare(nativeValue, wasmValue, pathParts, differences, stats) {
 }
 
 const results = [];
-for (const garment of ['bodice', 'skirt']) {
-  for (const profile of ['size12', 'large24']) {
-    const stem = `${garment}-${profile}`;
+// #33: the self-collision parity stem is included when its evidence exists.
+const stems = ['bodice-size12', 'bodice-large24', 'skirt-size12', 'skirt-large24'];
+if (existsSync(path.join(artifactDir, 'skirt-sc50-size12-response.json'))
+  && existsSync(path.join(artifactDir, 'skirt-sc50-size12-wasm-response.json'))) {
+  stems.push('skirt-sc50-size12');
+}
+for (const stem of stems) {
+  {
     const native = JSON.parse(readFileSync(path.join(artifactDir, `${stem}-response.json`), 'utf8'));
     const wasm = JSON.parse(readFileSync(path.join(artifactDir, `${stem}-wasm-response.json`), 'utf8'));
     const differences = [];
     const stats = { numericComparisons: 0, maxNumericDelta: 0 };
     compare(native, wasm, [], differences, stats);
     results.push({
-      garment,
-      profile,
+      stem,
       toleranceMm: tolerance,
       numericComparisons: stats.numericComparisons,
       maxNumericDelta: stats.maxNumericDelta,
