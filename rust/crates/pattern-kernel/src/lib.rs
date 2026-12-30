@@ -14,6 +14,7 @@ pub mod pieces;
 pub mod print;
 pub mod registry;
 pub mod render;
+pub mod selfrepair;
 pub mod sizechart;
 pub mod swatch;
 pub mod wrap;
