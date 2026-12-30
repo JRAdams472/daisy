@@ -770,7 +770,7 @@
       }
     }
   ],
-  "regeneration": "DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden",
+  "regeneration": "DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden -- --include-ignored",
   "solverApproximations": {
     "bendingNormalization": "dimensionless bending numbers normalized by hinge inverse-mass gradient statistics; bending calibration is resolution-sensitive and evidence is measured at the fixture spacing",
     "iterations": 150,

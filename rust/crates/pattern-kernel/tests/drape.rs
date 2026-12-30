@@ -159,6 +159,7 @@ fn env_f64(name: &str, default: f64) -> f64 {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn validation_case_full_run() {
     let case = std::env::var("DRAPE_CASE").unwrap_or_else(|_| "skirt:size12".to_string());
     let (garment, profile) = case.split_once(':').expect("case as garment:profile");
@@ -375,6 +376,7 @@ fn fast_request() -> DrapeWorkRequest {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn repeated_runs_are_bit_deterministic() {
     let first = perform_drape_work(fast_request()).expect("first run");
     let second = perform_drape_work(fast_request()).expect("second run");
@@ -400,6 +402,7 @@ fn run_chain(batches: usize) -> pattern_kernel::drape::DrapeJobState {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn resumed_chain_is_deterministic() {
     // Cancellation/restart contract: resuming from serialized state must be
     // reproducible bit-for-bit, since friction anchors are rebuilt
@@ -412,6 +415,7 @@ fn resumed_chain_is_deterministic() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn resumed_chain_stays_within_tolerance_of_single_run() {
     // Friction contact anchors are solver-internal and not serialized, so a
     // resumed run can diverge slightly once contact friction engages. The
@@ -439,6 +443,7 @@ fn resumed_chain_stays_within_tolerance_of_single_run() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn cache_key_changes_with_fabric_and_measurements() {
     let baseline = perform_drape_work(fast_request()).expect("baseline");
     let mut denser = fast_request();
@@ -456,6 +461,7 @@ fn cache_key_changes_with_fabric_and_measurements() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn stitch_then_release_schedule_is_reported() {
     let mut request = fast_request();
     request.drape.solver.max_total_steps = 2000;
@@ -472,6 +478,7 @@ fn stitch_then_release_schedule_is_reported() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn equilibrium_drape_output_is_finite_and_inside_bounds() {
     let response = perform_drape_work(fast_request()).expect("response");
     for instance in &response.artifact.instances {
@@ -739,6 +746,7 @@ fn centre_protrusion_mm(
 /// at CB across bust/mid-torso/waist bands; post-fix they are noise-scale
 /// (within +/-2 mm). The 5 mm threshold decisively separates the two.
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn mirror_centre_lines_show_no_ridge_at_equilibrium() {
     let solver = DrapeSolverSettings {
         batch_steps: 200,

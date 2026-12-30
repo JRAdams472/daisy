@@ -1,0 +1,58 @@
+name: Nightly full validation
+
+# Runs the complete test matrix including the long-running solver validation
+# tests that per-push CI skips (#[ignore]-tagged equilibrium drape and swatch
+# measurement tests, see issue #62). Per-push CI stays fast; this workflow is
+# the bounded scheduled enforcement that nothing in the slow suite silently
+# regresses. Can also be dispatched manually before milestone approvals.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  rust-full:
+    name: Rust - full test suite incl. long solver validation, coverage, audit
+    runs-on: ubuntu-latest
+    env:
+      DAISY_TEST_DATABASE_URL: postgres://daisy:daisy_ci_password@localhost:5432/daisy_test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: daisy
+          POSTGRES_PASSWORD: daisy_ci_password
+          POSTGRES_DB: daisy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U daisy -d daisy_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - name: Install coverage and audit tools
+        uses: taiki-e/install-action@v2.91.0
+        with:
+          tool: cargo-llvm-cov@0.9.1,cargo-audit@0.23.0
+      - name: Full test suite including long solver validation
+        run: cargo test --workspace -- --include-ignored
+      - name: Full coverage including long solver validation
+        run: mkdir -p target/coverage && cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info -- --include-ignored
+      - name: Upload Rust coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: rust-lcov-full
+          path: target/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
+      - name: Coverage floor
+        run: node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90
+      - name: RustSec dependency audit
+        run: cargo audit --deny warnings

@@ -17,6 +17,7 @@ fn tensile_spec(angle: f64) -> SwatchSpec {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn tensile_response_is_multi_point_and_monotonic() {
     let result = run_tensile_swatch(
         &preset_crisp_woven(),
@@ -43,6 +44,7 @@ fn tensile_response_is_multi_point_and_monotonic() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn directional_stretch_is_measurably_distinct() {
     // The knit configures strongly distinct directions (weft compliance
     // roughly 6x warp), so the solver response must differ measurably.
@@ -69,6 +71,7 @@ fn directional_stretch_is_measurably_distinct() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn bias_is_measurably_distinct_from_warp_and_weft() {
     let knit = preset_stretch_knit();
     let warp = run_tensile_swatch(&knit, &tensile_spec(0.0), &[8.0], &settings()).unwrap();
@@ -90,6 +93,7 @@ fn bias_is_measurably_distinct_from_warp_and_weft() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn directional_bending_is_measurably_distinct() {
     // A synthetic material with strongly split directional bending numbers
     // must show direction-dependent cantilever deflection.
@@ -109,6 +113,7 @@ fn directional_bending_is_measurably_distinct() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn bending_presets_are_ordered_in_response() {
     let heavy = run_bending_swatch(&preset_heavy_woven(), &tensile_spec(0.0), &settings()).unwrap();
     let crisp = run_bending_swatch(&preset_crisp_woven(), &tensile_spec(0.0), &settings()).unwrap();
@@ -135,6 +140,7 @@ fn bending_presets_are_ordered_in_response() {
 }
 
 #[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
 fn settling_is_deterministic() {
     let a = run_settling_swatch(&preset_crisp_woven(), &tensile_spec(0.0), &settings()).unwrap();
     let b = run_settling_swatch(&preset_crisp_woven(), &tensile_spec(0.0), &settings()).unwrap();

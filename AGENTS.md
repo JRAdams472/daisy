@@ -24,7 +24,14 @@ format is `docs/pattern-schema-v0.md`.
 
 ## Commands
 
-- `cargo test` - run Rust tests and regenerate TypeScript schema bindings
+- `cargo test` - run Rust tests and regenerate TypeScript schema bindings.
+  This is the fast suite: long-running solver equilibrium tests (full
+  accurate-drape validation runs, swatch material measurement fixtures) are
+  `#[ignore]`-tagged and skipped here. Per-push CI runs this fast suite.
+- `cargo test --workspace -- --include-ignored` - run the complete Rust suite
+  including long solver validation. Required locally before submitting proof
+  of completion for solver-affecting work; runs unattended in the nightly
+  GitHub workflow.
 - `cargo fmt --check` - check Rust formatting
 - `cargo clippy --all-targets -- -D warnings` - lint Rust
 - `git diff --exit-code -- clients/web/src/types/generated` - verify generated
@@ -32,7 +39,8 @@ format is `docs/pattern-schema-v0.md`.
 - `mkdir -p target/coverage` - create the coverage output directory
 - `cargo llvm-cov --workspace --lcov --output-path target/coverage/lcov.info` -
   collect Rust line coverage (requires `cargo-llvm-cov` and
-  `llvm-tools-preview`)
+  `llvm-tools-preview`). For the authoritative full coverage measurement
+  including long solver validation, append `-- --include-ignored`.
 - `node tools/covercheck.mjs target/coverage/lcov.info -floor 80 -goal 90` -
   enforce the coverage floor
 - `cargo audit --deny warnings` - scan `Cargo.lock` against the RustSec

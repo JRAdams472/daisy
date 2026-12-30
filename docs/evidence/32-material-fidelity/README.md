@@ -22,7 +22,7 @@ so it travels with the implementation.
 
 Machine-readable golden: `data/golden/material-swatch.json`, regenerated
 deterministically with
-`DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden`.
+`DAISY_GOLDEN_UPDATE=1 cargo test -p pattern-kernel --test material_golden -- --include-ignored`.
 Content per preset family: full material settings (multi-point
 force-elongation curves per direction, bending numbers, damping, friction,
 density, thickness), provenance documentation, tensile response at three
