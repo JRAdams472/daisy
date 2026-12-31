@@ -13,7 +13,7 @@ serde.workspace = true
 serde_json.workspace = true
 ts-rs.workspace = true
 spade = "=2.15.1"
-rapier-cloth-core = { version = "=0.4.0", default-features = false, features = ["f64"] }
+rapier-cloth-core = { path = "../../vendor/rapier-cloth-core", default-features = false, features = ["f64"] }
 roxmltree = "=0.20.0"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

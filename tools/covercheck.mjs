@@ -30,6 +30,12 @@ const ROOT_MARKERS = ["/rust/crates/", "/clients/", "/tools/"];
 const SKIP_FILE = [
   /(^|\/)target\//,
   /(^|\/)node_modules\//,
+  // Vendored third-party sources (#71): rapier-cloth-core is absorbed
+  // upstream library code, not Daisy-authored logic. Excluded from the floor
+  // like generated bindings; the follow-up investigation tracks stripping
+  // dead surface/garment modules and porting the upstream test suite so the
+  // remainder can return to the floor.
+  /(^|\/)rust\/vendor\//,
   /(^|\/)clients\/web\/src\/types\/generated\//,
   /(^|\/)(tests|__tests__|e2e)\//,
   /\.(test|spec)\.[jt]sx?$/,

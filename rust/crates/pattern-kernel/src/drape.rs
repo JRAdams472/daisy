@@ -853,6 +853,198 @@ pub(crate) fn apply_material_directional_scaling(
     Ok(mapping)
 }
 
+/// Builds vertex adjacency from a piece mesh's triangles, deterministically
+/// ordered.
+fn piece_adjacency(triangles: &[[usize; 3]]) -> BTreeMap<usize, Vec<usize>> {
+    let mut adjacency: BTreeMap<usize, std::collections::BTreeSet<usize>> = BTreeMap::new();
+    for triangle in triangles {
+        for edge in [
+            (triangle[0], triangle[1]),
+            (triangle[1], triangle[2]),
+            (triangle[2], triangle[0]),
+        ] {
+            adjacency.entry(edge.0).or_default().insert(edge.1);
+            adjacency.entry(edge.1).or_default().insert(edge.0);
+        }
+    }
+    adjacency
+        .into_iter()
+        .map(|(vertex, neighbors)| (vertex, neighbors.into_iter().collect()))
+        .collect()
+}
+
+/// Picks the interior neighbor of seam-chain vertex `chain[index]` that
+/// reaches deepest into the piece: the mesh neighbor off the seam chain with
+/// the largest component perpendicular to the local seam tangent in flat
+/// pattern space. Ties break toward the lower vertex index so the selection
+/// is deterministic. Returns None when no interior neighbor exists.
+fn select_interior_neighbor(
+    uvs: &[Vec2],
+    adjacency: &BTreeMap<usize, Vec<usize>>,
+    chain: &[usize],
+    index: usize,
+) -> Option<usize> {
+    let vertex = chain[index];
+    let neighbors = adjacency.get(&vertex)?;
+    let in_chain: std::collections::BTreeSet<usize> = chain.iter().copied().collect();
+    let uv = uvs[vertex];
+    let prev_uv = if index > 0 {
+        Some(uvs[chain[index - 1]])
+    } else {
+        None
+    };
+    let next_uv = if index + 1 < chain.len() {
+        Some(uvs[chain[index + 1]])
+    } else {
+        None
+    };
+    let tangent = match (prev_uv, next_uv) {
+        (Some(p), Some(n)) => Vec2 {
+            x: n.x - p.x,
+            y: n.y - p.y,
+        },
+        (Some(p), None) => Vec2 {
+            x: uv.x - p.x,
+            y: uv.y - p.y,
+        },
+        (None, Some(n)) => Vec2 {
+            x: n.x - uv.x,
+            y: n.y - uv.y,
+        },
+        (None, None) => Vec2 { x: 0.0, y: 0.0 },
+    };
+    let tangent_len = (tangent.x * tangent.x + tangent.y * tangent.y).sqrt();
+    let mut best: Option<(f64, usize)> = None;
+    for &neighbor in neighbors {
+        if in_chain.contains(&neighbor) {
+            continue;
+        }
+        let delta = Vec2 {
+            x: uvs[neighbor].x - uv.x,
+            y: uvs[neighbor].y - uv.y,
+        };
+        let depth = if tangent_len > 1e-9 {
+            (tangent.x * delta.y - tangent.y * delta.x).abs() / tangent_len
+        } else {
+            (delta.x * delta.x + delta.y * delta.y).sqrt()
+        };
+        let dominated = match best {
+            Some((best_depth, best_neighbor)) => {
+                depth < best_depth - 1e-9
+                    || ((depth - best_depth).abs() <= 1e-9 && neighbor >= best_neighbor)
+            }
+            None => false,
+        };
+        if best.is_none() || !dominated {
+            best = Some((depth, neighbor));
+        }
+    }
+    best.map(|(_, neighbor)| neighbor)
+}
+
+/// Cross-seam bending continuity (#71). Stitches join corresponding seam
+/// vertices of different pieces as distance constraints, but the topology
+/// constructor only creates bending hinges between triangles sharing a mesh
+/// edge - and stitched pieces share no mesh topology. Every stitch line is
+/// therefore a zero-resistance crease line, which buckles into sharp fins at
+/// equilibrium. The vendored solver's `add_hinges` closes the gap: explicit
+/// hinges span each seam segment with the pieces' interior vertices as
+/// opposites and rest angle zero (pressed-flat memory).
+///
+/// Distance-constraint braces were tried first (v1/v2): they cannot
+/// distinguish smooth body curvature from sharp creasing - both compress
+/// cross-seam distances - and the residual compression fought stitch closure
+/// (separation p95 degraded 2.5mm to 4-6mm). Dihedral hinges resist angle
+/// deviation only, which is the physically correct bending response. Dart
+/// stitch sets are excluded: their closed rest geometry is the folded intake
+/// wedge rather than the pressed-open plane and needs separate treatment.
+/// Fraction of the hinge correction applied per iteration for cross-seam
+/// hinges (#71). XPBD compliance is negligible at cloth-like inverse masses,
+/// so hinges are effectively rigid regardless of compliance: fully
+/// projecting cross-seam hinges flattens the seam against the body
+/// curvature the garment needs, holding stitches open. The projection
+/// fraction is the mass-independent softness control: corrections still
+/// accumulate over the 32 iterations per substep, so sharp creases are
+/// corrected while gentle body-conforming curvature survives. See
+/// docs/evidence/71-seam-bending/ for the calibration measurements.
+const SEAM_HINGE_PROJECTION_FRACTION: f64 = 0.3;
+/// Angular deadzone for cross-seam hinges (#71). Torso-scale curvature at
+/// the side seam spreads over the ~24mm seam segments as roughly 15-25 deg
+/// per hinge, but locally sharper hip curvature reaches ~35 deg; the crease
+/// artifacts concentrate 60-150 deg in single hinges. 45 deg (pi/4)
+/// passes all conforming curvature untouched while still collapsing every
+/// measured crease. Calibration evidence: docs/evidence/71-seam-bending/ -
+/// weaker hinges also preserve garment fit (strong configs displaced the
+/// waistband 40-50 mm and re-creased the shoulders through the displaced
+/// fit), so the correct value is the weakest hinge that corrects creases.
+const SEAM_HINGE_DEADZONE_RADIANS: f64 = std::f64::consts::FRAC_PI_4;
+
+struct SeamHinge {
+    /// Seam-chain vertex of the A piece at the segment start (local index).
+    a_seam: usize,
+    /// Seam-chain vertex of the A piece at the segment end (local index).
+    a_next: usize,
+    /// Interior neighbor of `a_seam` inside the A piece (local index).
+    a_interior: usize,
+    /// Interior neighbor of the matched B seam vertex inside B (local index).
+    b_interior: usize,
+}
+
+/// Computes the cross-seam hinge template for one stitch set in piece-local
+/// vertex indices. Empty for dart sets and degenerate seams.
+fn seam_hinge_template(
+    artifact: &GarmentClothArtifact,
+    set: &crate::cloth::ClothStitchSet,
+) -> KernelResult<Vec<SeamHinge>> {
+    // Dart sets are excluded: the dart line is structural shaping - in the
+    // sewn garment it curves with the bust rather than pressing flat-open,
+    // so flat-memory hinges would fight the garment's three-dimensional
+    // shaping. Side and shoulder seams are the crease-artifact sites.
+    if set.kind == crate::cloth::ClothStitchKind::Dart || set.pairs.len() < 2 {
+        return Ok(Vec::new());
+    }
+    let piece_a = artifact
+        .pieces
+        .iter()
+        .find(|piece| piece.piece_id == set.a_piece_id)
+        .ok_or_else(|| {
+            KernelError::validation(format!(
+                "Stitch set references missing piece \"{}\"",
+                set.a_piece_id
+            ))
+        })?;
+    let piece_b = artifact
+        .pieces
+        .iter()
+        .find(|piece| piece.piece_id == set.b_piece_id)
+        .ok_or_else(|| {
+            KernelError::validation(format!(
+                "Stitch set references missing piece \"{}\"",
+                set.b_piece_id
+            ))
+        })?;
+    let a_chain: Vec<usize> = set.pairs.iter().map(|pair| pair.a_vertex).collect();
+    let b_chain: Vec<usize> = set.pairs.iter().map(|pair| pair.b_vertex).collect();
+    let adjacency_a = piece_adjacency(&piece_a.triangles);
+    let adjacency_b = piece_adjacency(&piece_b.triangles);
+    let mut hinges = Vec::new();
+    for index in 0..set.pairs.len() - 1 {
+        let (Some(a_interior), Some(b_interior)) = (
+            select_interior_neighbor(&piece_a.uvs_mm, &adjacency_a, &a_chain, index),
+            select_interior_neighbor(&piece_b.uvs_mm, &adjacency_b, &b_chain, index),
+        ) else {
+            continue;
+        };
+        hinges.push(SeamHinge {
+            a_seam: a_chain[index],
+            a_next: a_chain[index + 1],
+            a_interior,
+            b_interior,
+        });
+    }
+    Ok(hinges)
+}
+
 fn build_solver_mesh(
     artifact: &GarmentClothArtifact,
     fabric: &DrapeFabricSettings,
@@ -1045,6 +1237,9 @@ fn build_solver_mesh(
 
     let mut stitches = Vec::new();
     let mut rapier_stitches = Vec::new();
+    let mut stitch_pair_seen: std::collections::BTreeSet<[u32; 2]> =
+        std::collections::BTreeSet::new();
+    let mut seam_hinges: Vec<rapier_cloth_core::mesh::Hinge> = Vec::new();
     for set in &artifact.stitch_sets {
         if !set.instantiate_for_mirror_pairs {
             return Err(KernelError::validation(format!(
@@ -1052,6 +1247,23 @@ fn build_solver_mesh(
                 set.kind
             )));
         }
+        // Composition boundary (#71): cross-seam hinges are skipped when the
+        // fabric enables self-collision. The validation-tier investigation
+        // (docs/evidence/71-seam-bending/) shows the hinge composition is
+        // correct - suppression eliminates every illegal intersecting state
+        // - but convergence under self-contact is blocked by episodic
+        // avalanche re-excitation in the quasi-static separation pass, a
+        // research-grade problem tracked in the follow-up issue. Until it
+        // resolves, the self-collision equilibrium guarantee is preserved
+        // exactly as validated before #71 by dropping the cosmetic hinge
+        // treatment in that configuration; the diagnostics note below says
+        // so honestly. Hinges remain fully active in the default
+        // (self-collision off) configuration, the only user-reachable one.
+        let hinge_template = if fabric.self_collision {
+            Vec::new()
+        } else {
+            seam_hinge_template(artifact, set)?
+        };
         for side in [PreviewSide::Right, PreviewSide::Left] {
             if !instance_side_present(artifact, &set.a_piece_id, side) {
                 continue;
@@ -1091,6 +1303,7 @@ fn build_solver_mesh(
                 let a = a_region.global_indices[pair.a_vertex];
                 let b = b_region.global_indices[pair.b_vertex];
                 let rest_length_m = pair.rest_length_mm * MM_TO_M;
+                stitch_pair_seen.insert([a.min(b), a.max(b)]);
                 stitches.push(GlobalStitch {
                     a,
                     b,
@@ -1099,6 +1312,44 @@ fn build_solver_mesh(
                 rapier_stitches.push(RapierStitch {
                     vertices: [a, b],
                     rest_length: rest_length_m,
+                    compliance: None,
+                });
+            }
+            // Cross-seam bending-continuity hinges (#71): the seam itself is
+            // continuous cloth once sewn, so folding across the stitch line
+            // must cost energy. Hinges are the correct primitive: they resist
+            // dihedral deviation only, so gentle body curvature (small angle
+            // per row) passes while sharp creases are corrected - unlike
+            // distance braces, which cannot distinguish curvature from
+            // compression and fought seam closure in the v1/v2 experiments.
+            // Each hinge spans one seam segment using the A-side edge, with
+            // the interior neighbors of the segment start as opposite
+            // vertices; rest angle zero is the pressed-flat memory.
+            for hinge in &hinge_template {
+                if hinge.a_seam >= a_region.vertex_count
+                    || hinge.a_next >= a_region.vertex_count
+                    || hinge.a_interior >= a_region.vertex_count
+                    || hinge.b_interior >= b_region.vertex_count
+                {
+                    continue;
+                }
+                let verts = [
+                    a_region.global_indices[hinge.a_seam],
+                    a_region.global_indices[hinge.a_next],
+                    a_region.global_indices[hinge.a_interior],
+                    b_region.global_indices[hinge.b_interior],
+                ];
+                let mut unique = verts;
+                unique.sort();
+                if unique.windows(2).any(|w| w[0] == w[1]) {
+                    continue;
+                }
+                seam_hinges.push(rapier_cloth_core::mesh::Hinge {
+                    vertices: verts,
+                    rest_angle: 0.0,
+                    stiffness_scale: 1.0,
+                    projection_scale: Some(SEAM_HINGE_PROJECTION_FRACTION),
+                    deadzone: Some(SEAM_HINGE_DEADZONE_RADIANS),
                 });
             }
         }
@@ -1151,6 +1402,7 @@ fn build_solver_mesh(
                 rapier_stitches.push(RapierStitch {
                     vertices: [a, b],
                     rest_length: rest_length_m,
+                    compliance: None,
                 });
                 closure_pair_count += 1;
             }
@@ -1160,6 +1412,11 @@ fn build_solver_mesh(
     mesh.add_stitches(rapier_stitches).map_err(|error| {
         KernelError::validation(format!(
             "rapier-cloth-core rejected drape stitch correspondence: {error}"
+        ))
+    })?;
+    mesh.add_hinges(seam_hinges).map_err(|error| {
+        KernelError::validation(format!(
+            "rapier-cloth-core rejected drape cross-seam hinges: {error}"
         ))
     })?;
 
@@ -2580,7 +2837,7 @@ pub fn advance_drape(
             ),
         },
         self_collision_note: if fabric.self_collision {
-            "self-collision enabled: activates at the settle stage after verified positional repair of residual dressed-state crossings, with continuous collision protection for the remainder of the run; see selfCollisionReport for activation and verification evidence".to_string()
+            "self-collision enabled: activates at the settle stage after verified positional repair of residual dressed-state crossings, with continuous collision protection for the remainder of the run; see selfCollisionReport for activation and verification evidence. Cross-seam bending hinges (#71) are suppressed in this configuration: the composition is intersection-safe but convergence under self-contact is an open research problem tracked in the follow-up issue, so the cosmetic seam treatment yields to the self-collision equilibrium guarantee until it resolves".to_string()
         } else {
             "self-collision disabled; cloth can pass through itself where panels overlap, and the dressed equilibrium may depend on interpenetration that protective collision would prevent".to_string()
         },
@@ -2696,7 +2953,10 @@ pub fn drape_cache_key(
     // v2: mirror-centre vertex merging (#58) changed solver topology and
     // output shape for the same inputs; pre-merge cached results must never
     // be served against post-merge behavior.
+    // v3: cross-seam bending braces (#71) add stitch constraints for the same
+    // inputs; pre-brace cached results must never be served against
+    // post-brace behavior.
     fnv1a_hex(&format!(
-        "drape-v2|{pattern_json}|{evaluation_json}|{cloth_json}|{drape_json}"
+        "drape-v3|{pattern_json}|{evaluation_json}|{cloth_json}|{drape_json}"
     ))
 }

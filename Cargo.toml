@@ -4,6 +4,7 @@ members = [
   "rust/crates/pattern-schema",
   "rust/crates/pattern-kernel",
   "rust/crates/server",
+  "rust/vendor/rapier-cloth-core",
 ]
 
 [workspace.package]

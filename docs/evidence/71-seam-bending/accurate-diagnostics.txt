@@ -1,0 +1,3 @@
+STATUS: Accurate drape complete
+
+Drape diagnosticsStatusEquilibrium reachedSolver steps799 steps (1.66 s simulated)Runtime10.5 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 3.09 mm, max 3.42 mmStrainp95 2.5%, excess p95 0.57 mmSelf-collisiondisabled — overlapping panels can interpenetrateFabric150 gsm woven-like default
