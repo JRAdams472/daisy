@@ -87,6 +87,15 @@ pub struct Solver {
     contact_states: Vec<ContactState>,
     next_contact_states: Vec<ContactState>,
     surface_contacts: Vec<SurfaceContact>,
+    // Participants of cloth-cloth self-contacts from the latest query (#73).
+    // Hinges opt in to yielding in these regions via `yields_to_contact`:
+    // bending is a weak force that never overcomes contact pressure in real
+    // cloth, and persisting rotates vertices tangentially along the contact
+    // surface until they slip past the discrete contact margin - the
+    // slow-penetration failure mode of the #71 hinge x self-collision
+    // composition. Each individual motion is small and surface-parallel, so
+    // neither discrete contacts nor continuous certification can catch it.
+    contact_vertex: Vec<bool>,
     surface_states: Vec<SurfaceContactState>,
     previous_surface_states: Vec<SurfaceContactState>,
     next_surface_states: Vec<SurfaceContactState>,
@@ -380,6 +389,16 @@ impl Solver {
             }
             for (j, hinge) in cloth.mesh.hinges().iter().enumerate() {
                 let ids = hinge.vertices.map(|i| i as usize);
+                if hinge.yields_to_contact {
+                    // Contact yielding (#73): bending never overcomes contact
+                    // pressure in real cloth.
+                    if ids
+                        .iter()
+                        .any(|&i| i < self.contact_vertex.len() && self.contact_vertex[i])
+                    {
+                        continue;
+                    }
+                }
                 let (angle, g) = angle_and_gradients(ids.map(|i| self.positions[i]))
                     .ok_or(ClothError::DegenerateConstraint)?;
                 let denom: Real = g
@@ -944,6 +963,23 @@ impl Solver {
             c.validate(self.positions.len())?;
             if i > 0 && self.surface_contacts[i - 1].key == c.key {
                 return Err(ClothError::InvalidSurfaceContact("duplicate contact key"));
+            }
+        }
+        self.contact_vertex.resize(self.positions.len(), false);
+        self.contact_vertex.fill(false);
+        for c in &self.surface_contacts {
+            let external = c
+                .key
+                .features
+                .iter()
+                .any(|f| matches!(f, crate::SurfaceFeature::External { .. }));
+            if external {
+                continue;
+            }
+            for &p in &c.particles {
+                if let Some(slot) = self.contact_vertex.get_mut(p as usize) {
+                    *slot = true;
+                }
             }
         }
         Ok(())

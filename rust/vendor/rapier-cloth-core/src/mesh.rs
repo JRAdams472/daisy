@@ -36,6 +36,16 @@ pub struct Hinge {
     /// deadzone passes the former and corrects the latter. `None` corrects
     /// any deviation (standard XPBD behavior).
     pub deadzone: Option<Real>,
+    /// Whether this hinge yields to cloth-cloth contact (#73): when any of
+    /// its vertices participates in a self-contact in the latest collision
+    /// query, the hinge exerts no correction that iteration. Physically,
+    /// bending is a weak force that never overcomes contact pressure;
+    /// persisting rotates vertices tangentially along the contact surface
+    /// until they slip past the discrete contact margin, which neither
+    /// discrete contacts nor continuous certification can prevent. Hinges
+    /// that model cosmetic pressing (cross-seam continuity) should opt in;
+    /// structural interior bending hinges should not.
+    pub yields_to_contact: bool,
 }
 
 /// A thread between two vertices of one cloth, for example along a seam
@@ -170,6 +180,7 @@ impl ClothMesh {
                     stiffness_scale: 1.0,
                     projection_scale: None,
                     deadzone: None,
+                    yields_to_contact: false,
                 });
             }
         }

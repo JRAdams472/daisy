@@ -35,6 +35,24 @@ CAD system and not a static pattern marketplace. The canonical library,
 measurement-driven evaluation, alteration deltas, and sharing lifecycle are
 central to the product.
 
+## Long-term interaction vision (user-stated 2026-05)
+
+Drafting-first, always — the drafting board is the primary workspace and 3D is
+a validation view, never the authoring surface. But the garment model is
+**modular**: sleeves, collars, skirts and other components attach to a host
+garment like lego blocks — seam a new arm into an armscye, a collar onto a
+neckline, join a bodice to a skirt for a full dress — and the assembled pieces
+drape as a single unit on the form so the user sees what the combination
+actually looks like before committing. Then the full assembled pattern prints
+true-scale. The reference point for the assembly-and-drape experience is the
+CLO3D class of tools (2D pieces, seam pairing, simulated single-unit drape);
+the difference is that Daisy stays drafting-first and parametric, with 3D as
+the honest preview of what the drafted pieces will do. Implications that bite
+early: components need attachment-compatibility rules (sleeve cap to armscye,
+collar to neckline, skirt to waist), seam correspondence is authored data
+rather than fixed pattern-internal topology, and the cloth pipeline's stitch
+sets are already the right solver-level primitive for assembly.
+
 ## Operating Context
 
 The initial product is a web application backed by a multi-user service. The

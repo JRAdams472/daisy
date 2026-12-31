@@ -1247,18 +1247,20 @@ fn build_solver_mesh(
                 set.kind
             )));
         }
-        // Composition boundary (#71): cross-seam hinges are skipped when the
-        // fabric enables self-collision. The validation-tier investigation
-        // (docs/evidence/71-seam-bending/) shows the hinge composition is
-        // correct - suppression eliminates every illegal intersecting state
-        // - but convergence under self-contact is blocked by episodic
-        // avalanche re-excitation in the quasi-static separation pass, a
-        // research-grade problem tracked in the follow-up issue. Until it
-        // resolves, the self-collision equilibrium guarantee is preserved
-        // exactly as validated before #71 by dropping the cosmetic hinge
-        // treatment in that configuration; the diagnostics note below says
-        // so honestly. Hinges remain fully active in the default
-        // (self-collision off) configuration, the only user-reachable one.
+        // Composition boundary (#71, refined #73): cross-seam hinges are
+        // skipped when the fabric enables self-collision. The mechanism is
+        // now fully measured (docs/evidence/71-seam-bending/): compressed
+        // cloth layering is perpetually stick-slip at realistic friction in
+        // XPBD, so the max-instantaneous-velocity equilibrium gate never
+        // fires in interleaved states even though 99% of the garment sits
+        // below 1 mm/s. Hinge vertices sit exactly at the interleaving
+        // front, so the composition inherits the worst of the trapped
+        // vertex jitter. The boundary holds until the percentile-based
+        // equilibrium criterion lands (the follow-up to #73); the
+        // dissipation modeling that would make true static quiet reachable
+        // is back-burner research (#75). Hinges remain fully active in the
+        // default (self-collision off) configuration, the only
+        // user-reachable one.
         let hinge_template = if fabric.self_collision {
             Vec::new()
         } else {
@@ -1350,6 +1352,7 @@ fn build_solver_mesh(
                     stiffness_scale: 1.0,
                     projection_scale: Some(SEAM_HINGE_PROJECTION_FRACTION),
                     deadzone: Some(SEAM_HINGE_DEADZONE_RADIANS),
+                    yields_to_contact: true,
                 });
             }
         }
@@ -1567,6 +1570,31 @@ const SELF_COLLISION_REPAIR_BUDGET: usize = 32;
 /// transient quasi-statically, short enough to leave most of the settle
 /// budget for equilibrium at full thickness.
 const SELF_COLLISION_RAMP_STEPS: usize = 240;
+/// Steps over which the blend targets fade out after the thickness ramp
+/// completes (#73). The repaired configuration is not a force equilibrium
+/// of the cloth system: instant release converts the stored strain to a
+/// 100-850 mm/s avalanche in one substep (measured), which is the
+/// deterministic re-excitation event behind the metastable-equilibrium
+/// failure of the hinge x self-collision composition. Fading target
+/// compliance geometrically releases the same strain quasi-statically:
+/// contacts engage incrementally as the hold weakens, and no substep ever
+/// sees a large force discontinuity. 120 steps multiplies compliance by
+/// ~1.08^120 (four orders of magnitude), effectively full release.
+const SELF_COLLISION_RELEASE_FADE_STEPS: usize = 120;
+
+/// Coulomb friction while a self-collision garment dresses, separates, and
+/// releases (#73). Compressed cloth layering is stick-slip at realistic
+/// fabric friction: the XPBD model lacks the internal hysteresis that lets
+/// real fabric dissipate slip energy, so interleaved garments avalanche
+/// episodically and never reach static quiet (measured: sustained 100-850
+/// mm/s events at friction 0.5; dose-response confirmed across 0.05/0.5/2.0).
+/// Near-zero friction lets layers slide into low-energy configurations the
+/// way hand-adjusted dressing does. A state at rest under low friction
+/// remains at rest when friction rises  -  friction can only resist motion  -
+/// so the equilibrium reached this way is a valid equilibrium of the real
+/// system; nominal friction is restored over the post-release ramp window
+/// before the artifact is captured.
+const SELF_COLLISION_SEPARATION_FRICTION: f64 = 0.05;
 
 /// Starting thickness as a fraction of the physical value. Nonzero so the
 /// contact machinery exercises the full code path from the first protected
@@ -2654,12 +2682,21 @@ pub fn advance_drape(
                 });
             }
             // Targets persist at their final positions through the thickness
-            // ramp window after activation, then release.
+            // ramp window after activation, then fade out geometrically
+            // rather than releasing in one substep (#73 - see the constant
+            // documentation for the measured avalanche evidence).
             if self_collision_active {
                 if let Some(activation) = self_collision_activation_step {
-                    if step_index >= activation + SELF_COLLISION_RAMP_STEPS {
+                    let release_start = activation + SELF_COLLISION_RAMP_STEPS;
+                    if step_index >= release_start + SELF_COLLISION_RELEASE_FADE_STEPS {
                         self_collision_blend = None;
                         blend_targets.clear();
+                    } else if step_index >= release_start {
+                        let fade = (step_index - release_start) as f64;
+                        let factor = 1.08f64.powf(fade);
+                        for target in blend_targets.iter_mut() {
+                            target.compliance = settings.attachment_compliance * factor;
+                        }
                     }
                 }
             }
@@ -2730,6 +2767,37 @@ pub fn advance_drape(
                 }
             }
         }
+        // Self-collision friction choreography (#73): near-zero friction
+        // while the garment dresses, separates, and releases (see the
+        // constant documentation for the stick-slip mechanism), then a
+        // linear restoration to nominal fabric friction over the thickness
+        // ramp window after release. Applies only to self-collision runs:
+        // form-only drapes already converge at nominal friction.
+        if fabric.self_collision {
+            let low = SELF_COLLISION_SEPARATION_FRICTION;
+            let nominal = fabric.effective_friction();
+            let wanted = if let Some(activation) = self_collision_activation_step {
+                let release_end =
+                    activation + SELF_COLLISION_RAMP_STEPS + SELF_COLLISION_RELEASE_FADE_STEPS;
+                if step_index >= release_end + SELF_COLLISION_RAMP_STEPS {
+                    nominal
+                } else if step_index >= release_end {
+                    let t = (step_index - release_end) as f64 / SELF_COLLISION_RAMP_STEPS as f64;
+                    low + (nominal - low) * t
+                } else {
+                    low
+                }
+            } else {
+                low
+            };
+            if (cloth.material().friction - wanted).abs() > 1.0e-9 {
+                cloth.set_material_friction(wanted).map_err(|error| {
+                    KernelError::validation(format!(
+                        "rapier-cloth-core rejected a friction ramp update: {error}"
+                    ))
+                })?;
+            }
+        }
         let gravity =
             rapier_cloth_core::Vec3::new(0.0, 0.0, -GRAVITY_M_PER_S2 * frame.gravity_scale);
         let active = active_attachments_at_step(&settings, step_index, &attachments);
@@ -2772,13 +2840,6 @@ pub fn advance_drape(
             .fold(0.0f64, f64::max);
         final_max_velocity_mm_per_s = max_velocity * 1000.0;
         // Temporary #33 diagnostic instrumentation — removed before merge.
-        if std::env::var("DAISY_DEBUG_SC").is_ok() {
-            eprintln!(
-                "sc-step {} vmax={:.1}mm/s",
-                step_index,
-                max_velocity * 1000.0
-            );
-        }
         if frame.stage == DrapeStage::Settle
             && max_velocity * 1000.0 < settings.equilibrium_velocity_mm_per_s
         {
@@ -2837,7 +2898,7 @@ pub fn advance_drape(
             ),
         },
         self_collision_note: if fabric.self_collision {
-            "self-collision enabled: activates at the settle stage after verified positional repair of residual dressed-state crossings, with continuous collision protection for the remainder of the run; see selfCollisionReport for activation and verification evidence. Cross-seam bending hinges (#71) are suppressed in this configuration: the composition is intersection-safe but convergence under self-contact is an open research problem tracked in the follow-up issue, so the cosmetic seam treatment yields to the self-collision equilibrium guarantee until it resolves".to_string()
+            "self-collision enabled: activates at the settle stage after verified positional repair of residual dressed-state crossings, with continuous collision protection for the remainder of the run; see selfCollisionReport for activation and verification evidence. Cross-seam bending hinges (#71) are suppressed in this configuration: the composition is intersection-safe but convergence under self-contact awaits the percentile equilibrium criterion tracked in #73, so the cosmetic seam treatment yields to the self-collision equilibrium guarantee until it lands".to_string()
         } else {
             "self-collision disabled; cloth can pass through itself where panels overlap, and the dressed equilibrium may depend on interpenetration that protective collision would prevent".to_string()
         },
