@@ -839,3 +839,253 @@ fn mirror_centre_lines_show_no_ridge_at_equilibrium() {
         }
     }
 }
+
+/// ---- #71 cross-seam bending continuity regression coverage ----
+///
+/// Stitched seams join pieces that share no mesh topology, so no bending
+/// hinge spanned any stitch line and every seam creased sharply at
+/// equilibrium. Pre-fix fold-angle minima on this exact case were 30 deg at
+/// the shoulders and 77 deg at the side seams (180 deg = flat); with
+/// cross-seam hinges they measure 62+ and 106+ deg. The thresholds below
+/// sit decisively between the two regimes.
+fn test_piece_adjacency(triangles: &[[usize; 3]]) -> std::collections::BTreeMap<usize, Vec<usize>> {
+    let mut adjacency: std::collections::BTreeMap<usize, std::collections::BTreeSet<usize>> =
+        std::collections::BTreeMap::new();
+    for triangle in triangles {
+        for edge in [
+            (triangle[0], triangle[1]),
+            (triangle[1], triangle[2]),
+            (triangle[2], triangle[0]),
+        ] {
+            adjacency.entry(edge.0).or_default().insert(edge.1);
+            adjacency.entry(edge.1).or_default().insert(edge.0);
+        }
+    }
+    adjacency
+        .into_iter()
+        .map(|(vertex, neighbors)| (vertex, neighbors.into_iter().collect()))
+        .collect()
+}
+
+fn test_interior_neighbor(
+    uvs: &[pattern_kernel::geometry::Vec2],
+    adjacency: &std::collections::BTreeMap<usize, Vec<usize>>,
+    chain: &[usize],
+    index: usize,
+) -> Option<usize> {
+    let vertex = chain[index];
+    let neighbors = adjacency.get(&vertex)?;
+    let in_chain: std::collections::BTreeSet<usize> = chain.iter().copied().collect();
+    let uv = uvs[vertex];
+    let prev_uv = index.checked_sub(1).map(|i| uvs[chain[i]]);
+    let next_uv = (index + 1 < chain.len()).then(|| uvs[chain[index + 1]]);
+    let tangent = match (prev_uv, next_uv) {
+        (Some(p), Some(n)) => (n.x - p.x, n.y - p.y),
+        (Some(p), None) => (uv.x - p.x, uv.y - p.y),
+        (None, Some(n)) => (n.x - uv.x, n.y - uv.y),
+        (None, None) => (0.0, 0.0),
+    };
+    let tangent_len = (tangent.0 * tangent.0 + tangent.1 * tangent.1).sqrt();
+    let mut best: Option<(f64, usize)> = None;
+    for &neighbor in neighbors {
+        if in_chain.contains(&neighbor) {
+            continue;
+        }
+        let delta = (uvs[neighbor].x - uv.x, uvs[neighbor].y - uv.y);
+        let depth = if tangent_len > 1e-9 {
+            (tangent.0 * delta.1 - tangent.1 * delta.0).abs() / tangent_len
+        } else {
+            (delta.0 * delta.0 + delta.1 * delta.1).sqrt()
+        };
+        let dominated = match best {
+            Some((best_depth, best_neighbor)) => {
+                depth < best_depth - 1e-9
+                    || ((depth - best_depth).abs() <= 1e-9 && neighbor >= best_neighbor)
+            }
+            None => false,
+        };
+        if best.is_none() || !dominated {
+            best = Some((depth, neighbor));
+        }
+    }
+    best.map(|(_, neighbor)| neighbor)
+}
+
+/// Fold angle in degrees across one seam segment at equilibrium: 180 means
+/// the panels are coplanar (pressed flat), small values are sharp creases.
+/// Uses the hinge faces of the fix itself: the seam edge on the A piece with
+/// each panel interior neighbor as the opposite vertex.
+fn seam_fold_angle_deg(
+    a_pos: &[pattern_kernel::form::Vec3],
+    b_pos: &[pattern_kernel::form::Vec3],
+    a_seam: usize,
+    a_next: usize,
+    a_interior: usize,
+    b_interior: usize,
+) -> Option<f64> {
+    fn sub(a: pattern_kernel::form::Vec3, b: pattern_kernel::form::Vec3) -> (f64, f64, f64) {
+        (a.x - b.x, a.y - b.y, a.z - b.z)
+    }
+    fn cross(a: (f64, f64, f64), b: (f64, f64, f64)) -> (f64, f64, f64) {
+        (
+            a.1 * b.2 - a.2 * b.1,
+            a.2 * b.0 - a.0 * b.2,
+            a.0 * b.1 - a.1 * b.0,
+        )
+    }
+    fn len(a: (f64, f64, f64)) -> f64 {
+        (a.0 * a.0 + a.1 * a.1 + a.2 * a.2).sqrt()
+    }
+    let e0 = a_pos[a_seam];
+    let e1 = a_pos[a_next];
+    let oa = a_pos[a_interior];
+    let ob = b_pos[b_interior];
+    // Faces follow the solver hinge convention: (e0, e1, oppA) and
+    // (e1, e0, oppB); consistent winding makes flat panels read as parallel
+    // normals.
+    let n_a = cross(sub(e1, e0), sub(oa, e0));
+    let n_b = cross(sub(e0, e1), sub(ob, e1));
+    let (la, lb) = (len(n_a), len(n_b));
+    if la < 1e-9 || lb < 1e-9 {
+        return None;
+    }
+    let cos = (n_a.0 * n_b.0 + n_a.1 * n_b.1 + n_a.2 * n_b.2) / (la * lb);
+    let normal_angle = cos.clamp(-1.0, 1.0).acos().to_degrees();
+    Some(180.0 - normal_angle)
+}
+
+#[test]
+#[ignore = "long solver validation: runs in nightly CI and locally with --include-ignored (#62)"]
+fn stitch_lines_show_no_sharp_crease_at_equilibrium() {
+    let solver = DrapeSolverSettings {
+        batch_steps: 200,
+        max_total_steps: 3600,
+        ..DrapeSolverSettings::default()
+    };
+    let measurements = measurements("bodice", "size12");
+    let cloth = ClothMeshOptions {
+        target_edge_length_mm: 25.0,
+        ..ClothMeshOptions::default()
+    };
+    let mut request = request_with(BODICE, measurements.clone(), cloth, solver);
+    let response = loop {
+        let response = perform_drape_work(request.clone()).expect("drape work");
+        if response.status != DrapeJobStatus::InProgress {
+            break response;
+        }
+        request.resume = Some(response.state);
+    };
+    assert_eq!(
+        response.status,
+        DrapeJobStatus::Equilibrium,
+        "bodice:size12 must reach equilibrium, got {:?}",
+        response.status
+    );
+
+    let eval_options = EvaluationOptions {
+        overrides: measurements,
+        ..EvaluationOptions::default()
+    };
+    let expanded = pattern_kernel::ops::expand_pattern_ops(&definition(BODICE), &eval_options)
+        .expect("expansion");
+    let evaluation =
+        pattern_kernel::evaluate::evaluate_pattern(&expanded, &eval_options).expect("evaluation");
+    let form =
+        pattern_kernel::form::dress_form_from_measurements(&evaluation.parameters).expect("form");
+    let cloth_artifact =
+        pattern_kernel::cloth::generate_cloth_garment(&expanded, &evaluation, &form, cloth)
+            .expect("cloth artifact")
+            .artifact;
+
+    let mut worst: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
+    for set in &cloth_artifact.stitch_sets {
+        if set.kind == pattern_kernel::cloth::ClothStitchKind::Dart || set.pairs.len() < 2 {
+            continue;
+        }
+        let piece_a = cloth_artifact
+            .pieces
+            .iter()
+            .find(|piece| piece.piece_id == set.a_piece_id)
+            .expect("stitch piece a");
+        let piece_b = cloth_artifact
+            .pieces
+            .iter()
+            .find(|piece| piece.piece_id == set.b_piece_id)
+            .expect("stitch piece b");
+        // Measure on the left instances when mirrored, the sole instance
+        // otherwise; piece-local vertex order carries into the artifact.
+        let instance_a = response
+            .artifact
+            .instances
+            .iter()
+            .find(|instance| {
+                instance.source_piece_id == set.a_piece_id
+                    && matches!(instance.side, pattern_kernel::wrap::PreviewSide::Left)
+            })
+            .or_else(|| {
+                response
+                    .artifact
+                    .instances
+                    .iter()
+                    .find(|instance| instance.source_piece_id == set.a_piece_id)
+            })
+            .expect("draped instance a");
+        let instance_b = response
+            .artifact
+            .instances
+            .iter()
+            .find(|instance| {
+                instance.source_piece_id == set.b_piece_id
+                    && matches!(instance.side, pattern_kernel::wrap::PreviewSide::Left)
+            })
+            .or_else(|| {
+                response
+                    .artifact
+                    .instances
+                    .iter()
+                    .find(|instance| instance.source_piece_id == set.b_piece_id)
+            })
+            .expect("draped instance b");
+        let a_chain: Vec<usize> = set.pairs.iter().map(|pair| pair.a_vertex).collect();
+        let b_chain: Vec<usize> = set.pairs.iter().map(|pair| pair.b_vertex).collect();
+        let adjacency_a = test_piece_adjacency(&piece_a.triangles);
+        let adjacency_b = test_piece_adjacency(&piece_b.triangles);
+        for index in 0..set.pairs.len() - 1 {
+            let (Some(ai), Some(bi)) = (
+                test_interior_neighbor(&piece_a.uvs_mm, &adjacency_a, &a_chain, index),
+                test_interior_neighbor(&piece_b.uvs_mm, &adjacency_b, &b_chain, index),
+            ) else {
+                continue;
+            };
+            if let Some(angle) = seam_fold_angle_deg(
+                &instance_a.positions_mm,
+                &instance_b.positions_mm,
+                a_chain[index],
+                a_chain[index + 1],
+                ai,
+                bi,
+            ) {
+                let label = format!("{:?}-{}-{}", set.kind, set.a_piece_id, set.b_piece_id);
+                let entry = worst.entry(label).or_insert(180.0);
+                if angle < *entry {
+                    *entry = angle;
+                }
+            }
+        }
+    }
+    assert!(!worst.is_empty(), "expected measurable seam hinges");
+    for (seam, angle) in &worst {
+        eprintln!("SEAMFOLD {seam} worst={angle:.1}");
+    }
+    for (seam, angle) in &worst {
+        let threshold = if seam.starts_with("Shoulder") {
+            45.0
+        } else {
+            90.0
+        };
+        assert!(
+            *angle >= threshold,
+            "{seam}: sharpest seam fold {angle:.1} deg is below {threshold} deg - the #71 crease signature"
+        );
+    }
+}

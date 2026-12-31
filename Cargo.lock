@@ -1332,8 +1332,6 @@ dependencies = [
 [[package]]
 name = "rapier-cloth-core"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27adb15576aeb2a8c46a74c0d79ba47c7902ac60e6aba5b1d74f8225a54aec64"
 dependencies = [
  "glam",
 ]

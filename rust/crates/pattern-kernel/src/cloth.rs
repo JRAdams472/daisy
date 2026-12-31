@@ -2854,6 +2854,7 @@ fn validate_rapier_contract(
                     pair.b_vertex as u32 + b_offset,
                 ],
                 rest_length: pair.rest_length_mm * 0.001,
+                compliance: None,
             });
         }
     }
