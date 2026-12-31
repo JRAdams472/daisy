@@ -117,13 +117,34 @@ gate remains a max-instantaneous-velocity measurement that can miss by as
 little as two steps. Quiet-window capture is what production cloth
 simulators do in practice; the artifact is a valid physical rest state.
 
-## What remains (second #73 PR)
+## What shipped in the second #73 PR (the resolution)
 
-**Percentile-based equilibrium criterion.** The evidence above shows
-garment rest is a percentile property, not a max property: gate on p99
-velocity below threshold plus a max-velocity violence bound, rather than
-max-instantaneous-velocity. This is more physically honest than the #33
-original, not less, and it is robust to mesh density (trapped-vertex jitter
-scales with refinement; garment rest does not). User-approved. Once it
-lands, the hinge composition boundary is removed — hinge vertices inherit
-the same honest treatment as every other trapped vertex — and #73 closes.
+**Percentile-based equilibrium criterion.** Equilibrium is now a percentile
+property of the garment: the speed below which all but the fastest 1% of
+particles move must stay under the threshold for the window. The percentile
+statistic admits trapped-vertex numerical jitter (a few vertices in a
+garment-scale mesh, oscillating +/-0.01 mm per substep) while any
+distributed motion still blocks the gate - avalanche phases measure p99 of
+3-33 mm/s versus 0.5-0.8 in genuine quiet. The criterion is robust to mesh
+density where max-instantaneous-velocity was not. User-approved amendment
+of the #33 validation contract.
+
+**Composition boundary removed.** Cross-seam hinges generate with
+self-collision enabled: contact-aware yielding keeps the composition
+intersection-safe, and the percentile criterion treats the interleaving
+front's trapped jitter as numerical noise rather than garment motion.
+Diagnostics expose `crossSeamHingeCount` and the positive fixture asserts
+it is nonzero, pinning the composition against silent regression.
+
+**Measured resolution** (positive fixture, crispWoven 0.5 mm skirt,
+25 mm mesh): convergence in ~45-55 s wall with hinges composing, zero
+residual crossings verified by the independent artifact-space scan, bitwise
+determinism preserved across the full SC validation suite (5/5) and the
+canonical drape validation tier (9/9). Hinge crease correction measurably
+preserved in composition: mean seam crease deviation 27.9 deg protected
+versus 27.5 deg base across ~100 sewn boundary pairs - statistically
+identical. Regression pins: diagnostics `crossSeamHingeCount` nonzero
+assertion plus the protected-vs-base crease comparison in the positive
+fixture. Pre-removal feasibility measurement: the hinge-on protected run
+carried a 171-step consecutive sub-2.0 mm/s p99 quiet stretch against the
+60-step gate - 2.8x margin.

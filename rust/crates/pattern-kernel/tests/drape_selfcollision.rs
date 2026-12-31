@@ -161,6 +161,105 @@ fn mean_position_displacement_mm(
     }
 }
 
+/// Mean seam crease deviation in degrees at equilibrium: 0 means the panels
+/// are coplanar across the sewn boundary (pressed flat), larger values are
+/// sharper creases. Boundary edges are mesh edges referenced by exactly one
+/// triangle; pairs whose midpoints coincide across different instances are
+/// sewn seam segments. Hinge crease correction (#71) keeps this statistic
+/// small; the measurement detects the correction degrading or disappearing
+/// in composition (#73).
+fn mean_seam_crease_deviation_deg(
+    artifact: &pattern_kernel::drape::GarmentDrapeArtifact,
+) -> (f64, usize) {
+    use std::collections::HashMap;
+    fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+        [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    }
+    fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    }
+    fn len(a: [f64; 3]) -> f64 {
+        (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
+    }
+    struct BoundaryEdge {
+        instance: usize,
+        midpoint: [f64; 3],
+        normal: [f64; 3],
+    }
+    let mut edges = Vec::new();
+    for (instance_index, instance) in artifact.instances.iter().enumerate() {
+        let pos: Vec<[f64; 3]> = instance
+            .positions_mm
+            .iter()
+            .map(|p| [p.x, p.y, p.z])
+            .collect();
+        // Count triangle references per undirected edge, remembering one
+        // owning triangle and edge endpoint order for the normal.
+        let mut owners: HashMap<(usize, usize), (usize, usize, usize)> = HashMap::new();
+        let mut counts: HashMap<(usize, usize), usize> = HashMap::new();
+        for (t_index, t) in instance.triangles.iter().enumerate() {
+            let tri = [t[0] as usize, t[1] as usize, t[2] as usize];
+            for k in 0..3 {
+                let (a, b) = (tri[k], tri[(k + 1) % 3]);
+                let key = if a < b { (a, b) } else { (b, a) };
+                *counts.entry(key).or_insert(0) += 1;
+                owners.entry(key).or_insert((t_index, a, b));
+            }
+        }
+        for (&key, &count) in &counts {
+            if count != 1 {
+                continue;
+            }
+            let &(t_index, _, _) = owners.get(&key).expect("owner recorded");
+            let t = &instance.triangles[t_index];
+            let tri = [t[0] as usize, t[1] as usize, t[2] as usize];
+            let n = cross(sub(pos[tri[1]], pos[tri[0]]), sub(pos[tri[2]], pos[tri[0]]));
+            let nl = len(n);
+            if nl < 1e-9 {
+                continue;
+            }
+            edges.push(BoundaryEdge {
+                instance: instance_index,
+                midpoint: [
+                    (pos[key.0][0] + pos[key.1][0]) * 0.5,
+                    (pos[key.0][1] + pos[key.1][1]) * 0.5,
+                    (pos[key.0][2] + pos[key.1][2]) * 0.5,
+                ],
+                normal: [n[0] / nl, n[1] / nl, n[2] / nl],
+            });
+        }
+    }
+    let mut total = 0.0;
+    let mut count = 0usize;
+    for i in 0..edges.len() {
+        for j in (i + 1)..edges.len() {
+            if edges[i].instance == edges[j].instance {
+                continue;
+            }
+            if len(sub(edges[i].midpoint, edges[j].midpoint)) > 3.0 {
+                continue;
+            }
+            let cos = (edges[i].normal[0] * edges[j].normal[0]
+                + edges[i].normal[1] * edges[j].normal[1]
+                + edges[i].normal[2] * edges[j].normal[2])
+                .clamp(-1.0, 1.0);
+            // Coplanar panels have parallel or antiparallel normals depending
+            // on winding; crease deviation folds both onto 0.
+            let theta = cos.acos().to_degrees();
+            total += theta.min(180.0 - theta);
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return (0.0, 0);
+    }
+    (total / count as f64, count)
+}
+
 /// Positive fixture: self-contact materially affects the result. The
 /// protected run reaches equilibrium with verified zero residual crossings,
 /// and the garment shape measurably differs from the unprotected run —
@@ -189,6 +288,23 @@ fn positive_fixture_self_contact_materially_affects_result() {
         report.activation_step, report.final_crossing_pairs
     );
     assert!(report.activated, "self-collision activated");
+    assert!(
+        protected.diagnostics.cross_seam_hinge_count > 0,
+        "cross-seam hinges compose with self-collision (#73): the protected run must generate them"
+    );
+    let (base_crease, base_pairs) = mean_seam_crease_deviation_deg(&base.artifact);
+    let (protected_crease, protected_pairs) = mean_seam_crease_deviation_deg(&protected.artifact);
+    eprintln!(
+        "seam crease deviation: base {base_crease:.1} deg ({base_pairs} pairs), protected {protected_crease:.1} deg ({protected_pairs} pairs)"
+    );
+    assert!(
+        protected_pairs > 0,
+        "seam measurement must find sewn boundary pairs in the skirt fixture"
+    );
+    assert!(
+        protected_crease <= base_crease + 5.0,
+        "hinge crease correction must be preserved in composition (#73): protected seam crease deviation {protected_crease:.1} deg degrades past the base run's {base_crease:.1} deg"
+    );
     assert_eq!(
         report.final_crossing_pairs,
         Some(0),
