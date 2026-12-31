@@ -110,6 +110,25 @@ describe('Preview3DPanel', () => {
     });
   });
 
+  it('states the weave solid-color fallback honestly in fast preview (#34)', async () => {
+    setup();
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Approximate geometric preview');
+    });
+    // Weave is enabled by default and the fast preview carries no UVs, so
+    // the fallback must be declared rather than silently inert.
+    expect(screen.getByRole('status').textContent).toContain('solid color');
+  });
+
+  it('drops the fast-preview weave note once accurate results carry UVs (#34)', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Run accurate drape' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Accurate drape complete');
+    });
+    expect(screen.getByRole('status').textContent ?? '').not.toContain('solid color');
+  });
+
   it('runs the accurate drape on explicit action and shows completion', async () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Run accurate drape' }));

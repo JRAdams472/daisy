@@ -12,6 +12,13 @@ export interface RenderMeshData {
   instanceId: string;
   colorKey: string;
   mirrored: boolean;
+  /** Flat-pattern UV coordinates in millimetres, interleaved xy pairs, when
+   * the source artifact carries them (accurate mode). Null when unavailable
+   * (fast mode) — renderers must use the documented solid-color fallback
+   * rather than guessing orientation (#34). */
+  uvsMm: Float32Array | null;
+  /** Warp direction in UV space when known, else null. */
+  warpAxisUv: { x: number; y: number } | null;
 }
 
 export class MeshPayloadError extends Error {
@@ -108,6 +115,8 @@ function buildMeshData(
   colorKey: string,
   mirrored: boolean,
   label: string,
+  uvsMmInput?: Array<{ x: number; y: number }> | null,
+  warpAxisUv?: { x: number; y: number } | null,
 ): RenderMeshData {
   validatePositions(positionsMm, label);
   validateTriangles(triangles, positionsMm.length, label);
@@ -128,6 +137,23 @@ function buildMeshData(
     indices[face * 3 + 1] = mirrored ? triangle[2] : triangle[1];
     indices[face * 3 + 2] = mirrored ? triangle[1] : triangle[2];
   }
+  let uvsMm: Float32Array | null = null;
+  if (uvsMmInput && uvsMmInput.length === positionsMm.length) {
+    uvsMm = new Float32Array(positionsMm.length * 2);
+    let finite = true;
+    for (let index = 0; index < positionsMm.length; index += 1) {
+      const uv = uvsMmInput[index];
+      if (!Number.isFinite(uv.x) || !Number.isFinite(uv.y)) {
+        finite = false;
+        break;
+      }
+      uvsMm[index * 2] = uv.x;
+      uvsMm[index * 2 + 1] = uv.y;
+    }
+    // Malformed or non-finite UV data degrades to the documented fallback
+    // rather than producing shader garbage (#34 negative case).
+    if (!finite) uvsMm = null;
+  }
   return {
     positions,
     normals: computeSmoothNormals(positions, indices),
@@ -135,6 +161,8 @@ function buildMeshData(
     instanceId,
     colorKey,
     mirrored,
+    uvsMm,
+    warpAxisUv: uvsMm ? warpAxisUv ?? null : null,
   };
 }
 
@@ -179,6 +207,8 @@ export function buildAccurateScene(artifact: GarmentDrapeArtifact): { pieces: Re
       instance.sourcePieceId,
       instance.mirroredAcrossCentre,
       `instance ${instance.instanceId}`,
+      instance.uvsMm,
+      instance.warpAxisUv,
     ),
   );
   return { pieces };
