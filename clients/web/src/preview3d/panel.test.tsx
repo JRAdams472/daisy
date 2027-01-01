@@ -219,6 +219,91 @@ describe('Preview3DPanel', () => {
     });
   });
 
+  it('enables self-collision with the validated in-envelope thickness in the accurate request (#65)', async () => {
+    const requests: unknown[] = [];
+    const executor = {
+      execute: vi.fn(async (_jobId: number, request: unknown) => {
+        requests.push(request);
+        return fakeResponse('equilibrium');
+      }),
+    };
+    const controller = new Preview3DController(() => fakePreview(), executor);
+    const inputs = makeInputs();
+    render(<Preview3DPanel controller={controller} pattern={inputs.pattern} evaluation={inputs.evaluation} />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Self-collision' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run accurate drape' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Accurate drape complete');
+    });
+    expect(requests.length).toBeGreaterThan(0);
+    const fabric = (requests[0] as { drape: { fabric: { selfCollision: boolean; contactThicknessMm: number } } })
+      .drape.fabric;
+    expect(fabric.selfCollision).toBe(true);
+    expect(fabric.contactThicknessMm).toBe(1.0);
+  });
+
+  it('states the thickness-envelope caveat when self-collision is enabled (#65)', async () => {
+    setup();
+    expect(document.body.textContent ?? '').not.toContain('viable envelope');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Self-collision' }));
+    await waitFor(() => {
+      expect(document.body.textContent ?? '').toContain('viable envelope');
+      expect(document.body.textContent ?? '').toContain('1 mm contact thickness');
+    });
+  });
+
+  it('leaves self-collision disabled at the legacy scalar default when untouched (#65)', async () => {
+    const requests: unknown[] = [];
+    const executor = {
+      execute: vi.fn(async (_jobId: number, request: unknown) => {
+        requests.push(request);
+        return fakeResponse('equilibrium');
+      }),
+    };
+    const controller = new Preview3DController(() => fakePreview(), executor);
+    const inputs = makeInputs();
+    render(<Preview3DPanel controller={controller} pattern={inputs.pattern} evaluation={inputs.evaluation} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run accurate drape' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Accurate drape complete');
+    });
+    const fabric = (requests[0] as { drape: { fabric: { selfCollision: boolean; contactThicknessMm: number } } })
+      .drape.fabric;
+    expect(fabric.selfCollision).toBe(false);
+    expect(fabric.contactThicknessMm).toBe(2.0);
+  });
+
+  it('displays activation and crossing diagnostics from the self-collision report (#65)', async () => {
+    const response = fakeResponse('equilibrium') as unknown as {
+      diagnostics: {
+        fabric: { selfCollision: boolean };
+        selfCollisionReport: unknown;
+      };
+    };
+    response.diagnostics.fabric.selfCollision = true;
+    response.diagnostics.selfCollisionReport = {
+      activated: true,
+      activationStep: 544,
+      initialCrossingPairs: 3,
+      repairIterations: 12,
+      residualCrossingPairs: 0,
+      finalCrossingPairs: 0,
+      proximityInitialPairs: 90,
+      proximityIterations: 40,
+      proximityResidualPairs: 0,
+      proximityMaxDeficitMm: 4.25,
+    };
+    setup([response as never]);
+    fireEvent.click(screen.getByRole('button', { name: 'Run accurate drape' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('Accurate drape complete');
+    });
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('step 544');
+    expect(text).toContain('3 at activation, 0 after repair, 0 in the final mesh');
+    expect(text).toContain('90 overlapping pairs unwound');
+  });
+
   it('shows kernel errors in the fast preview state', async () => {
     const controller = new Preview3DController(
       () => {

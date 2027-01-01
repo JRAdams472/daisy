@@ -36,6 +36,18 @@ measurements; no personal measurements or user content appear in any capture.
   zero penetration, diagnostics disclosure open. Together with captures
   03/04 this satisfies the accurate-mode evidence for both canonical
   garments.
+- `11-sc-toggle-caveat.png` - the self-collision control (#65) enabled in
+  the toolbar with the thickness-envelope caveat visible: the control pairs
+  the toggle with the validated 1.0 mm contact thickness and states the
+  0.4-1.2 mm viable envelope rather than failing silently at the 2 mm legacy
+  default.
+- `12-sc-accurate-diagnostics.png` - accurate drape with self-collision
+  enabled: equilibrium reached at 656 steps in 22.0 s wall time, with the
+  activation/crossing diagnostics surface - activation at step 600, zero
+  crossing pairs at activation/after repair/in the final mesh, 54
+  overlapping pairs unwound by the separation pass (deepest overlap
+  0.61 mm). Browser evidence that the #73 equilibrium work makes
+  self-collision viable interactively.
 - `capture-log.json` - machine-readable state transitions, diagnostics text,
   and keyboard-accessibility contract checks recorded during the same run.
 
