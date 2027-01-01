@@ -26,16 +26,22 @@ if (!files.length || files.some((file) => !existsSync(file))) {
   process.exit(2);
 }
 
-const ROOT_MARKERS = ["/rust/crates/", "/clients/", "/tools/"];
+const ROOT_MARKERS = ["/rust/crates/", "/rust/vendor/", "/clients/", "/tools/"];
 const SKIP_FILE = [
   /(^|\/)target\//,
   /(^|\/)node_modules\//,
-  // Vendored third-party sources (#71): rapier-cloth-core is absorbed
-  // upstream library code, not Daisy-authored logic. Excluded from the floor
-  // like generated bindings; the follow-up investigation tracks stripping
-  // dead surface/garment modules and porting the upstream test suite so the
-  // remainder can return to the floor.
-  /(^|\/)rust\/vendor\//,
+  // Vendored third-party sources (#71, posture decided in #72): rapier-cloth-core
+  // is absorbed upstream library code. The collision subsystem returns to the
+  // floor — it is the module Daisy depends on most heavily and has modified
+  // (friction anchoring, self-collision choreography), measured at 88% line
+  // coverage by the vendored crate's own unit tests plus kernel validation.
+  // The remainder stays excluded permanently: its uncovered lines are upstream
+  // API surface Daisy never invokes (ClothSet multi-cloth arena, pin
+  // management, surface targets, rigid-contact adapter interface), and its
+  // correctness evidence is behavioral — bitwise determinism, equilibrium
+  // contracts, and friction dose-response pinned end-to-end through the
+  // kernel validation suites rather than line coverage of unused library API.
+  /(^|\/)rust\/vendor\/(?!.*collision)/,
   /(^|\/)clients\/web\/src\/types\/generated\//,
   /(^|\/)(tests|__tests__|e2e)\//,
   /\.(test|spec)\.[jt]sx?$/,
