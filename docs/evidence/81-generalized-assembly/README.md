@@ -111,6 +111,44 @@ The host anchors come from `armscye_anchors` (shoulder/notch/side per
 front-armscye and back-armscye curve). The segmentation design is therefore
 fully determined by authored data: no inference, no geometric guessing.
 
+## 3b. Implementation plan with measured hazards
+
+**Increment 1 — role-keyed seam spans, bit-identical canonical output.**
+Replace `SeamKind`-keyed extraction with role-string-keyed spans driven by
+an ordered pairing table. CRITICAL ORDERING HAZARD: `BTreeMap<SeamKind>`
+iterates SideSeam-then-Shoulder (enum declaration order), and insertion
+order into piece boundaries determines mesh vertex ordering — naive string
+keys iterate "shoulder"-then-"side-seam" alphabetically, which silently
+breaks bit-identical output. The key must carry the table position:
+`SeamKey { table_order, role }` ordered by table_order first, with the
+canonical table ["side-seam", "shoulder"] matching current enum order
+exactly. The canonical regression pin is the bitwise determinism suite
+plus golden fixtures.
+
+Surface inventory for the refactor: cloth.rs (17 uses), wrap.rs (12),
+assemble.rs (10), tests/preview.rs. `SeamKind` is ts-exported but unused
+in client code — binding regeneration is mechanical. wrap.rs fast preview
+keeps canonical behavior per ticket scope.
+
+**Increment 2 — one-to-many stitch correspondence.** Generalize
+`build_seam_stitch_sets` from the two-piece zip to join-oriented
+correspondence: a join collects span endpoints across pieces by pairing
+rule, segments continuous edges at notch anchors (table-driven per join
+kind), and correspondences per segment with the existing normalized
+arc-length ease machinery. The armscye join is the first consumer:
+cap segments S11-S5/S5-S7/S7-S9/S9-S12 to front/back host edges per the
+anchor map in section 3a.
+
+**Increment 3 — sleeve mesh + placement + drape.** Sleeve pieces flow
+through mesh generation (no centre-role filtering — pieces participate by
+attachment, not by canonical region), placement seeds at the armscye
+attachment hanging down, drape validation to equilibrium with the \#73
+choreography unchanged.
+
+**Increment 4 — diagnostics honesty + validation + evidence.** Per-piece
+placement/stitch status, explicit unsupported states, fast-preview
+declaration of unrepresented components, negative-case suite.
+
 ## 4. Open implementation questions (to resolve during implementation)
 
 - Exact orientation/direction correspondence rules for cap-to-armscye
