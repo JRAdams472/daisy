@@ -243,3 +243,35 @@ relying on definition order.
   (expected yes; validated when collars become the second consumer).
 - Placement seed geometry for a hanging sleeve cap — initial flat-pattern
   orientation vs armscye tangent alignment.
+
+## 4. Increment 2 implementation state (as of f6cb118)
+
+Landed and verified:
+
+- **Intra-piece joins work end-to-end.** The sleeve underarm tube stitches
+  through mesh generation with both mirror instances. Three root causes
+  were fixed: (a) the sleeve piece boundary inlined its edges as point
+  copies, orphaning the authored segments/curves that carry the roles -
+  the boundary now references the authored entities with explicit reversal;
+  (b) `ClothStitchKind` was a closed enum that could not classify new
+  joins - stitch set identity is now the role string, with the dart
+  exclusion in drape hinge templates gone structural (`dart_tip_point`);
+  (c) mesh generation keyed seam vertices/lengths/fractions by role alone,
+  so two same-role spans on one piece collapsed onto each other and paired
+  vertices with themselves - all four maps are now keyed by span index,
+  threaded through `PairwiseJoin` as span identity.
+
+- **Canonical regression pin holds** through all of it: cloth goldens
+  bit-identical, full kernel suite green. The sort key for stitch sets
+  reproduces the historical enum-discriminant order exactly (darts first,
+  then SEAM_ROLES table order).
+
+Remaining in increment 2: the armscye ring join (one-to-many). The design
+is set: the continuous cap ring stitches to the front+back armscye halves,
+segmented at the authored notch landmarks (single=front, double=back,
+top=shoulder junction), with per-segment normalized-arc-length ease. The
+output decomposes naturally into two pairwise stitch sets - sleeve-front
+and sleeve-back - but the fraction correspondence is piecewise with knots
+at the landmarks rather than the uniform shared fractions pairwise joins
+use today. Landmark positions must coincide with mesh vertices, which the
+span-index insertion machinery already guarantees for span endpoints.
