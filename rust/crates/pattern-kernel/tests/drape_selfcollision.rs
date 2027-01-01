@@ -202,7 +202,7 @@ fn mean_seam_crease_deviation_deg(
         let mut owners: HashMap<(usize, usize), (usize, usize, usize)> = HashMap::new();
         let mut counts: HashMap<(usize, usize), usize> = HashMap::new();
         for (t_index, t) in instance.triangles.iter().enumerate() {
-            let tri = [t[0] as usize, t[1] as usize, t[2] as usize];
+            let tri = [t[0], t[1], t[2]];
             for k in 0..3 {
                 let (a, b) = (tri[k], tri[(k + 1) % 3]);
                 let key = if a < b { (a, b) } else { (b, a) };
@@ -216,7 +216,7 @@ fn mean_seam_crease_deviation_deg(
             }
             let &(t_index, _, _) = owners.get(&key).expect("owner recorded");
             let t = &instance.triangles[t_index];
-            let tri = [t[0] as usize, t[1] as usize, t[2] as usize];
+            let tri = [t[0], t[1], t[2]];
             let n = cross(sub(pos[tri[1]], pos[tri[0]]), sub(pos[tri[2]], pos[tri[0]]));
             let nl = len(n);
             if nl < 1e-9 {
