@@ -1,4 +1,4 @@
-use crate::assemble::{assemble_garment, PieceAssembly, PieceRegion, SeamKind};
+use crate::assemble::{assemble_garment, PieceAssembly, PieceRegion, SeamOrientation, SEAM_ROLES};
 use crate::error::{KernelError, KernelResult};
 use crate::evaluate::Evaluation;
 use crate::form::{DressForm, FormCollisionResult};
@@ -397,9 +397,9 @@ struct DartGeometryPlan {
 #[derive(Clone, Debug)]
 struct PieceBuildResult {
     mesh: ClothPieceMesh,
-    seam_vertices: BTreeMap<SeamKind, Vec<usize>>,
-    seam_lengths: BTreeMap<SeamKind, f64>,
-    seam_fractions: BTreeMap<SeamKind, Vec<f64>>,
+    seam_vertices: BTreeMap<String, Vec<usize>>,
+    seam_lengths: BTreeMap<String, f64>,
+    seam_fractions: BTreeMap<String, Vec<f64>>,
     darts: Vec<DartGeometryPlan>,
     dart_projections: Vec<DartProjectionDiagnostic>,
 }
@@ -435,12 +435,12 @@ fn cloth_resolution_seam_polyline(
     evaluation: &Evaluation,
     piece: &Piece,
     assembly_piece: &PieceAssembly,
-    kind: SeamKind,
+    span: &crate::assemble::SeamSpan,
     curve_steps: usize,
 ) -> KernelResult<Option<Vec<Vec2>>> {
     let mut polyline = Vec::new();
     for boundary_edge in &piece.boundary {
-        if crate::assemble::edge_has_role(definition, &boundary_edge.edge, kind.role())? {
+        if crate::assemble::edge_has_role(definition, &boundary_edge.edge, &span.role)? {
             let path = resolve_edge_path(definition, evaluation, &boundary_edge.edge, curve_steps)?;
             for position in path.polyline {
                 append_polyline_position(&mut polyline, position);
@@ -456,9 +456,9 @@ fn cloth_resolution_seam_polyline(
             assembly_piece.horizontal_axis,
         )
     };
-    let reverse = match kind {
-        SeamKind::SideSeam => polyline[0].y > polyline[polyline.len() - 1].y,
-        SeamKind::Shoulder => u_of(polyline[0]) > u_of(polyline[polyline.len() - 1]),
+    let reverse = match span.orientation {
+        SeamOrientation::IncreasingY => polyline[0].y > polyline[polyline.len() - 1].y,
+        SeamOrientation::IncreasingU => u_of(polyline[0]) > u_of(polyline[polyline.len() - 1]),
     };
     if reverse {
         polyline.reverse();
@@ -1265,27 +1265,27 @@ struct SeamPlan {
 fn plan_seams(
     back: &PieceAssembly,
     front: &PieceAssembly,
-    kind: SeamKind,
+    role: &str,
     options: ClothMeshOptions,
 ) -> KernelResult<SeamPlan> {
     let back_span = back
         .seam_spans
         .iter()
-        .find(|span| span.kind == kind)
+        .find(|span| span.role == role)
         .ok_or_else(|| {
             KernelError::validation(format!(
                 "Back piece is missing required {} cloth seam coverage",
-                kind.role()
+                role
             ))
         })?;
     let front_span = front
         .seam_spans
         .iter()
-        .find(|span| span.kind == kind)
+        .find(|span| span.role == role)
         .ok_or_else(|| {
             KernelError::validation(format!(
                 "Front piece is missing required {} cloth seam coverage",
-                kind.role()
+                role
             ))
         })?;
     let back_length = polyline_length(&back_span.flat_polyline);
@@ -1293,7 +1293,7 @@ fn plan_seams(
     if back_length <= EPSILON || front_length <= EPSILON {
         return Err(KernelError::validation(format!(
             "{} seam span is zero length",
-            kind.role()
+            role
         )));
     }
     let samples = sample_count_for_length(
@@ -2341,7 +2341,7 @@ fn build_piece_mesh(
     evaluation: &Evaluation,
     piece: &Piece,
     assembly_piece: &PieceAssembly,
-    seam_plans: &BTreeMap<SeamKind, SeamPlan>,
+    seam_plans: &BTreeMap<String, SeamPlan>,
     options: ClothMeshOptions,
 ) -> KernelResult<PieceBuildResult> {
     let mut boundary = build_boundary_samples(definition, evaluation, piece, options.curve_steps)?;
@@ -2357,24 +2357,23 @@ fn build_piece_mesh(
         .filter_map(|dart| Some((*dart.leg_a_positions.last()?, *dart.leg_b_positions.last()?)))
         .collect::<Vec<_>>();
 
-    let mut seam_positions = BTreeMap::<SeamKind, Vec<Vec2>>::new();
-    let mut seam_lengths = BTreeMap::<SeamKind, f64>::new();
-    let mut seam_fractions = BTreeMap::<SeamKind, Vec<f64>>::new();
+    let mut seam_positions = BTreeMap::<String, Vec<Vec2>>::new();
+    let mut seam_lengths = BTreeMap::<String, f64>::new();
+    let mut seam_fractions = BTreeMap::<String, Vec<f64>>::new();
     for span in &assembly_piece.seam_spans {
-        if let Some(plan) = seam_plans.get(&span.kind) {
+        if let Some(plan) = seam_plans.get(span.role.as_str()) {
             let seam_polyline = cloth_resolution_seam_polyline(
                 definition,
                 evaluation,
                 piece,
                 assembly_piece,
-                span.kind,
+                span,
                 options.curve_steps,
             )?
             .ok_or_else(|| {
                 KernelError::validation(format!(
                     "Piece \"{}\" is missing a cloth-resolution {} seam polyline",
-                    piece.id,
-                    span.kind.role()
+                    piece.id, span.role
                 ))
             })?;
             let (sewn_length, opening_intervals) = seam_layout_with_dart_openings(
@@ -2390,18 +2389,13 @@ fn build_piece_mesh(
             )?;
             let mut positions = Vec::new();
             for position in sampled_positions.iter().copied() {
-                let (_, _, effective) = insert_boundary_position(
-                    &mut boundary,
-                    position,
-                    0.01,
-                    span.kind.role(),
-                    None,
-                )?;
+                let (_, _, effective) =
+                    insert_boundary_position(&mut boundary, position, 0.01, &span.role, None)?;
                 positions.push(effective);
             }
-            seam_positions.insert(span.kind, positions);
-            seam_lengths.insert(span.kind, sewn_length);
-            seam_fractions.insert(span.kind, plan.fractions.clone());
+            seam_positions.insert(span.role.clone(), positions);
+            seam_lengths.insert(span.role.clone(), sewn_length);
+            seam_fractions.insert(span.role.clone(), plan.fractions.clone());
         }
     }
 
@@ -2438,17 +2432,12 @@ fn build_piece_mesh(
     let triangulated = triangulate_piece_input(&piece.id, &boundary_polygon, input, options)?;
 
     let mut seam_vertices = BTreeMap::new();
-    for (kind, positions) in seam_positions {
+    for (role, positions) in seam_positions {
         let mut indices = Vec::new();
         for position in positions {
-            indices.push(output_index(
-                &triangulated,
-                position,
-                &piece.id,
-                kind.role(),
-            )?);
+            indices.push(output_index(&triangulated, position, &piece.id, &role)?);
         }
-        seam_vertices.insert(kind, indices);
+        seam_vertices.insert(role, indices);
     }
     for dart in &mut dart_plans {
         for position in dart.leg_a_positions.iter().copied() {
@@ -2557,17 +2546,17 @@ fn build_piece_mesh(
 fn optional_seam_plan(
     back: &PieceAssembly,
     front: &PieceAssembly,
-    kind: SeamKind,
+    role: &str,
     options: ClothMeshOptions,
 ) -> KernelResult<Option<SeamPlan>> {
-    let back_has = back.seam_spans.iter().any(|span| span.kind == kind);
-    let front_has = front.seam_spans.iter().any(|span| span.kind == kind);
+    let back_has = back.seam_spans.iter().any(|span| span.role == role);
+    let front_has = front.seam_spans.iter().any(|span| span.role == role);
     if back_has && front_has {
-        plan_seams(back, front, kind, options).map(Some)
+        plan_seams(back, front, role, options).map(Some)
     } else if back_has || front_has {
         Err(KernelError::validation(format!(
             "{} seam coverage is ambiguous: only one garment piece carries the role",
-            kind.role()
+            role
         )))
     } else {
         Ok(None)
@@ -2605,25 +2594,34 @@ fn build_seam_stitch_sets(
     options: ClothMeshOptions,
 ) -> KernelResult<Vec<ClothStitchSet>> {
     let mut sets = Vec::new();
-    for (kind, back_indices) in &back.seam_vertices {
-        let front_indices = front.seam_vertices.get(kind).ok_or_else(|| {
+    for (role, back_indices) in &back.seam_vertices {
+        let front_indices = front.seam_vertices.get(role).ok_or_else(|| {
             KernelError::validation(format!(
                 "Front piece is missing generated {} stitch vertices",
-                kind.role()
+                role
             ))
         })?;
         if back_indices.len() != front_indices.len() {
             return Err(KernelError::validation(format!(
                 "{} stitch correspondence sample counts do not match",
-                kind.role()
+                role
             )));
         }
-        let a_length = back.seam_lengths.get(kind).copied().unwrap_or(0.0);
-        let b_length = front.seam_lengths.get(kind).copied().unwrap_or(0.0);
-        let fractions = back.seam_fractions.get(kind).cloned().unwrap_or_default();
-        let stitch_kind = match kind {
-            SeamKind::SideSeam => ClothStitchKind::SideSeam,
-            SeamKind::Shoulder => ClothStitchKind::Shoulder,
+        let a_length = back.seam_lengths.get(role).copied().unwrap_or(0.0);
+        let b_length = front.seam_lengths.get(role).copied().unwrap_or(0.0);
+        let fractions = back.seam_fractions.get(role).cloned().unwrap_or_default();
+        // Canonical output classification adapter: the join-oriented output
+        // model that replaces this closed mapping is part of the one-to-many
+        // correspondence generalization. Extraction only produces table
+        // roles today, so the error branch is defensive.
+        let stitch_kind = match role.as_str() {
+            "side-seam" => ClothStitchKind::SideSeam,
+            "shoulder" => ClothStitchKind::Shoulder,
+            other => {
+                return Err(KernelError::validation(format!(
+                    "No canonical stitch classification for seam role \"{other}\""
+                )))
+            }
         };
         let mut pairs = Vec::new();
         for (index, (a_vertex, b_vertex)) in
@@ -2897,12 +2895,12 @@ pub fn generate_cloth_garment(
     let back_assembly = &assembly.pieces[assembly.back_index];
     let front_assembly = &assembly.pieces[assembly.front_index];
     let mut seam_plans = BTreeMap::new();
-    for kind in [SeamKind::SideSeam, SeamKind::Shoulder] {
-        if let Some(plan) = optional_seam_plan(back_assembly, front_assembly, kind, options)? {
-            seam_plans.insert(kind, plan);
+    for spec in SEAM_ROLES {
+        if let Some(plan) = optional_seam_plan(back_assembly, front_assembly, spec.role, options)? {
+            seam_plans.insert(spec.role.to_string(), plan);
         }
     }
-    if !seam_plans.contains_key(&SeamKind::SideSeam) {
+    if !seam_plans.contains_key("side-seam") {
         return Err(KernelError::validation(
             "Canonical cloth meshing requires side-seam coverage on both pieces",
         ));

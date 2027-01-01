@@ -1,7 +1,7 @@
 use pattern_kernel::api::{
     perform_preview_work, perform_preview_work_json, PreviewWorkRequest, MAX_KERNEL_WORK_JSON_BYTES,
 };
-use pattern_kernel::assemble::{assemble_garment, PieceRegion, SeamKind};
+use pattern_kernel::assemble::{assemble_garment, PieceRegion};
 use pattern_kernel::evaluate::{evaluate_pattern, EvaluationOptions};
 use pattern_kernel::form::Vec3;
 use pattern_kernel::wrap::{GarmentPreview, PreviewOptions};
@@ -192,7 +192,7 @@ fn skirt_preview_emits_retessellatable_meshes_and_exact_side_topology() {
         .topology
         .mated_seams
         .iter()
-        .filter(|seam| seam.kind == SeamKind::SideSeam)
+        .filter(|seam| seam.kind == "side-seam")
         .collect::<Vec<_>>();
     assert_eq!(side_seams.len(), 2);
     for seam in side_seams {
@@ -236,7 +236,7 @@ fn bodice_preview_reports_approximation_contract_and_constraint_diagnostics() {
         .seam_constraints
         .iter()
         .find(|constraint| {
-            constraint.kind == SeamKind::Shoulder
+            constraint.kind == "shoulder"
                 && constraint.side == pattern_kernel::wrap::PreviewSide::Right
         })
         .expect("right shoulder constraint diagnostics");
@@ -254,7 +254,7 @@ fn bodice_preview_reports_approximation_contract_and_constraint_diagnostics() {
         .diagnostics
         .seam_constraints
         .iter()
-        .find(|constraint| constraint.kind == SeamKind::SideSeam)
+        .find(|constraint| constraint.kind == "side-seam")
         .expect("side seam constraint diagnostics");
     assert_eq!(side.back_mean_correction_mm, 0.0);
     assert_eq!(side.front_mean_correction_mm, 0.0);

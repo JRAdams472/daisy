@@ -15,26 +15,42 @@ pub enum PieceRegion {
     Front,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
-#[serde(rename_all = "kebab-case")]
-#[ts(export)]
-pub enum SeamKind {
-    SideSeam,
-    Shoulder,
+/// Canonical walk direction for a seam span. Orientation is a property of
+/// the seam role rather than of any specific piece geometry: mating edges are
+/// corresponded by normalized arc length, so both sides of a join must walk
+/// in the same canonical direction before fractions are comparable.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum SeamOrientation {
+    /// Canonical direction is increasing flat-pattern y.
+    IncreasingY,
+    /// Canonical direction is increasing crosswise u (centre towards side).
+    IncreasingU,
 }
 
-impl SeamKind {
-    pub fn role(self) -> &'static str {
-        match self {
-            Self::SideSeam => "side-seam",
-            Self::Shoulder => "shoulder",
-        }
-    }
+/// Ordered seam extraction table. The order is load-bearing for deterministic
+/// output: spans are inserted into piece boundaries in table order during
+/// cloth meshing, so canonical entries must keep their historical positions
+/// (side-seam before shoulder) for bit-identical output.
+pub struct SeamRoleSpec {
+    pub role: &'static str,
+    pub orientation: SeamOrientation,
 }
+
+pub const SEAM_ROLES: &[SeamRoleSpec] = &[
+    SeamRoleSpec {
+        role: "side-seam",
+        orientation: SeamOrientation::IncreasingY,
+    },
+    SeamRoleSpec {
+        role: "shoulder",
+        orientation: SeamOrientation::IncreasingU,
+    },
+];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SeamSpan {
-    pub kind: SeamKind,
+    pub role: String,
+    pub orientation: SeamOrientation,
     pub edge_indices: Vec<usize>,
     pub flat_polyline: Vec<Vec2>,
     pub uv_polyline: Vec<Vec2>,
@@ -304,11 +320,7 @@ impl PieceAssembly {
     /// width profile follows the side seam itself and is clamped beyond its
     /// vertical endpoints, which is the fast geometric projection assumption.
     pub fn raw_width_at_y(&self, y_mm: f64) -> f64 {
-        if let Some(span) = self
-            .seam_spans
-            .iter()
-            .find(|span| span.kind == SeamKind::SideSeam)
-        {
+        if let Some(span) = self.seam_spans.iter().find(|span| span.role == "side-seam") {
             let mut samples = span
                 .flat_polyline
                 .iter()
@@ -725,13 +737,13 @@ fn extract_seam_spans(
     definition: &PatternDefinition,
     evaluation: &Evaluation,
     piece: &Piece,
-    kind: SeamKind,
+    spec: &SeamRoleSpec,
     u_of: &dyn Fn(Vec2) -> f64,
 ) -> KernelResult<Option<SeamSpan>> {
     let mut edge_indices = Vec::new();
     let mut polyline = Vec::new();
     for (index, boundary_edge) in piece.boundary.iter().enumerate() {
-        if edge_has_role(definition, &boundary_edge.edge, kind.role())? {
+        if edge_has_role(definition, &boundary_edge.edge, spec.role)? {
             let path = resolve_edge_path(definition, evaluation, &boundary_edge.edge, 16)?;
             append_path(&mut polyline, path.polyline);
             edge_indices.push(index);
@@ -753,14 +765,13 @@ fn extract_seam_spans(
         if transitions + 1 != index_set.len() {
             return Err(KernelError::validation(format!(
                 "{} seam coverage is ambiguous: piece \"{}\" has non-contiguous boundary spans",
-                kind.role(),
-                piece.id
+                spec.role, piece.id
             )));
         }
     }
-    let reverse = match kind {
-        SeamKind::SideSeam => polyline[0].y > polyline[polyline.len() - 1].y,
-        SeamKind::Shoulder => u_of(polyline[0]) > u_of(polyline[polyline.len() - 1]),
+    let reverse = match spec.orientation {
+        SeamOrientation::IncreasingY => polyline[0].y > polyline[polyline.len() - 1].y,
+        SeamOrientation::IncreasingU => u_of(polyline[0]) > u_of(polyline[polyline.len() - 1]),
     };
     if reverse {
         polyline.reverse();
@@ -770,7 +781,8 @@ fn extract_seam_spans(
         .map(|point| Vec2::new(u_of(*point), point.y))
         .collect();
     Ok(Some(SeamSpan {
-        kind,
+        role: spec.role.to_string(),
+        orientation: spec.orientation,
         edge_indices,
         flat_polyline: polyline,
         uv_polyline,
@@ -849,8 +861,8 @@ pub fn assemble_garment(
             }
         }
         let mut seam_spans = Vec::new();
-        for kind in [SeamKind::SideSeam, SeamKind::Shoulder] {
-            if let Some(span) = extract_seam_spans(definition, evaluation, piece, kind, &u_of)? {
+        for spec in SEAM_ROLES {
+            if let Some(span) = extract_seam_spans(definition, evaluation, piece, spec, &u_of)? {
                 seam_spans.push(span);
             }
         }
@@ -893,20 +905,12 @@ pub fn assemble_garment(
         .position(|piece| piece.region == PieceRegion::Front)
         .ok_or_else(|| KernelError::validation("No front piece with centre-front role found"))?;
     let requires_shoulder = pieces.iter().any(|piece| {
-        piece.has_armscye
-            || piece
-                .seam_spans
-                .iter()
-                .any(|span| span.kind == SeamKind::Shoulder)
+        piece.has_armscye || piece.seam_spans.iter().any(|span| span.role == "shoulder")
     });
     if requires_shoulder {
         for index in [back_index, front_index] {
             let piece = &pieces[index];
-            if !piece
-                .seam_spans
-                .iter()
-                .any(|span| span.kind == SeamKind::Shoulder)
-            {
+            if !piece.seam_spans.iter().any(|span| span.role == "shoulder") {
                 return Err(KernelError::validation(format!(
                     "Torso piece \"{}\" is missing a usable shoulder seam role",
                     piece.piece_id

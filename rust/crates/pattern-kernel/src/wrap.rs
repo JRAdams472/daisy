@@ -1,5 +1,5 @@
 use crate::assemble::{
-    point_in_uv_polygon, sample_polyline, GarmentAssembly, PieceAssembly, PieceRegion, SeamKind,
+    point_in_uv_polygon, sample_polyline, GarmentAssembly, PieceAssembly, PieceRegion, SEAM_ROLES,
 };
 use crate::error::{KernelError, KernelResult};
 use crate::form::{
@@ -119,7 +119,7 @@ pub struct SeamCorrespondence {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct MatedSeam {
-    pub kind: SeamKind,
+    pub kind: String,
     pub side: PreviewSide,
     pub back_instance_id: String,
     pub front_instance_id: String,
@@ -185,7 +185,7 @@ pub struct PreviewContractDiagnostics {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SeamConstraintDiagnostics {
-    pub kind: SeamKind,
+    pub kind: String,
     pub side: PreviewSide,
     pub sample_count: usize,
     pub pre_constraint_mean_distance_mm: f64,
@@ -217,13 +217,6 @@ pub struct GarmentPreview {
     pub pieces: Vec<PreviewPieceMesh>,
     pub topology: GarmentTopology,
     pub diagnostics: PreviewDiagnostics,
-}
-
-fn seam_key(kind: SeamKind) -> &'static str {
-    match kind {
-        SeamKind::SideSeam => "side-seam",
-        SeamKind::Shoulder => "shoulder",
-    }
 }
 
 fn side_sign(side: PreviewSide) -> f64 {
@@ -449,11 +442,7 @@ fn wrap_uv_with_shoulder_alignment(
     {
         return base;
     }
-    let Some(span) = piece
-        .seam_spans
-        .iter()
-        .find(|span| span.kind == SeamKind::Shoulder)
-    else {
+    let Some(span) = piece.seam_spans.iter().find(|span| span.role == "shoulder") else {
         return base;
     };
     let Some((position, distance)) =
@@ -542,13 +531,13 @@ impl<'a> PlacementEvaluator<'a> {
 
 fn seam_positions(
     piece: &PieceAssembly,
-    kind: SeamKind,
+    role: &str,
     side: PreviewSide,
     options: PreviewOptions,
     context: &WrapContext<'_>,
     alignment: Option<&ShoulderAlignment>,
 ) -> KernelResult<Option<Vec<Vec3>>> {
-    let Some(span) = piece.seam_spans.iter().find(|span| span.kind == kind) else {
+    let Some(span) = piece.seam_spans.iter().find(|span| span.role == role) else {
         return Ok(None);
     };
     let samples = sample_polyline(&span.flat_polyline, options.seam_samples)?;
@@ -571,17 +560,14 @@ fn shoulder_positions(
     options: PreviewOptions,
     context: &WrapContext<'_>,
 ) -> KernelResult<Option<Vec<Vec3>>> {
-    seam_positions(piece, SeamKind::Shoulder, side, options, context, None)
+    seam_positions(piece, "shoulder", side, options, context, None)
 }
 
 fn displacement_field(
     piece: &PieceAssembly,
     displacements: Vec<Vec3>,
 ) -> ShoulderDisplacementField {
-    let span = piece
-        .seam_spans
-        .iter()
-        .find(|span| span.kind == SeamKind::Shoulder);
+    let span = piece.seam_spans.iter().find(|span| span.role == "shoulder");
     let (min_u_mm, max_u_mm, min_y_mm, max_y_mm) = span
         .map(|span| {
             span.uv_polyline.iter().fold(
@@ -732,16 +718,17 @@ fn seam_constraint_diagnostics(
     let front = &assembly.pieces[assembly.front_index];
     let mut result = Vec::new();
     for side in [PreviewSide::Right, PreviewSide::Left] {
-        for kind in [SeamKind::SideSeam, SeamKind::Shoulder] {
+        for spec in SEAM_ROLES {
+            let role = spec.role;
             let (Some(raw_back), Some(raw_front)) = (
-                seam_positions(back, kind, side, options, context, None)?,
-                seam_positions(front, kind, side, options, context, None)?,
+                seam_positions(back, role, side, options, context, None)?,
+                seam_positions(front, role, side, options, context, None)?,
             ) else {
                 continue;
             };
             let (Some(final_back), Some(final_front)) = (
-                seam_positions(back, kind, side, options, context, Some(alignment))?,
-                seam_positions(front, kind, side, options, context, Some(alignment))?,
+                seam_positions(back, role, side, options, context, Some(alignment))?,
+                seam_positions(front, role, side, options, context, Some(alignment))?,
             ) else {
                 continue;
             };
@@ -767,7 +754,7 @@ fn seam_constraint_diagnostics(
             let (back_mean, back_max) = mean_max(&back_corrections);
             let (front_mean, front_max) = mean_max(&front_corrections);
             result.push(SeamConstraintDiagnostics {
-                kind,
+                kind: role.to_string(),
                 side,
                 sample_count: raw_back.len(),
                 pre_constraint_mean_distance_mm: pre_mean,
@@ -846,7 +833,7 @@ fn build_piece_instance(
             indices.push(vertices.len());
             vertices.push(wrapped);
         }
-        seam_vertex_indices.insert(seam_key(span.kind).to_string(), indices);
+        seam_vertex_indices.insert(span.role.clone(), indices);
     }
 
     let side_name = match side {
@@ -883,8 +870,8 @@ fn build_piece_instance(
 fn build_topology(pieces: &[PreviewPieceMesh]) -> GarmentTopology {
     let mut mated_seams = Vec::new();
     for side in [PreviewSide::Right, PreviewSide::Left] {
-        for kind in [SeamKind::SideSeam, SeamKind::Shoulder] {
-            let key = seam_key(kind);
+        for spec in SEAM_ROLES {
+            let key = spec.role;
             let Some(back) = pieces
                 .iter()
                 .find(|piece| piece.side == side && piece.region == PieceRegion::Back)
@@ -928,7 +915,7 @@ fn build_topology(pieces: &[PreviewPieceMesh]) -> GarmentTopology {
                 .map(|pair| pair.distance_mm)
                 .fold(0.0, f64::max);
             mated_seams.push(MatedSeam {
-                kind,
+                kind: key.to_string(),
                 side,
                 back_instance_id: back.instance_id.clone(),
                 front_instance_id: front.instance_id.clone(),
