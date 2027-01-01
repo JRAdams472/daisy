@@ -85,6 +85,32 @@ machinery's validated envelope.
 explicit unsupported states in diagnostics; fast preview declares missing
 attached components rather than silently omitting them.
 
+## 3a. Sleeve cap anchor structure (measured from ops/transforms.rs)
+
+The cap is authored in the sleeve's local flat coordinates with exact
+correspondence landmarks:
+
+| cap anchor | position | roles | host counterpart |
+|---|---|---|---|
+| S7 | cap top (0, 0) | armscye, notch | shoulder endpoints of BOTH front and back armscye |
+| S5 | front notch (x5 < 0) | armscye, notch | front armscye notch anchor |
+| S9 | back notch (x9 > 0) | armscye, notch | back armscye notch anchor |
+| S11 | front side endpoint | armscye | front armscye side anchor |
+| S12 | back side endpoint | armscye | back armscye side anchor |
+
+Segment correspondence (cap lengths derive from host spans plus deliberate
+authored ease, so the cloth distributes real ease rather than geometric
+mismatch):
+
+- cap S11-S5 (front lower) <-> front armscye side-to-notch
+- cap S5-S7 (front upper) <-> front armscye notch-to-shoulder
+- cap S7-S9 (back upper) <-> back armscye shoulder-to-notch
+- cap S9-S12 (back lower) <-> back armscye notch-to-side
+
+The host anchors come from `armscye_anchors` (shoulder/notch/side per
+front-armscye and back-armscye curve). The segmentation design is therefore
+fully determined by authored data: no inference, no geometric guessing.
+
 ## 4. Open implementation questions (to resolve during implementation)
 
 - Exact orientation/direction correspondence rules for cap-to-armscye
