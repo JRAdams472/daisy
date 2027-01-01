@@ -986,13 +986,8 @@ fn apply_sleeve(
         CURVE_TENSION,
         &["sleeve", "hem"],
     );
-    builder.add_segment(
-        "sleeve front underarm",
-        &p11,
-        &p14,
-        &["sleeve", "side-seam"],
-    );
-    builder.add_segment("sleeve back underarm", &p12, &p15, &["sleeve", "side-seam"]);
+    builder.add_segment("sleeve front underarm", &p11, &p14, &["sleeve", "underarm"]);
+    builder.add_segment("sleeve back underarm", &p12, &p15, &["sleeve", "underarm"]);
 
     let mut cap_reverse = cap_forward.clone();
     cap_reverse.reverse();

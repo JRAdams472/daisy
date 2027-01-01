@@ -201,6 +201,40 @@ choreography unchanged.
 placement/stitch status, explicit unsupported states, fast-preview
 declaration of unrepresented components, negative-case suite.
 
+## 3d. Join engine implementation state (as built)
+
+The stitch correspondence is now join-oriented end to end:
+
+**PairwiseJoin is the unit of correspondence.** Two spans that sew together
+plus the shared normalized-arc-length fraction ladder. Endpoints are piece
+ids, not canonical regions — the same structure covers cross-piece seams
+and intra-piece joins (the sleeve underarm tube) without special cases.
+
+**Multi-span extraction with circular run detection.** A piece can carry
+several disjoint spans of one role. Runs are detected circularly (the
+boundary is a loop) and rotated to correct geometric concatenation order —
+fixing a latent defect where wrapping runs would have concatenated in array
+order. Canonical garments produce exactly one span per role — bit-identical
+output preserved.
+
+**Pairing rules are role-driven table data.** `PairingRule::CrossPiece`
+(exactly one span on each of exactly two distinct pieces) for canonical
+seams; `PairingRule::IntraPiece` (exactly two spans on one piece) for the
+underarm. Cardinality violations are ambiguity errors — the negative-fixture
+validation moved from extraction to join formation where it belongs, since
+non-contiguous spans are now legitimate data. Measured fixture detail:
+breaking contiguity in a circular boundary requires TWO gaps — one gap is
+still one continuous arc.
+
+**Sleeve underarm re-authored.** The underarm edges carry `sleeve+underarm`
+instead of `sleeve+side-seam` — they are the sleeve tube seam, not the
+garment side seam. This removes the pairing collision where sleeve edges
+would wrongly join the bodice side seam.
+
+**Endpoint ordering explicit.** Back region leads cross-piece joins,
+preserving the historical a=back/b=front assignment exactly rather than
+relying on definition order.
+
 ## 4. Open implementation questions (to resolve during implementation)
 
 - Exact orientation/direction correspondence rules for cap-to-armscye

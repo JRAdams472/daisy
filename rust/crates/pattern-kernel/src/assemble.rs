@@ -27,6 +27,18 @@ pub enum SeamOrientation {
     IncreasingU,
 }
 
+/// How spans carrying a role pair into stitch joins. The pairing rule is a
+/// property of the role: canonical garment seams join spans across distinct
+/// pieces, while component-internal seams (the sleeve underarm tube) join
+/// two spans of the same piece.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PairingRule {
+    /// Exactly one span on each of exactly two distinct pieces.
+    CrossPiece,
+    /// Exactly two spans on the same piece, joined to each other.
+    IntraPiece,
+}
+
 /// Ordered seam extraction table. The order is load-bearing for deterministic
 /// output: spans are inserted into piece boundaries in table order during
 /// cloth meshing, so canonical entries must keep their historical positions
@@ -34,16 +46,24 @@ pub enum SeamOrientation {
 pub struct SeamRoleSpec {
     pub role: &'static str,
     pub orientation: SeamOrientation,
+    pub pairing: PairingRule,
 }
 
 pub const SEAM_ROLES: &[SeamRoleSpec] = &[
     SeamRoleSpec {
         role: "side-seam",
         orientation: SeamOrientation::IncreasingY,
+        pairing: PairingRule::CrossPiece,
     },
     SeamRoleSpec {
         role: "shoulder",
         orientation: SeamOrientation::IncreasingU,
+        pairing: PairingRule::CrossPiece,
+    },
+    SeamRoleSpec {
+        role: "underarm",
+        orientation: SeamOrientation::IncreasingY,
+        pairing: PairingRule::IntraPiece,
     },
 ];
 
@@ -733,60 +753,86 @@ fn extract_darts(
     Ok(darts)
 }
 
+/// Group role-carrying boundary edge indices into circularly contiguous
+/// runs. The piece boundary is a loop, so a run may wrap across the end of
+/// the boundary array; each run is rotated to start at the edge that no
+/// other run edge precedes, which is the geometrically correct
+/// concatenation order. Runs are returned ordered by their lowest boundary
+/// index for deterministic output. A piece may carry several disjoint spans
+/// of one role (the sleeve underarm edges are the motivating case).
+fn contiguous_edge_runs(edge_count: usize, mut indices: Vec<usize>) -> Vec<Vec<usize>> {
+    if indices.is_empty() {
+        return Vec::new();
+    }
+    indices.sort_unstable();
+    indices.dedup();
+    if indices.len() == edge_count {
+        return vec![indices];
+    }
+    let index_set = indices
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>();
+    // A run starts at an index whose circular predecessor is not in the set.
+    let mut runs = Vec::new();
+    for &index in &indices {
+        let predecessor = (index + edge_count - 1) % edge_count;
+        if !index_set.contains(&predecessor) {
+            let mut run = vec![index];
+            let mut cursor = (index + 1) % edge_count;
+            while index_set.contains(&cursor) {
+                run.push(cursor);
+                cursor = (cursor + 1) % edge_count;
+            }
+            runs.push(run);
+        }
+    }
+    runs
+}
+
 fn extract_seam_spans(
     definition: &PatternDefinition,
     evaluation: &Evaluation,
     piece: &Piece,
     spec: &SeamRoleSpec,
     u_of: &dyn Fn(Vec2) -> f64,
-) -> KernelResult<Option<SeamSpan>> {
-    let mut edge_indices = Vec::new();
-    let mut polyline = Vec::new();
+) -> KernelResult<Vec<SeamSpan>> {
+    let mut role_edges = Vec::new();
     for (index, boundary_edge) in piece.boundary.iter().enumerate() {
         if edge_has_role(definition, &boundary_edge.edge, spec.role)? {
-            let path = resolve_edge_path(definition, evaluation, &boundary_edge.edge, 16)?;
+            role_edges.push(index);
+        }
+    }
+    let mut spans = Vec::new();
+    for run in contiguous_edge_runs(piece.boundary.len(), role_edges) {
+        let mut polyline = Vec::new();
+        for index in &run {
+            let path = resolve_edge_path(definition, evaluation, &piece.boundary[*index].edge, 16)?;
             append_path(&mut polyline, path.polyline);
-            edge_indices.push(index);
         }
-    }
-    if polyline.len() < 2 {
-        return Ok(None);
-    }
-    if edge_indices.len() > 1 {
-        let edge_count = piece.boundary.len();
-        let index_set = edge_indices
-            .iter()
-            .copied()
-            .collect::<std::collections::BTreeSet<_>>();
-        let transitions = index_set
-            .iter()
-            .filter(|index| index_set.contains(&((*index + 1) % edge_count)))
-            .count();
-        if transitions + 1 != index_set.len() {
-            return Err(KernelError::validation(format!(
-                "{} seam coverage is ambiguous: piece \"{}\" has non-contiguous boundary spans",
-                spec.role, piece.id
-            )));
+        if polyline.len() < 2 {
+            continue;
         }
+        let reverse = match spec.orientation {
+            SeamOrientation::IncreasingY => polyline[0].y > polyline[polyline.len() - 1].y,
+            SeamOrientation::IncreasingU => u_of(polyline[0]) > u_of(polyline[polyline.len() - 1]),
+        };
+        if reverse {
+            polyline.reverse();
+        }
+        let uv_polyline = polyline
+            .iter()
+            .map(|point| Vec2::new(u_of(*point), point.y))
+            .collect();
+        spans.push(SeamSpan {
+            role: spec.role.to_string(),
+            orientation: spec.orientation,
+            edge_indices: run,
+            flat_polyline: polyline,
+            uv_polyline,
+        });
     }
-    let reverse = match spec.orientation {
-        SeamOrientation::IncreasingY => polyline[0].y > polyline[polyline.len() - 1].y,
-        SeamOrientation::IncreasingU => u_of(polyline[0]) > u_of(polyline[polyline.len() - 1]),
-    };
-    if reverse {
-        polyline.reverse();
-    }
-    let uv_polyline = polyline
-        .iter()
-        .map(|point| Vec2::new(u_of(*point), point.y))
-        .collect();
-    Ok(Some(SeamSpan {
-        role: spec.role.to_string(),
-        orientation: spec.orientation,
-        edge_indices,
-        flat_polyline: polyline,
-        uv_polyline,
-    }))
+    Ok(spans)
 }
 
 pub fn assemble_garment(
@@ -862,9 +908,9 @@ pub fn assemble_garment(
         }
         let mut seam_spans = Vec::new();
         for spec in SEAM_ROLES {
-            if let Some(span) = extract_seam_spans(definition, evaluation, piece, spec, &u_of)? {
-                seam_spans.push(span);
-            }
+            seam_spans.extend(extract_seam_spans(
+                definition, evaluation, piece, spec, &u_of,
+            )?);
         }
         pieces.push(PieceAssembly {
             piece_id: piece.id.clone(),

@@ -677,6 +677,11 @@ fn conflicting_or_incomplete_darts_fail_controlled_validation() {
 
 #[test]
 fn ambiguous_or_missing_semantic_roles_fail_controlled_validation() {
+    // Multi-span ambiguity: adding side-seam roles to the centre-back edge
+    // while breaking the true side seam's contiguity leaves the back piece
+    // with two disjoint side-seam spans. Pairwise joins require exactly one
+    // span per piece, so join formation must reject this as ambiguous rather
+    // than guessing which span pairs with the front.
     let mut noncontiguous_side = definition(SKIRT);
     for point_name in ["CB Waist", "CB Hem"] {
         let point = noncontiguous_side
@@ -686,6 +691,14 @@ fn ambiguous_or_missing_semantic_roles_fail_controlled_validation() {
         if !point.roles.iter().any(|role| role == "side-seam") {
             point.roles.push("side-seam".to_string());
         }
+    }
+    for point_name in ["Back Side Hem", "Back Side Waist"] {
+        noncontiguous_side
+            .points
+            .get_mut(point_name)
+            .expect("synthetic back side point")
+            .roles
+            .retain(|role| role != "side-seam");
     }
     let error = cloth_error(noncontiguous_side, "skirt");
     assert!(

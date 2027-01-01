@@ -439,12 +439,11 @@ fn cloth_resolution_seam_polyline(
     curve_steps: usize,
 ) -> KernelResult<Option<Vec<Vec2>>> {
     let mut polyline = Vec::new();
-    for boundary_edge in &piece.boundary {
-        if crate::assemble::edge_has_role(definition, &boundary_edge.edge, &span.role)? {
-            let path = resolve_edge_path(definition, evaluation, &boundary_edge.edge, curve_steps)?;
-            for position in path.polyline {
-                append_polyline_position(&mut polyline, position);
-            }
+    for index in &span.edge_indices {
+        let boundary_edge = &piece.boundary[*index];
+        let path = resolve_edge_path(definition, evaluation, &boundary_edge.edge, curve_steps)?;
+        for position in path.polyline {
+            append_polyline_position(&mut polyline, position);
         }
     }
     if polyline.len() < 2 {
@@ -1257,53 +1256,29 @@ fn interpolate_sample_count(length_mm: f64, options: ClothMeshOptions) -> Kernel
     )
 }
 
+/// A planned pairwise stitch join: two seam spans that sew together, with
+/// the shared normalized-arc-length fraction ladder both sides sample at.
+/// Joins are the unit of stitch correspondence. Canonical joins pair spans
+/// carrying the same role on the two garment pieces; the same structure
+/// covers intra-piece joins (both endpoints on one piece, as in the sleeve
+/// underarm) because endpoints are identified by piece id rather than by
+/// canonical garment region.
 #[derive(Clone, Debug)]
-struct SeamPlan {
+struct PairwiseJoin {
+    role: String,
+    a_piece_id: String,
+    b_piece_id: String,
     fractions: Vec<f64>,
 }
 
-fn plan_seams(
-    back: &PieceAssembly,
-    front: &PieceAssembly,
-    role: &str,
-    options: ClothMeshOptions,
-) -> KernelResult<SeamPlan> {
-    let back_span = back
-        .seam_spans
-        .iter()
-        .find(|span| span.role == role)
-        .ok_or_else(|| {
-            KernelError::validation(format!(
-                "Back piece is missing required {} cloth seam coverage",
-                role
-            ))
-        })?;
-    let front_span = front
-        .seam_spans
-        .iter()
-        .find(|span| span.role == role)
-        .ok_or_else(|| {
-            KernelError::validation(format!(
-                "Front piece is missing required {} cloth seam coverage",
-                role
-            ))
-        })?;
-    let back_length = polyline_length(&back_span.flat_polyline);
-    let front_length = polyline_length(&front_span.flat_polyline);
-    if back_length <= EPSILON || front_length <= EPSILON {
-        return Err(KernelError::validation(format!(
-            "{} seam span is zero length",
-            role
-        )));
+impl PairwiseJoin {
+    fn fractions_for_span(&self, piece_id: &str, role: &str) -> Option<&Vec<f64>> {
+        if self.role == role && (self.a_piece_id == piece_id || self.b_piece_id == piece_id) {
+            Some(&self.fractions)
+        } else {
+            None
+        }
     }
-    let samples = sample_count_for_length(
-        back_length.max(front_length),
-        options.target_edge_length_mm,
-        options.max_stitch_samples,
-    )?;
-    Ok(SeamPlan {
-        fractions: fractions_for_samples(samples),
-    })
 }
 
 fn point_position(evaluation: &Evaluation, name: &str) -> KernelResult<Vec2> {
@@ -2341,7 +2316,7 @@ fn build_piece_mesh(
     evaluation: &Evaluation,
     piece: &Piece,
     assembly_piece: &PieceAssembly,
-    seam_plans: &BTreeMap<String, SeamPlan>,
+    joins: &[PairwiseJoin],
     options: ClothMeshOptions,
 ) -> KernelResult<PieceBuildResult> {
     let mut boundary = build_boundary_samples(definition, evaluation, piece, options.curve_steps)?;
@@ -2361,7 +2336,10 @@ fn build_piece_mesh(
     let mut seam_lengths = BTreeMap::<String, f64>::new();
     let mut seam_fractions = BTreeMap::<String, Vec<f64>>::new();
     for span in &assembly_piece.seam_spans {
-        if let Some(plan) = seam_plans.get(span.role.as_str()) {
+        let plan_fractions = joins
+            .iter()
+            .find_map(|join| join.fractions_for_span(&assembly_piece.piece_id, &span.role));
+        if let Some(fractions) = plan_fractions {
             let seam_polyline = cloth_resolution_seam_polyline(
                 definition,
                 evaluation,
@@ -2385,7 +2363,7 @@ fn build_piece_mesh(
                 &seam_polyline,
                 sewn_length,
                 &opening_intervals,
-                &plan.fractions,
+                fractions,
             )?;
             let mut positions = Vec::new();
             for position in sampled_positions.iter().copied() {
@@ -2395,7 +2373,7 @@ fn build_piece_mesh(
             }
             seam_positions.insert(span.role.clone(), positions);
             seam_lengths.insert(span.role.clone(), sewn_length);
-            seam_fractions.insert(span.role.clone(), plan.fractions.clone());
+            seam_fractions.insert(span.role.clone(), fractions.clone());
         }
     }
 
@@ -2543,24 +2521,133 @@ fn build_piece_mesh(
     })
 }
 
-fn optional_seam_plan(
-    back: &PieceAssembly,
-    front: &PieceAssembly,
+/// Generalized pairwise join formation. Spans are collected across the whole
+/// assembly and paired according to the role's pairing rule:
+///
+/// - cross-piece: exactly one span on each of exactly two distinct pieces.
+///   Multi-span pieces or extra carriers are ambiguous and error rather than
+///   guessing a pairing.
+/// - intra-piece: exactly two spans on a single piece, joined to each other.
+///
+/// Absence of a role produces no join, matching historical optional-seam
+/// behavior; canonical error semantics for partial coverage are preserved.
+fn plan_pairwise_joins(
+    assembly: &crate::assemble::GarmentAssembly,
+    options: ClothMeshOptions,
+) -> KernelResult<Vec<PairwiseJoin>> {
+    use crate::assemble::PairingRule;
+    let mut joins = Vec::new();
+    for spec in SEAM_ROLES {
+        // Collect (piece_index, span_index) carrying this role, in assembly
+        // piece order then span order — deterministic formation order.
+        let mut carriers: Vec<(usize, usize)> = Vec::new();
+        for (piece_index, piece) in assembly.pieces.iter().enumerate() {
+            for (span_index, span) in piece.seam_spans.iter().enumerate() {
+                if span.role == spec.role {
+                    carriers.push((piece_index, span_index));
+                }
+            }
+        }
+        if carriers.is_empty() {
+            continue;
+        }
+        match spec.pairing {
+            PairingRule::CrossPiece => {
+                let mut piece_ids = carriers
+                    .iter()
+                    .map(|(piece_index, _)| *piece_index)
+                    .collect::<Vec<_>>();
+                piece_ids.sort_unstable();
+                piece_ids.dedup();
+                if piece_ids.len() == 1 && carriers.len() == 1 {
+                    return Err(KernelError::validation(format!(
+                        "{} seam coverage is ambiguous: only one garment piece carries the role",
+                        spec.role
+                    )));
+                }
+                if piece_ids.len() != 2 || carriers.len() != 2 {
+                    return Err(KernelError::validation(format!(
+                        "{} seam pairing is ambiguous: {} spans across {} pieces carry the role",
+                        spec.role,
+                        carriers.len(),
+                        piece_ids.len()
+                    )));
+                }
+                let mut ordered = carriers.clone();
+                ordered.sort_by_key(|(piece_index, _)| {
+                    match assembly.pieces[*piece_index].region {
+                        PieceRegion::Back => 0,
+                        PieceRegion::Front => 1,
+                    }
+                });
+                let (a_piece, a_span) = ordered[0];
+                let (b_piece, b_span) = ordered[1];
+                joins.push(plan_span_pair(
+                    &assembly.pieces[a_piece],
+                    &assembly.pieces[a_piece].seam_spans[a_span],
+                    &assembly.pieces[b_piece],
+                    &assembly.pieces[b_piece].seam_spans[b_span],
+                    spec.role,
+                    options,
+                )?);
+            }
+            PairingRule::IntraPiece => {
+                let mut by_piece: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+                for (piece_index, span_index) in carriers {
+                    by_piece.entry(piece_index).or_default().push(span_index);
+                }
+                for (piece_index, span_indices) in by_piece {
+                    if span_indices.len() != 2 {
+                        return Err(KernelError::validation(format!(
+                            "{} seam pairing is ambiguous: piece \"{}\" carries {} spans of the role",
+                            spec.role,
+                            assembly.pieces[piece_index].piece_id,
+                            span_indices.len()
+                        )));
+                    }
+                    let piece = &assembly.pieces[piece_index];
+                    joins.push(plan_span_pair(
+                        piece,
+                        &piece.seam_spans[span_indices[0]],
+                        piece,
+                        &piece.seam_spans[span_indices[1]],
+                        spec.role,
+                        options,
+                    )?);
+                }
+            }
+        }
+    }
+    Ok(joins)
+}
+
+fn plan_span_pair(
+    a_piece: &PieceAssembly,
+    a_span: &crate::assemble::SeamSpan,
+    b_piece: &PieceAssembly,
+    b_span: &crate::assemble::SeamSpan,
     role: &str,
     options: ClothMeshOptions,
-) -> KernelResult<Option<SeamPlan>> {
-    let back_has = back.seam_spans.iter().any(|span| span.role == role);
-    let front_has = front.seam_spans.iter().any(|span| span.role == role);
-    if back_has && front_has {
-        plan_seams(back, front, role, options).map(Some)
-    } else if back_has || front_has {
-        Err(KernelError::validation(format!(
-            "{} seam coverage is ambiguous: only one garment piece carries the role",
+) -> KernelResult<PairwiseJoin> {
+    let a_length = polyline_length(&a_span.flat_polyline);
+    let b_length = polyline_length(&b_span.flat_polyline);
+    if a_length <= EPSILON || b_length <= EPSILON {
+        return Err(KernelError::validation(format!(
+            "{} seam span is zero length",
             role
-        )))
-    } else {
-        Ok(None)
+        )));
     }
+    let samples = sample_count_for_length(
+        a_length.max(b_length),
+        options.target_edge_length_mm,
+        options.max_stitch_samples,
+    )?;
+    Ok(PairwiseJoin {
+        role: role.to_string(),
+        a_piece_id: a_piece.piece_id.clone(),
+        b_piece_id: b_piece.piece_id.clone(),
+        fractions: fractions_for_samples(samples),
+    })
 }
 
 fn build_instances(pieces: &[ClothPieceMesh]) -> Vec<ClothPieceInstance> {
@@ -2589,16 +2676,41 @@ fn build_instances(pieces: &[ClothPieceMesh]) -> Vec<ClothPieceInstance> {
 }
 
 fn build_seam_stitch_sets(
-    back: &PieceBuildResult,
-    front: &PieceBuildResult,
+    joins: &[PairwiseJoin],
+    builds: &[PieceBuildResult],
     options: ClothMeshOptions,
 ) -> KernelResult<Vec<ClothStitchSet>> {
     let mut sets = Vec::new();
-    for (role, back_indices) in &back.seam_vertices {
+    for join in joins {
+        let role = &join.role;
+        let back = builds
+            .iter()
+            .find(|build| build.mesh.piece_id == join.a_piece_id)
+            .ok_or_else(|| {
+                KernelError::validation(format!(
+                    "Missing generated cloth piece \"{}\" for {} join",
+                    join.a_piece_id, role
+                ))
+            })?;
+        let front = builds
+            .iter()
+            .find(|build| build.mesh.piece_id == join.b_piece_id)
+            .ok_or_else(|| {
+                KernelError::validation(format!(
+                    "Missing generated cloth piece \"{}\" for {} join",
+                    join.b_piece_id, role
+                ))
+            })?;
+        let back_indices = back.seam_vertices.get(role).ok_or_else(|| {
+            KernelError::validation(format!(
+                "Piece \"{}\" is missing generated {} stitch vertices",
+                join.a_piece_id, role
+            ))
+        })?;
         let front_indices = front.seam_vertices.get(role).ok_or_else(|| {
             KernelError::validation(format!(
-                "Front piece is missing generated {} stitch vertices",
-                role
+                "Piece \"{}\" is missing generated {} stitch vertices",
+                join.b_piece_id, role
             ))
         })?;
         if back_indices.len() != front_indices.len() {
@@ -2892,15 +3004,8 @@ pub fn generate_cloth_garment(
 ) -> KernelResult<GarmentClothResult> {
     options.validate()?;
     let assembly = assemble_garment(definition, evaluation)?;
-    let back_assembly = &assembly.pieces[assembly.back_index];
-    let front_assembly = &assembly.pieces[assembly.front_index];
-    let mut seam_plans = BTreeMap::new();
-    for spec in SEAM_ROLES {
-        if let Some(plan) = optional_seam_plan(back_assembly, front_assembly, spec.role, options)? {
-            seam_plans.insert(spec.role.to_string(), plan);
-        }
-    }
-    if !seam_plans.contains_key("side-seam") {
+    let joins = plan_pairwise_joins(&assembly, options)?;
+    if !joins.iter().any(|join| join.role == "side-seam") {
         return Err(KernelError::validation(
             "Canonical cloth meshing requires side-seam coverage on both pieces",
         ));
@@ -2924,21 +3029,13 @@ pub fn generate_cloth_garment(
             evaluation,
             piece,
             assembly_piece,
-            &seam_plans,
+            &joins,
             options,
         )?;
         dart_projections.extend(build.dart_projections.clone());
         builds.push(build);
     }
-    let back_build = builds
-        .iter()
-        .find(|build| build.mesh.piece_id == back_assembly.piece_id)
-        .ok_or_else(|| KernelError::validation("Missing generated back cloth piece"))?;
-    let front_build = builds
-        .iter()
-        .find(|build| build.mesh.piece_id == front_assembly.piece_id)
-        .ok_or_else(|| KernelError::validation("Missing generated front cloth piece"))?;
-    let mut stitch_sets = build_seam_stitch_sets(back_build, front_build, options)?;
+    let mut stitch_sets = build_seam_stitch_sets(&joins, &builds, options)?;
     stitch_sets.extend(build_dart_stitch_sets(&builds, options)?);
 
     let pieces = builds
