@@ -90,8 +90,8 @@ fn probe_sleeve_garment_initial_state() {
         ..ClothMeshOptions::default()
     };
     let solver = DrapeSolverSettings {
-        batch_steps: 2000,
-        max_total_steps: 2400,
+        batch_steps: 480,
+        max_total_steps: 2000,
         ..DrapeSolverSettings::default()
     };
     let mut request = request_with(BODICE, measurements("bodice", "size12"), cloth, solver);

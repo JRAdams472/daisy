@@ -663,6 +663,8 @@ struct GlobalStitch {
     a: u32,
     b: u32,
     rest_length_m: f64,
+    #[allow(dead_code)]
+    role: String,
 }
 
 struct SolverMeshBuild {
@@ -1248,7 +1250,18 @@ fn build_solver_mesh(
     let mut stitch_pair_seen: std::collections::BTreeSet<[u32; 2]> =
         std::collections::BTreeSet::new();
     let mut seam_hinges: Vec<rapier_cloth_core::mesh::Hinge> = Vec::new();
+    let disabled_roles: Vec<String> = std::env::var("DAISY_DISABLE_STITCH_ROLES")
+        .map(|value| {
+            value
+                .split(',')
+                .map(|role| role.trim().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
     for set in &artifact.stitch_sets {
+        if disabled_roles.iter().any(|role| role == &set.role) {
+            continue;
+        }
         if !set.instantiate_for_mirror_pairs {
             return Err(KernelError::validation(format!(
                 "Stitch set {:?} does not declare mirror instantiation; the drape solver requires explicit per-instance correspondence",
@@ -1259,7 +1272,11 @@ fn build_solver_mesh(
         // keeps the composition intersection-safe, and the percentile rest
         // criterion treats the trapped-vertex jitter at the interleaving
         // front as the numerical noise it is rather than garment motion.
-        let hinge_template = seam_hinge_template(artifact, set)?;
+        let hinge_template = if std::env::var("DAISY_DISABLE_HINGES").is_ok() {
+            Vec::new()
+        } else {
+            seam_hinge_template(artifact, set)?
+        };
         for side in [PreviewSide::Right, PreviewSide::Left] {
             if !instance_side_present(artifact, &set.a_piece_id, side) {
                 continue;
@@ -1304,6 +1321,7 @@ fn build_solver_mesh(
                     a,
                     b,
                     rest_length_m,
+                    role: set.role.clone(),
                 });
                 rapier_stitches.push(RapierStitch {
                     vertices: [a, b],
@@ -1395,6 +1413,7 @@ fn build_solver_mesh(
                     a,
                     b,
                     rest_length_m,
+                    role: "closure".to_string(),
                 });
                 rapier_stitches.push(RapierStitch {
                     vertices: [a, b],
@@ -1826,6 +1845,16 @@ fn seed_component_positions(
     }
     anchors.sort_by(|a, b| a.0.total_cmp(&b.0));
     anchors.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-6);
+    if std::env::var("DAISY_DEBUG_STITCHES").is_ok() {
+        if let (Some(first), Some(last)) = (anchors.first(), anchors.last()) {
+            eprintln!(
+                "anchors n={} first arc {:.1} at ({:.0},{:.0},{:.0}) last arc {:.1} at ({:.0},{:.0},{:.0})",
+                anchors.len(),
+                first.0, first.1.x, first.1.y, first.1.z,
+                last.0, last.1.x, last.1.y, last.1.z,
+            );
+        }
+    }
     if anchors.len() < 2 {
         return None;
     }
@@ -1856,32 +1885,60 @@ fn seed_component_positions(
         anchors[anchors.len() - 1].1
     };
 
+    // The tube angular coordinate of a vertex is its crosswise position
+    // within the sleeve, not its nearest cap point: the cap spans the sleeve
+    // width monotonically in the crosswise axis, so each vertex's width
+    // coordinate intersects the cap at the arc position whose ring anchor it
+    // hangs below. Vertices outside the cap width range - the underarm
+    // columns - clamp to the cap endpoints and hang straight down from the
+    // armhole junction, which is exactly how the sewn underarm seam behaves.
+    let horizontal_axis = piece.horizontal_axis;
+    let centre = piece.centre_point;
+    let width_of = |point: crate::geometry::Vec2| -> f64 {
+        crate::geometry::dot(crate::geometry::sub(point, centre), horizontal_axis)
+    };
+    let mut cap_table: Vec<(f64, f64, f64)> = cap_polyline
+        .iter()
+        .enumerate()
+        .map(|(index, point)| (width_of(*point), cap_arcs[index], point.y))
+        .collect();
+    cap_table.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let cap_at_width = |u: f64| -> Option<(f64, f64)> {
+        if cap_table.len() < 2 {
+            return None;
+        }
+        if u <= cap_table[0].0 {
+            return Some((cap_table[0].1, cap_table[0].2));
+        }
+        if u >= cap_table[cap_table.len() - 1].0 {
+            let last = cap_table[cap_table.len() - 1];
+            return Some((last.1, last.2));
+        }
+        for window in cap_table.windows(2) {
+            if u >= window[0].0 && u <= window[1].0 {
+                let span = window[1].0 - window[0].0;
+                let t = if span <= 1e-9 {
+                    0.0
+                } else {
+                    (u - window[0].0) / span
+                };
+                let arc = window[0].1 + (window[1].1 - window[0].1) * t;
+                let cap_y = window[0].2 + (window[1].2 - window[0].2) * t;
+                return Some((arc, cap_y));
+            }
+        }
+        None
+    };
+
     let positions = piece
         .positions_mm
         .iter()
         .map(|flat| {
-            // Nearest projection onto the cap polyline: the anchor arc gives
-            // the ring position, the distance becomes the hanging drop.
-            let mut best_arc = 0.0;
-            let mut best_distance = f64::INFINITY;
-            for index in 0..cap_polyline.len() - 1 {
-                let a = cap_polyline[index];
-                let b = cap_polyline[index + 1];
-                let ab = crate::geometry::sub(b, a);
-                let length_sq = crate::geometry::dot(ab, ab);
-                if length_sq <= crate::geometry::EPSILON {
-                    continue;
-                }
-                let segment_length = length_sq.sqrt();
-                let t = (crate::geometry::dot(crate::geometry::sub(*flat, a), ab) / length_sq)
-                    .clamp(0.0, 1.0);
-                let closest = crate::geometry::add(a, crate::geometry::scale(ab, t));
-                let distance = crate::geometry::dist(*flat, closest);
-                if distance < best_distance {
-                    best_distance = distance;
-                    best_arc = cap_arcs[index] + t * segment_length;
-                }
-            }
+            let u = width_of(*flat);
+            let Some((best_arc, cap_y)) = cap_at_width(u) else {
+                return Vec3::new(0.0, 0.0, 0.0);
+            };
+            let best_distance = (cap_y - flat.y).max(0.0);
             let anchor = interpolate(best_arc);
             let mut seeded = Vec3::new(anchor.x, anchor.y, anchor.z - best_distance);
             // Shell projection: the hanging tube must not start inside the
@@ -2251,6 +2308,25 @@ fn measure_stitches(
         let a = positions[stitch.a as usize];
         let b = positions[stitch.b as usize];
         separations.push((a.distance(b) - stitch.rest_length_m).abs() * 1000.0);
+    }
+    if std::env::var("DAISY_DEBUG_STITCHES").is_ok() {
+        let mut ordered: Vec<(usize, f64)> = separations.iter().copied().enumerate().collect();
+        ordered.sort_by(|a, b| b.1.total_cmp(&a.1));
+        for (index, separation) in ordered.iter().take(10) {
+            let stitch = &stitches[*index];
+            let a = positions[stitch.a as usize];
+            let b = positions[stitch.b as usize];
+            eprintln!(
+                "stitch[{index}] {} sep {separation:.1}mm a=({:.0},{:.0},{:.0}) b=({:.0},{:.0},{:.0})",
+                stitch.role,
+                a.x * 1000.0,
+                a.y * 1000.0,
+                a.z * 1000.0,
+                b.x * 1000.0,
+                b.y * 1000.0,
+                b.z * 1000.0,
+            );
+        }
     }
     separations.sort_by(|a, b| a.total_cmp(b));
     let count = separations.len();

@@ -275,3 +275,39 @@ and sleeve-back - but the fraction correspondence is piecewise with knots
 at the landmarks rather than the uniform shared fractions pairwise joins
 use today. Landmark positions must coincide with mesh vertices, which the
 span-index insertion machinery already guarantees for span endpoints.
+
+## 5. Increment 3 investigation state (solver divergence diagnosis)
+
+Measured chain of evidence, bodice+sleeve at 25mm mesh:
+
+1. Naive torso-wrap placement: initial stitch mismatch mean 99.8mm, max
+   257mm; solver explodes within the first steps (velocities ~1e8 mm/s).
+2. Stitch-anchored cap seeding plus shell projection: mismatch mean 16.3mm.
+   Still explodes. Root-caused the residual to the nearest-cap-point angular
+   heuristic: underarm vertices slip along the ring near the junction, where
+   the ring tangent runs front-to-back, so small slippage becomes 75mm of
+   depth separation in the underarm columns.
+3. Width-indexed seeding (angular coordinate from the sleeve crosswise axis,
+   underarm columns clamped to the junction endpoints): mismatch mean 2.4mm,
+   max 26.8mm - and the worst remaining pairs are canonical dart stitches,
+   not sleeve stitches. The seed is good.
+4. Explosion persists regardless. Bisection with per-role stitch kill
+   switches: armscye disabled - explodes; underarm disabled - explodes;
+   BOTH disabled (free-floating sleeve) - explodes. Hinges disabled -
+   explodes identically. Conclusion: the divergence is not in any stitch
+   constraint or hinge. It is the seed deformation itself.
+5. Physical diagnosis: the hanging-tube seed squeezes the sleeve biceps
+   width (~350mm flat) onto the armhole ring cross-section - up to 40%
+   compression in the initial state. XPBD stretch constraints are symmetric
+   and stiff (compliance 1e-6): they resist compression exactly as hard as
+   tension, but real fabric buckles. The solver cannot represent buckling,
+   so the stored compression energy detonates the first iterations.
+
+Consequence for the design: the tube seed must be approximately isometric.
+Only the cap edge is shaped to the armhole ring; below the cap the sleeve
+tube has its own width as circumference. The correct seed rows the sleeve
+along its grainline, wrapping each row's width around a hanging tube whose
+circumference matches the row width, blended into the exact ring anchors
+at the cap edge. Debug instrumentation (DAISY_DEBUG_STITCHES stitch dump,
+DAISY_DISABLE_STITCH_ROLES kill switch, DAISY_DISABLE_HINGES) remains in
+the tree, env-gated and inert by default.

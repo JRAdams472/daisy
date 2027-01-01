@@ -759,6 +759,43 @@ fn sleeve_piece_meshes_with_intra_piece_underarm_join() {
         })
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(other_pieces.len(), 2, "distinct back and front host pieces");
+    if std::env::var("DAISY_DEBUG_STITCHES").is_ok() {
+        for piece in &response.artifact.pieces {
+            let mut min_edge = f64::INFINITY;
+            let mut tiny = 0usize;
+            for triangle in &piece.triangles {
+                for edge in [
+                    (triangle[0], triangle[1]),
+                    (triangle[1], triangle[2]),
+                    (triangle[2], triangle[0]),
+                ] {
+                    let a = piece.positions_mm[edge.0];
+                    let b = piece.positions_mm[edge.1];
+                    let length = pattern_kernel::geometry::dist(a, b);
+                    min_edge = min_edge.min(length);
+                    if length < 1.0 {
+                        tiny += 1;
+                    }
+                }
+            }
+            eprintln!(
+                "piece {} vertices {} min_edge_mm {:.4} tiny_edges {}",
+                piece.piece_id,
+                piece.positions_mm.len(),
+                min_edge,
+                tiny
+            );
+        }
+        for set in &response.artifact.stitch_sets {
+            eprintln!(
+                "set role={} a={} b={} pairs={}",
+                set.role,
+                set.a_piece_id,
+                set.b_piece_id,
+                set.pairs.len()
+            );
+        }
+    }
     for set in &ring_sets {
         assert!(
             set.pairs.len() >= 4,
