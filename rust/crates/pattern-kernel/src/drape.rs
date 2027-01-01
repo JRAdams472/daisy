@@ -1745,6 +1745,174 @@ fn percentile(sorted: &[f64], fraction: f64) -> f64 {
     sorted[index.min(sorted.len() - 1)]
 }
 
+/// Stitch-anchored initial placement for attached component pieces. Ring
+/// stitch correspondence pairs cap vertices with host armscye vertices whose
+/// pieces are already placed, so the cap seeds onto the armhole ring exactly
+/// where the stitches pull it; the rest of the component hangs below its
+/// nearest cap anchor by its flat distance from the cap edge, producing a
+/// hanging tube with the armhole ring as cross-section. Returns kernel-space
+/// (millimetre) positions per local vertex, or None when the piece has no
+/// ring correspondence - callers fall back to geometric wrapping.
+fn seed_component_positions(
+    artifact: &crate::cloth::GarmentClothArtifact,
+    build: &SolverMeshBuild,
+    placed: &[rapier_cloth_core::Vec3],
+    region: &InstanceRegion,
+    piece: &crate::cloth::ClothPieceMesh,
+    piece_assembly: &crate::assemble::PieceAssembly,
+    form: &DressForm,
+) -> Option<Vec<Vec3>> {
+    use crate::assemble::PairingRule;
+    // Ring roles from the extraction table; the cap span is the piece's span
+    // carrying one of those roles.
+    let ring_roles: Vec<&str> = crate::assemble::SEAM_ROLES
+        .iter()
+        .filter(|spec| spec.pairing == PairingRule::Ring)
+        .map(|spec| spec.role)
+        .collect();
+    let cap_span = piece_assembly
+        .seam_spans
+        .iter()
+        .find(|span| ring_roles.contains(&span.role.as_str()))?;
+    let cap_polyline = &cap_span.flat_polyline;
+    if cap_polyline.len() < 2 {
+        return None;
+    }
+    let mut cap_arcs = Vec::with_capacity(cap_polyline.len());
+    cap_arcs.push(0.0);
+    for index in 1..cap_polyline.len() {
+        cap_arcs.push(
+            cap_arcs[index - 1]
+                + crate::geometry::dist(cap_polyline[index], cap_polyline[index - 1]),
+        );
+    }
+
+    // Anchor table: cap arc position to the placed host position, gathered
+    // across every ring stitch set joining this piece to a host. Stitch pair
+    // orientation puts the cap on side a by construction, but the lookup is
+    // defensive in both directions.
+    let mut anchors: Vec<(f64, Vec3)> = Vec::new();
+    for set in &artifact.stitch_sets {
+        if !ring_roles.contains(&set.role.as_str()) {
+            continue;
+        }
+        let cap_is_a = set.a_piece_id == piece.piece_id;
+        let cap_is_b = set.b_piece_id == piece.piece_id;
+        if !cap_is_a && !cap_is_b {
+            continue;
+        }
+        let host_piece_id = if cap_is_a {
+            set.b_piece_id.clone()
+        } else {
+            set.a_piece_id.clone()
+        };
+        let Some(host_region) = build.regions.iter().find(|candidate| {
+            candidate.source_piece_id == host_piece_id && candidate.side == region.side
+        }) else {
+            continue;
+        };
+        for pair in &set.pairs {
+            let (cap_arc, host_vertex) = if cap_is_a {
+                (pair.a_arc_mm, pair.b_vertex)
+            } else {
+                (pair.b_arc_mm, pair.a_vertex)
+            };
+            let global = *host_region.global_indices.get(host_vertex)? as usize;
+            anchors.push((cap_arc, solver_to_kernel(placed[global])));
+        }
+    }
+    if anchors.len() < 2 {
+        return None;
+    }
+    anchors.sort_by(|a, b| a.0.total_cmp(&b.0));
+    anchors.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-6);
+    if anchors.len() < 2 {
+        return None;
+    }
+    let interpolate = |arc: f64| -> Vec3 {
+        if arc <= anchors[0].0 {
+            return anchors[0].1;
+        }
+        if arc >= anchors[anchors.len() - 1].0 {
+            return anchors[anchors.len() - 1].1;
+        }
+        for window in anchors.windows(2) {
+            if arc >= window[0].0 && arc <= window[1].0 {
+                let span = window[1].0 - window[0].0;
+                let t = if span <= 1e-9 {
+                    0.0
+                } else {
+                    (arc - window[0].0) / span
+                };
+                let a = window[0].1;
+                let b = window[1].1;
+                return Vec3::new(
+                    a.x + (b.x - a.x) * t,
+                    a.y + (b.y - a.y) * t,
+                    a.z + (b.z - a.z) * t,
+                );
+            }
+        }
+        anchors[anchors.len() - 1].1
+    };
+
+    let positions = piece
+        .positions_mm
+        .iter()
+        .map(|flat| {
+            // Nearest projection onto the cap polyline: the anchor arc gives
+            // the ring position, the distance becomes the hanging drop.
+            let mut best_arc = 0.0;
+            let mut best_distance = f64::INFINITY;
+            for index in 0..cap_polyline.len() - 1 {
+                let a = cap_polyline[index];
+                let b = cap_polyline[index + 1];
+                let ab = crate::geometry::sub(b, a);
+                let length_sq = crate::geometry::dot(ab, ab);
+                if length_sq <= crate::geometry::EPSILON {
+                    continue;
+                }
+                let segment_length = length_sq.sqrt();
+                let t = (crate::geometry::dot(crate::geometry::sub(*flat, a), ab) / length_sq)
+                    .clamp(0.0, 1.0);
+                let closest = crate::geometry::add(a, crate::geometry::scale(ab, t));
+                let distance = crate::geometry::dist(*flat, closest);
+                if distance < best_distance {
+                    best_distance = distance;
+                    best_arc = cap_arcs[index] + t * segment_length;
+                }
+            }
+            let anchor = interpolate(best_arc);
+            let mut seeded = Vec3::new(anchor.x, anchor.y, anchor.z - best_distance);
+            // Shell projection: the hanging tube must not start inside the
+            // form, or contact resolution fights the stiff stitch constraints
+            // from the first step. Vertices inside the elliptical section at
+            // their height are pushed radially outward to the surface plus a
+            // contact margin, preserving their angle around the torso.
+            if let Some((z_min, z_max)) = form.z_range() {
+                let z = seeded.z.clamp(z_min, z_max);
+                let section = form.section_at_z(z);
+                let rx = section.radius_x_mm.max(1e-9);
+                let ry = section.radius_y_mm.max(1e-9);
+                let normalized = ((seeded.x / rx).powi(2) + (seeded.y / ry).powi(2)).sqrt();
+                if normalized < 1.0 && normalized > 1e-12 {
+                    let radial = seeded.x.hypot(seeded.y);
+                    let surface_radius = radial / normalized;
+                    let target_radius = surface_radius + SEED_SHELL_MARGIN_MM;
+                    let scale = target_radius / radial.max(1e-9);
+                    seeded = Vec3::new(seeded.x * scale, seeded.y * scale, seeded.z);
+                }
+            }
+            seeded
+        })
+        .collect();
+    Some(positions)
+}
+
+/// Contact clearance margin for shell-projected component seeding, in
+/// millimetres beyond the form surface.
+const SEED_SHELL_MARGIN_MM: f64 = 4.0;
+
 fn kernel_to_solver(point: Vec3) -> rapier_cloth_core::Vec3 {
     rapier_cloth_core::Vec3::new(point.x * MM_TO_M, point.y * MM_TO_M, point.z * MM_TO_M)
 }
@@ -2369,7 +2537,19 @@ pub fn advance_drape(
                 vec![rapier_cloth_core::Vec3::new(0.0, 0.0, 0.0); cloth.positions().len()];
             let mut written = vec![false; cloth.positions().len()];
             let mut merge_discrepancies_mm: Vec<f64> = Vec::new();
-            for region in &build.regions {
+            // Two-pass placement: host pieces wrap around the form first;
+            // attached components seed from the placed host positions through
+            // the ring stitch correspondence in the second pass.
+            let mut region_order: Vec<usize> = (0..build.regions.len()).collect();
+            region_order.sort_by_key(|index| {
+                let is_component = assembly.pieces.iter().any(|piece| {
+                    piece.piece_id == build.regions[*index].source_piece_id
+                        && piece.region == crate::assemble::PieceRegion::Component
+                });
+                usize::from(is_component)
+            });
+            for region_index in region_order {
+                let region = &build.regions[region_index];
                 let piece_assembly = assembly
                     .pieces
                     .iter()
@@ -2392,7 +2572,21 @@ pub fn advance_drape(
                         )
                     })
                     .collect();
-                let positions = evaluator.place_piece(piece_assembly, region.side, &uys);
+                let positions = if piece_assembly.region == crate::assemble::PieceRegion::Component
+                {
+                    seed_component_positions(
+                        artifact,
+                        &build,
+                        &placed,
+                        region,
+                        piece,
+                        piece_assembly,
+                        form,
+                    )
+                    .unwrap_or_else(|| evaluator.place_piece(piece_assembly, region.side, &uys))
+                } else {
+                    evaluator.place_piece(piece_assembly, region.side, &uys)
+                };
                 if positions.len() != region.vertex_count {
                     return Err(KernelError::validation(format!(
                         "Initial placement produced {} positions for {} cloth vertices of instance \"{}\"",

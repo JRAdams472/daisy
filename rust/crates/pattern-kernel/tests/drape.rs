@@ -84,6 +84,36 @@ fn request_with(
 }
 
 #[test]
+fn probe_sleeve_garment_initial_state() {
+    let cloth = ClothMeshOptions {
+        target_edge_length_mm: 25.0,
+        ..ClothMeshOptions::default()
+    };
+    let solver = DrapeSolverSettings {
+        batch_steps: 2000,
+        max_total_steps: 2400,
+        ..DrapeSolverSettings::default()
+    };
+    let mut request = request_with(BODICE, measurements("bodice", "size12"), cloth, solver);
+    request.pattern.ops.push(pattern_schema::OpInvocation {
+        kind: "sleeve".to_string(),
+        params: serde_json::json!({"sizeIndex": 12}),
+    });
+    let response = perform_drape_work(request);
+    match &response {
+        Ok(success) => {
+            eprintln!("drape status: {:?}", success.status);
+            eprintln!("diagnostics: {:?}", success.diagnostics);
+        }
+        Err(error) => {
+            eprintln!("drape error: {error:?}");
+        }
+    }
+    // Probe stage: the run must at least construct and enter the solver.
+    response.expect("sleeve garment enters the drape pipeline");
+}
+
+#[test]
 fn smoke_skirt_first_batch_progresses_without_failure() {
     let cloth = ClothMeshOptions {
         target_edge_length_mm: 25.0,
