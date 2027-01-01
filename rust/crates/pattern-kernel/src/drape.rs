@@ -242,8 +242,11 @@ pub struct DrapeSolverSettings {
     /// Stage 2 length in substeps: attachments release progressively while
     /// gravity ramps linearly from the stitch scale to full gravity.
     pub release_steps: usize,
-    /// Equilibrium criterion: maximum particle speed below this many
-    /// millimetres per second for a full consecutive window.
+    /// Equilibrium criterion: the garment's rest velocity - the speed below
+    /// which all but the fastest 1% of particles move - stays under this
+    /// many millimetres per second for a full consecutive window. A
+    /// percentile rather than a maximum because trapped-vertex positional
+    /// jitter is numerical, not physical (#73).
     pub equilibrium_velocity_mm_per_s: f64,
     /// Consecutive substeps below the velocity threshold required for
     /// equilibrium.
@@ -571,6 +574,10 @@ pub struct DrapeDiagnostics {
     pub vertex_count: usize,
     pub triangle_count: usize,
     pub stitch_constraint_count: usize,
+    /// Cross-seam bending-continuity hinges in the solver mesh (#71). Zero
+    /// only when the garment has no stitch sets; the hinges compose with
+    /// self-collision since #73.
+    pub cross_seam_hinge_count: usize,
     pub closure_constraint_count: usize,
     /// Centre-edge vertices merged into shared solver particles across
     /// mirrored instances (#58); zero unless the closure mode is MirrorCentre
@@ -662,6 +669,7 @@ struct SolverMeshBuild {
     mesh: rapier_cloth_core::ClothMesh,
     regions: Vec<InstanceRegion>,
     stitches: Vec<GlobalStitch>,
+    cross_seam_hinge_count: usize,
     closure_pair_count: usize,
     /// Centre-edge vertices merged into shared solver particles across
     /// mirrored instances (#58). Zero unless the closure mode is MirrorCentre.
@@ -1247,25 +1255,11 @@ fn build_solver_mesh(
                 set.kind
             )));
         }
-        // Composition boundary (#71, refined #73): cross-seam hinges are
-        // skipped when the fabric enables self-collision. The mechanism is
-        // now fully measured (docs/evidence/71-seam-bending/): compressed
-        // cloth layering is perpetually stick-slip at realistic friction in
-        // XPBD, so the max-instantaneous-velocity equilibrium gate never
-        // fires in interleaved states even though 99% of the garment sits
-        // below 1 mm/s. Hinge vertices sit exactly at the interleaving
-        // front, so the composition inherits the worst of the trapped
-        // vertex jitter. The boundary holds until the percentile-based
-        // equilibrium criterion lands (the follow-up to #73); the
-        // dissipation modeling that would make true static quiet reachable
-        // is back-burner research (#75). Hinges remain fully active in the
-        // default (self-collision off) configuration, the only
-        // user-reachable one.
-        let hinge_template = if fabric.self_collision {
-            Vec::new()
-        } else {
-            seam_hinge_template(artifact, set)?
-        };
+        // Hinges compose with self-collision (#73): contact-aware yielding
+        // keeps the composition intersection-safe, and the percentile rest
+        // criterion treats the trapped-vertex jitter at the interleaving
+        // front as the numerical noise it is rather than garment motion.
+        let hinge_template = seam_hinge_template(artifact, set)?;
         for side in [PreviewSide::Right, PreviewSide::Left] {
             if !instance_side_present(artifact, &set.a_piece_id, side) {
                 continue;
@@ -1417,6 +1411,7 @@ fn build_solver_mesh(
             "rapier-cloth-core rejected drape stitch correspondence: {error}"
         ))
     })?;
+    let cross_seam_hinge_count = seam_hinges.len();
     mesh.add_hinges(seam_hinges).map_err(|error| {
         KernelError::validation(format!(
             "rapier-cloth-core rejected drape cross-seam hinges: {error}"
@@ -1427,6 +1422,7 @@ fn build_solver_mesh(
         mesh,
         regions,
         stitches,
+        cross_seam_hinge_count,
         closure_pair_count,
         merged_centre_vertex_count,
         material_mapping,
@@ -1581,6 +1577,30 @@ const SELF_COLLISION_RAMP_STEPS: usize = 240;
 /// sees a large force discontinuity. 120 steps multiplies compliance by
 /// ~1.08^120 (four orders of magnitude), effectively full release.
 const SELF_COLLISION_RELEASE_FADE_STEPS: usize = 120;
+
+/// Fraction of particles that must sit below the velocity threshold for the
+/// garment to count as at rest (#73). 0.99 admits the trapped-vertex jitter
+/// of the deepest compression contacts - a few vertices in a garment-scale
+/// mesh - while any distributed motion (avalanche phases measure 3-33 mm/s
+/// at this percentile, versus 0.5-0.8 in genuine quiet) still blocks the
+/// gate.
+const EQUILIBRIUM_REST_PERCENTILE: f64 = 0.99;
+
+/// Velocity below which all but the fastest fraction of particles move:
+/// the garment rest statistic for equilibrium detection (#73).
+fn percentile_velocity(cloth: &rapier_cloth_core::Cloth, fraction: f64) -> f64 {
+    let mut speeds: Vec<f64> = cloth
+        .velocities()
+        .iter()
+        .map(|velocity| velocity.length())
+        .collect();
+    speeds.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    if speeds.is_empty() {
+        return 0.0;
+    }
+    let index = ((speeds.len() - 1) as f64 * fraction).round() as usize;
+    speeds[index.min(speeds.len() - 1)]
+}
 
 /// Coulomb friction while a self-collision garment dresses, separates, and
 /// releases (#73). Compressed cloth layering is stick-slip at realistic
@@ -2839,9 +2859,19 @@ pub fn advance_drape(
             .map(|velocity| velocity.length())
             .fold(0.0f64, f64::max);
         final_max_velocity_mm_per_s = max_velocity * 1000.0;
-        // Temporary #33 diagnostic instrumentation — removed before merge.
+        // Equilibrium is a percentile property of the garment, not a max
+        // property (#73). In dense contact networks a handful of vertices
+        // trapped in the deepest compression oscillate with positional
+        // jitter of order +/-0.01 mm per substep, which the velocity
+        // reconstruction amplifies into 5-50 mm/s spikes while 99% of the
+        // garment sits below 1 mm/s (measured). Max-instantaneous-velocity
+        // therefore measures numerical jitter of trapped vertices, not
+        // garment rest — and degrades with mesh refinement, while the
+        // percentile statistic is density-robust. Distributed violence is
+        // still caught: avalanche phases read p99 of 3-33 mm/s.
+        let rest_velocity = percentile_velocity(&cloth, EQUILIBRIUM_REST_PERCENTILE);
         if frame.stage == DrapeStage::Settle
-            && max_velocity * 1000.0 < settings.equilibrium_velocity_mm_per_s
+            && rest_velocity * 1000.0 < settings.equilibrium_velocity_mm_per_s
         {
             equilibrium_streak += 1;
             if equilibrium_streak >= settings.equilibrium_window_steps {
@@ -2898,7 +2928,7 @@ pub fn advance_drape(
             ),
         },
         self_collision_note: if fabric.self_collision {
-            "self-collision enabled: activates at the settle stage after verified positional repair of residual dressed-state crossings, with continuous collision protection for the remainder of the run; see selfCollisionReport for activation and verification evidence. Cross-seam bending hinges (#71) are suppressed in this configuration: the composition is intersection-safe but convergence under self-contact awaits the percentile equilibrium criterion tracked in #73, so the cosmetic seam treatment yields to the self-collision equilibrium guarantee until it lands".to_string()
+            "self-collision enabled: activates at the settle stage after verified positional repair of residual dressed-state crossings, with continuous collision protection for the remainder of the run; see selfCollisionReport for activation and verification evidence. Cross-seam bending hinges (#71) compose with self-collision: bending corrections yield to cloth-cloth contact pressure, and garment rest is measured by the percentile criterion of #73".to_string()
         } else {
             "self-collision disabled; cloth can pass through itself where panels overlap, and the dressed equilibrium may depend on interpenetration that protective collision would prevent".to_string()
         },
@@ -2922,6 +2952,7 @@ pub fn advance_drape(
         vertex_count: positions.len(),
         triangle_count: build.mesh.triangles().len(),
         stitch_constraint_count: build.stitches.len(),
+        cross_seam_hinge_count: build.cross_seam_hinge_count,
         closure_constraint_count: build.closure_pair_count,
         merged_centre_vertex_count: build.merged_centre_vertex_count,
         closure_mode: settings.closure_mode,
@@ -2991,6 +3022,7 @@ fn failed_output(
             vertex_count: positions.len(),
             triangle_count: build.mesh.triangles().len(),
             stitch_constraint_count: build.stitches.len(),
+            cross_seam_hinge_count: build.cross_seam_hinge_count,
             closure_constraint_count: build.closure_pair_count,
             merged_centre_vertex_count: build.merged_centre_vertex_count,
             closure_mode: settings.closure_mode,
@@ -3017,7 +3049,11 @@ pub fn drape_cache_key(
     // v3: cross-seam bending braces (#71) add stitch constraints for the same
     // inputs; pre-brace cached results must never be served against
     // post-brace behavior.
+    // v4: percentile rest-velocity equilibrium (#73) changes the substep at
+    // which convergence fires for the same inputs, and self-collision runs
+    // additionally dress and separate under reduced friction; pre-criterion
+    // cached results must never be served against post-criterion behavior.
     fnv1a_hex(&format!(
-        "drape-v3|{pattern_json}|{evaluation_json}|{cloth_json}|{drape_json}"
+        "drape-v4|{pattern_json}|{evaluation_json}|{cloth_json}|{drape_json}"
     ))
 }

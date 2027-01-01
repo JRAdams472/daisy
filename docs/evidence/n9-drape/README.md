@@ -14,7 +14,7 @@ and skirt at both synthetic profiles: step counts, simulated seconds, native
 and wasm wall-clock times, vertex/triangle/constraint counts, initial and
 final penetration, stitch separation, strain distribution, closure alignment,
 and the solver settings used. All four cases reach documented equilibrium
-(maximum particle velocity below 2 mm/s for 60 consecutive substeps) with
+(rest velocity - the speed below which all but the fastest 1% of particles move since #73 - below 2 mm/s for 60 consecutive substeps) with
 zero penetrating vertices, in 8.6-13.6 seconds native wall time and
 11.8-18.7 seconds wasm wall time - far inside the ten-minute budget.
 
