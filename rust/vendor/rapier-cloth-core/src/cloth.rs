@@ -66,6 +66,15 @@ impl Cloth {
     pub fn material(&self) -> ClothMaterial {
         self.material
     }
+    /// Update the Coulomb friction coefficient mid-run. Friction anchors are
+    /// positions and carry over; only the traction limit they engage changes.
+    pub fn set_material_friction(&mut self, friction: Real) -> Result<(), ClothError> {
+        if !friction.is_finite() || friction < 0.0 {
+            return Err(ClothError::InvalidParameter("material friction"));
+        }
+        self.material.friction = friction;
+        Ok(())
+    }
     pub fn positions(&self) -> &[Vec3] {
         &self.positions
     }

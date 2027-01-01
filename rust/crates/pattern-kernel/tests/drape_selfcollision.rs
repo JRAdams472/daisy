@@ -184,6 +184,10 @@ fn positive_fixture_self_contact_materially_affects_result() {
         .self_collision_report
         .as_ref()
         .expect("self-collision report present when enabled");
+    eprintln!(
+        "activation step: {:?}, final crossings: {:?}",
+        report.activation_step, report.final_crossing_pairs
+    );
     assert!(report.activated, "self-collision activated");
     assert_eq!(
         report.final_crossing_pairs,
