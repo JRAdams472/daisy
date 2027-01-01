@@ -111,6 +111,58 @@ The host anchors come from `armscye_anchors` (shoulder/notch/side per
 front-armscye and back-armscye curve). The segmentation design is therefore
 fully determined by authored data: no inference, no geometric guessing.
 
+## 3c. Armscye join design — measured authored landscape (increment 2 baseline)
+
+Measured from `data/patterns/bodice.json` and the sleeve op construction:
+
+**Host armscye structure.** Back curve `back armscye` (roles `armscye`,
+`back-armscye`) passes through [11, 16, Back Armscye Inset, 32] walking
+shoulder-to-side. Front curve `front armscye` (roles `armscye`,
+`front-armscye`) passes through [32, Front Armscye Inset, 31, 30] walking
+side-to-shoulder. Landmark anchors by combined point roles: `shoulder+armscye`
+(points 30 front / 11 back), `notch+armscye` (31 front / 16 back),
+`side-seam+armscye` (32 — the shared junction where front and back curves
+meet at the side seam).
+
+**Sleeve cap structure.** One continuous cap edge with landmarks: S11/S12
+endpoints (roles `sleeve+armscye`), S5/S7/S9 notch landmarks
+(`sleeve+armscye+notch`). The piece boundary walks the cap in reverse order
+(p12 → p9 → p7 → p5 → p11). Cap segment lengths are geometrically derived
+from host spans: |S5-S7| = front_upper + ease, |S7-S9| = back_upper + ease,
+x11/x12 extend by front_lower-3 / back_lower-3.
+
+**The ring correspondence.** When the garment is assembled, front and back
+armscye curves form one continuous ring closed by the shoulder join
+(30 ↔ 11) and the side join (32 ↔ 32): 32 → 31 → 30 ‖ 11 → 16 → 32. The
+cap ring maps onto it: S11/S12 ↔ the side junction 32, S5 ↔ front notch 31,
+S7 ↔ the shoulder junction, S9 ↔ back notch 16. Segmentation: S11-S5 ↔
+front lower (32→31), S5-S7 ↔ front upper (31→30), S7-S9 ↔ back upper
+(11→16), S9-S12 ↔ back lower (16→32).
+
+**The front/back discrimination gap.** Cap notch points carry no front/back
+role discriminator — the op knows x5 < 0 is front by construction, but that
+convention is not authored into the data. Host notch styles do not provide
+the pairing either (both host notch points are single; the side junction 32
+is double). Measured options: geometric heuristics (fragile), length matching
+(ambiguous when front/back uppers are similar), or authored roles. DESIGN
+DECISION: the sleeve op authors its attachment semantics — S5 and S9 gain
+`front-armscye`/`back-armscye` roles respectively. Roles are free-form
+strings in the existing schema, so this is data enrichment within the op,
+not a schema amendment. The ops golden fixtures regenerate with the enriched
+output as an intentional documented change.
+
+**Sleeve underarm join.** The sleeve piece carries two `sleeve+side-seam`
+underarm edges (p11→p14, p12→p15) that stitch to EACH OTHER forming the
+sleeve tube — an intra-piece join. v1 must handle it for physical
+correctness; the join model needs same-piece pairing.
+
+**Join topology generalization.** Canonical joins are pairwise two-piece
+zips. The armscye join is the first ring join: a component edge mapping onto
+a continuous ring segmented across host pieces at authored landmarks. The
+neckline/collar join is structurally identical (validating the generality).
+Pairing rules must distinguish host-vs-component: front and back armscye do
+not join each other — without a sleeve they are free edges, not an error.
+
 ## 3b. Implementation plan with measured hazards
 
 **Increment 1 — role-keyed seam spans, bit-identical canonical output.**
