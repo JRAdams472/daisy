@@ -215,6 +215,38 @@ async function main() {
   await recordState('accurate-cancelled');
   log.captures.push(await screenshot('07-accurate-cancelled.png'));
 
+  // Self-collision control evidence (#65): the toggle states the
+  // thickness-envelope caveat, and the accurate run with self-collision
+  // enabled surfaces activation/crossing diagnostics. Captured on the skirt
+  // at size12 — the configuration validated end-to-end in the kernel.
+  await clickElement(
+    `[...document.querySelectorAll('.preview3d-toolbar label')].find((label) => label.textContent.trim() === 'Self-collision')?.querySelector('input')`,
+    'Self-collision toggle',
+  );
+  await waitFor(`document.body.textContent.includes('viable envelope')`, 'thickness-envelope caveat', 10000);
+  await recordState('sc-toggle-caveat');
+  log.captures.push(await screenshot('11-sc-toggle-caveat.png'));
+
+  await clickButton('Run accurate drape');
+  await waitFor(`(document.querySelector('.preview3d-status')?.textContent ?? '').includes('in progress')`, 'sc accurate started');
+  await waitFor(
+    `(document.querySelector('.preview3d-status')?.textContent ?? '').match(/Accurate drape (complete|did not reach equilibrium|failed)/)`,
+    'sc accurate terminal state',
+    300000,
+  );
+  await sleep(1200);
+  await recordState('sc-accurate-terminal');
+  log.captures.push(await screenshot('12-sc-accurate-diagnostics.png'));
+  log.scDiagnostics = await evaluate(`document.querySelector('.preview3d-diagnostics')?.textContent ?? ''`);
+
+  // Restore the default-off state: the bodice accurate evidence below is the
+  // non-self-collision contract, and the toggle is part of job identity.
+  await clickElement(
+    `[...document.querySelectorAll('.preview3d-toolbar label')].find((label) => label.textContent.trim() === 'Self-collision')?.querySelector('input')`,
+    'Self-collision toggle',
+  );
+  await waitFor(`!document.body.textContent.includes('viable envelope')`, 'caveat hidden after toggle off', 10000);
+
   // Bodice fast preview through the starter-pattern flow, captured before any
   // measurement edits so the shared profile still holds size12 defaults.
   // Gate on the pattern name: the fast-preview status text is identical

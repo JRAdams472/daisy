@@ -33,6 +33,19 @@ export const DEFAULT_CLOTH_OPTIONS: ClothMeshOptions = {
   dartRootProjectionToleranceMm: 5.0,
 };
 
+/**
+ * Contact thickness used when the user enables self-collision in the preview
+ * panel (#65). The measured viable envelope for canonical garments at 25 mm
+ * mesh is 0.4-1.2 mm: 0.5 mm and 1.0 mm reach equilibrium with zero final
+ * crossings, 1.5 mm never converges, and the 2.0 mm legacy scalar default
+ * fails explicitly because interleaved panels cannot separate at that
+ * thickness. 1.0 mm is the mid-envelope validated value (see
+ * docs/evidence/33-cloth-solver-scale/README.md, "Measured thickness
+ * envelope"). Enabling self-collision at the legacy default would fail on
+ * first use, so the control pairs the toggle with this thickness and says so.
+ */
+export const SELF_COLLISION_CONTACT_THICKNESS_MM = 1.0;
+
 export const DEFAULT_DRAPE_OPTIONS: DrapeOptions = {
   fabric: {
     materialPreset: null,

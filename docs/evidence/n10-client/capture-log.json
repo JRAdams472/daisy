@@ -7,6 +7,8 @@
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\05-accurate-cache-hit.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\06-stale-invalidation.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\07-accurate-cancelled.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\11-sc-toggle-caveat.png",
+    "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\12-sc-accurate-diagnostics.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\09-fast-preview-bodice.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\10-accurate-complete-bodice.png",
     "C:\\wip\\Daisy\\docs\\evidence\\n10-client\\08-fast-preview-skirt-large24.png"
@@ -14,36 +16,47 @@
   "states": [
     {
       "label": "fast-preview",
-      "status": "Approximate geometric preview — not a physical fit validation",
-      "at": "2026-12-28T17:36:02.004Z"
+      "status": "Approximate geometric preview — not a physical fit validation — weave detail needs flat-pattern UVs, so the fast preview renders in solid color",
+      "at": "2027-01-01T06:01:59.505Z"
     },
     {
       "label": "accurate-progress",
       "status": "Accurate drape in progress: release stage, step 240 of 2400",
-      "at": "2026-12-28T17:36:05.395Z"
+      "at": "2027-01-01T06:02:03.687Z"
     },
     {
       "label": "accurate-complete",
       "status": "Accurate drape complete",
-      "at": "2026-12-28T17:36:11.797Z"
+      "at": "2027-01-01T06:02:12.920Z"
     },
     {
       "label": "accurate-cache-hit",
       "status": "Accurate drape complete (cached result)",
-      "at": "2026-12-28T17:36:11.929Z"
+      "at": "2027-01-01T06:02:13.059Z"
     },
     {
       "label": "after-edit-stale-invalidation",
-      "status": "Approximate geometric preview — not a physical fit validation",
-      "at": "2026-12-28T17:36:12.754Z"
+      "status": "Approximate geometric preview — not a physical fit validation — weave detail needs flat-pattern UVs, so the fast preview renders in solid color",
+      "at": "2027-01-01T06:02:13.932Z"
     },
     {
       "label": "accurate-cancelled",
       "status": "Accurate drape cancelled",
-      "at": "2026-12-28T17:36:16.192Z"
+      "at": "2027-01-01T06:02:17.073Z"
+    },
+    {
+      "label": "sc-toggle-caveat",
+      "status": "Accurate drape cancelled",
+      "at": "2027-01-01T06:02:17.186Z"
+    },
+    {
+      "label": "sc-accurate-terminal",
+      "status": "Accurate drape complete",
+      "at": "2027-01-01T06:02:40.563Z"
     }
   ],
-  "diagnostics": "Drape diagnosticsStatusEquilibrium reachedSolver steps662 steps (1.38 s simulated)Runtime8.6 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 0.91 mm, max 1.28 mmStrainp95 2.2%, excess p95 0.50 mmSelf-collisiondisabled — panels can overlap in this phaseFabric150 gsm woven-like default",
+  "diagnostics": "Drape diagnosticsStatusEquilibrium reachedSolver steps656 steps (1.37 s simulated)Runtime12.2 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 2.89 mm, max 3.58 mmStrainp95 2.0%, excess p95 0.45 mmSelf-collisiondisabled — overlapping panels can interpenetrateFabric150 gsm woven-like default",
+  "scDiagnostics": "Drape diagnosticsStatusEquilibrium reachedSolver steps656 steps (1.37 s simulated)Runtime22.0 sCachemiss — result now cachedPenetration0 vertices, max 0.00 mmStitch separationp95 2.91 mm, max 3.59 mmStrainp95 2.0%, excess p95 0.44 mmSelf-collisionenabledCollision activationstep 600Crossing pairs0 at activation, 0 after repair, 0 in the final meshPanel separation54 overlapping pairs unwound, deepest overlap 0.61 mmFabric150 gsm woven-like default",
   "keyboardContracts": {
     "toolbarButtons": [
       {

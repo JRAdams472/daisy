@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EvaluationOptions } from '../types/generated/EvaluationOptions';
 import type { PatternDefinition } from '../types/generated/PatternDefinition';
 import { Preview3DController, type Preview3DSnapshot } from './controller';
-import { DEFAULT_CLOTH_OPTIONS, DEFAULT_DRAPE_OPTIONS, DEFAULT_PREVIEW_OPTIONS } from './defaults';
+import { DEFAULT_CLOTH_OPTIONS, DEFAULT_DRAPE_OPTIONS, DEFAULT_PREVIEW_OPTIONS, SELF_COLLISION_CONTACT_THICKNESS_MM } from './defaults';
 import { buildAccurateScene, buildFastScene, MeshPayloadError } from './meshbuild';
 import type { ViewerScene } from './Viewer3D';
 import { Viewer3D } from './Viewer3D';
@@ -32,6 +32,10 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
   // Visual-only fabric appearance (#34): never part of kernel requests,
   // never invalidates physics caches.
   const [fabricVisual, setFabricVisual] = useState<FabricVisualSettings>(DEFAULT_FABRIC_VISUAL);
+  // Physics input (#65): unlike weave/color, self-collision is part of the
+  // accurate-job identity, so toggling it invalidates the cache key and any
+  // in-flight job through the controller's ordinary input-change path.
+  const [selfCollision, setSelfCollision] = useState(false);
   const [resetToken, setResetToken] = useState(0);
   const [sceneError, setSceneError] = useState<string | null>(null);
 
@@ -58,11 +62,22 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
         targetEdgeLengthMm: 25,
       },
       drape: {
-        fabric: { ...DEFAULT_DRAPE_OPTIONS.fabric },
+        fabric: {
+          ...DEFAULT_DRAPE_OPTIONS.fabric,
+          selfCollision,
+          // The 2 mm legacy default sits outside the measured viable
+          // thickness envelope and fails explicitly; the toggle pairs with
+          // the validated mid-envelope value so first use works. This only
+          // affects the collision path — form contacts use the material
+          // radius — and the thickness is part of cache identity.
+          contactThicknessMm: selfCollision
+            ? SELF_COLLISION_CONTACT_THICKNESS_MM
+            : DEFAULT_DRAPE_OPTIONS.fabric.contactThicknessMm,
+        },
         solver: { ...DEFAULT_DRAPE_OPTIONS.solver, batchSteps: 60 },
       },
     });
-  }, [controller, pattern, evaluation]);
+  }, [controller, pattern, evaluation, selfCollision]);
 
   // Debounced fast preview regeneration: the fast path is synchronous and
   // costs tens of milliseconds, so regenerating on every keystroke would
@@ -138,6 +153,14 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
         <label className="check-inline">
           <input type="checkbox" checked={showForm} onChange={(event) => setShowForm(event.target.checked)} />
           Dress form
+        </label>
+        <label className="check-inline">
+          <input
+            type="checkbox"
+            checked={selfCollision}
+            onChange={(event) => setSelfCollision(event.target.checked)}
+          />
+          Self-collision
         </label>
         <label className="check-inline">
           <input
@@ -240,6 +263,15 @@ export function Preview3DPanel({ controller, pattern, evaluation }: Preview3DPan
         </p>
       ) : null}
 
+      {selfCollision ? (
+        <p className="preview3d-hint">
+          Self-collision prevents overlapping panels from passing through each other and applies to the next
+          accurate drape. It uses a {SELF_COLLISION_CONTACT_THICKNESS_MM} mm contact thickness — the viable
+          envelope for canonical garments is 0.4-1.2 mm, and thicker contact cannot separate interleaved panels.
+          Draping takes longer with self-collision enabled.
+        </p>
+      ) : null}
+
       {showAccurateResult && snapshot ? (
         <AccurateDiagnostics snapshot={snapshot} />
       ) : null}
@@ -289,6 +321,32 @@ function AccurateDiagnostics({ snapshot }: { snapshot: Preview3DSnapshot }) {
         </dd>
         <dt>Self-collision</dt>
         <dd>{diagnostics.fabric.selfCollision ? 'enabled' : 'disabled — overlapping panels can interpenetrate'}</dd>
+        {diagnostics.selfCollisionReport ? (
+          <>
+            <dt>Collision activation</dt>
+            <dd>
+              {diagnostics.selfCollisionReport.activated
+                ? `step ${diagnostics.selfCollisionReport.activationStep ?? '?'}`
+                : 'never activated — protection was not engaged'}
+            </dd>
+            <dt>Crossing pairs</dt>
+            <dd>
+              {diagnostics.selfCollisionReport.initialCrossingPairs} at activation,{' '}
+              {diagnostics.selfCollisionReport.residualCrossingPairs} after repair
+              {diagnostics.selfCollisionReport.finalCrossingPairs !== null
+                ? `, ${diagnostics.selfCollisionReport.finalCrossingPairs} in the final mesh`
+                : ''}
+            </dd>
+            <dt>Panel separation</dt>
+            <dd>
+              {diagnostics.selfCollisionReport.proximityInitialPairs} overlapping pairs unwound, deepest overlap{' '}
+              {formatMm(diagnostics.selfCollisionReport.proximityMaxDeficitMm)}
+              {diagnostics.selfCollisionReport.proximityResidualPairs > 0
+                ? ` — ${diagnostics.selfCollisionReport.proximityResidualPairs} pairs could not be separated`
+                : ''}
+            </dd>
+          </>
+        ) : null}
         <dt>Fabric</dt>
         <dd>{diagnostics.fabric.surfaceDensityGsm} gsm woven-like default</dd>
       </dl>
