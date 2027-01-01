@@ -99,6 +99,25 @@ fn sleeve_expands_into_valid_piece() {
     assert_eq!(sleeve.cut_quantity, 2);
     assert!(sleeve.mirror_pair);
     assert_eq!(sleeve.boundary.len(), 4);
+
+    // The cap landmarks carry authored attachment semantics for the assembly
+    // kernel: front/back discrimination on the notches and shoulder-junction
+    // identity on the cap top. These roles are the correspondence data the
+    // armscye ring join segments at.
+    let landmark_roles = |discriminator: &str| {
+        expanded
+            .points
+            .values()
+            .filter(|point| {
+                ["sleeve", "armscye", "notch", discriminator]
+                    .iter()
+                    .all(|role| point.roles.iter().any(|candidate| candidate == role))
+            })
+            .count()
+    };
+    assert_eq!(landmark_roles("front-armscye"), 1);
+    assert_eq!(landmark_roles("back-armscye"), 1);
+    assert_eq!(landmark_roles("shoulder"), 1);
 }
 
 #[test]

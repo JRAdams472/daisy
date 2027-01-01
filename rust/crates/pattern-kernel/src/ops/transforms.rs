@@ -888,18 +888,18 @@ fn apply_sleeve(
     let n = number_expr;
     let live_len = "sleeveLength".to_string();
     let yb_expr = n(yb);
-    let p7 = builder.add_point("S7", "0", "0", &["sleeve", "armscye", "notch"]);
+    let p7 = builder.add_point("S7", "0", "0", &["sleeve", "armscye", "notch", "shoulder"]);
     let p5 = builder.add_point(
         "S5",
         n(x5),
         yb_expr.clone(),
-        &["sleeve", "armscye", "notch"],
+        &["sleeve", "armscye", "notch", "front-armscye"],
     );
     let p9 = builder.add_point(
         "S9",
         n(x9),
         yb_expr.clone(),
-        &["sleeve", "armscye", "notch"],
+        &["sleeve", "armscye", "notch", "back-armscye"],
     );
     let p11 = builder.add_point("S11", n(x11), yb_expr.clone(), &["sleeve", "armscye"]);
     let p12 = builder.add_point("S12", n(x12), yb_expr, &["sleeve", "armscye"]);
