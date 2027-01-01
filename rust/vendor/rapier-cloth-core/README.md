@@ -13,6 +13,13 @@
 > - added `ClothMesh::add_hinges` explicit hinge injection, per-stitch
 >   `Stitch::compliance`, and per-hinge `Hinge::projection_scale` /
 >   `Hinge::deadzone` for cross-panel seam bending
+> - stripped modules dead in Daisy's usage (#72): `garment` (TShirtPattern
+>   demo generator, referenced only by its own tests) and the surface
+>   ray-query API (`sweep_sphere`/`raycast`, zero callers upstream or
+>   downstream). `SurfacePoint` and the `SurfaceTarget` solver API are
+>   retained: they are wired into the solver's warm-started lambda
+>   machinery, so removing them would be invasive surgery on the XPBD core
+>   for no behavioral gain
 >
 > The remainder of this file is the upstream README, retained for
 > attribution and API reference; feature references to the stripped
@@ -57,7 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         -Vec3::Y * 9.81,
         &SolverSettings::default(),
     )?;
-    assert_eq!(cloth.surface().positions.len(), 1024);
+    assert_eq!(cloth.positions().len(), 1024);
     Ok(())
 }
 ```

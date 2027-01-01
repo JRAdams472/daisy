@@ -20,8 +20,6 @@ pub mod mesh;
 pub use error::ClothError;
 pub use material::ClothMaterial;
 pub use mesh::{ClothMesh, GridBuilder};
-pub mod garment;
-pub use garment::{Garment, GarmentLayers, TShirtPattern};
 pub mod cloth;
 pub mod collision;
 pub use collision::{ClothContactSettings, CollisionBudgetKind, CollisionLimits, CollisionWork};
@@ -37,4 +35,4 @@ pub use contact::{
 };
 pub use diagnostics::StepReport;
 pub use solver::{Solver, SolverSettings, Target};
-pub use surface::{SurfaceHit, SurfacePoint, SurfaceQueryLimits, SurfaceRay, SurfaceView};
+pub use surface::SurfacePoint;

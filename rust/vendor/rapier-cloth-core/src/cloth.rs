@@ -1,4 +1,4 @@
-use crate::{ClothError, ClothMaterial, ClothMesh, Real, SurfaceView, Vec3};
+use crate::{ClothError, ClothMaterial, ClothMesh, Real, Vec3};
 use std::{
     collections::BTreeMap,
     sync::{
@@ -115,12 +115,6 @@ impl Cloth {
             self.contact_settings = settings;
         }
         Ok(())
-    }
-    pub fn surface(&self) -> SurfaceView<'_> {
-        SurfaceView {
-            positions: &self.positions,
-            triangles: self.mesh.triangles(),
-        }
     }
     fn check_particle(&self, i: u32) -> Result<usize, ClothError> {
         if (i as usize) >= self.positions.len() {
