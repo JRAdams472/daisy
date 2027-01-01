@@ -719,6 +719,9 @@ fn seam_constraint_diagnostics(
     let mut result = Vec::new();
     for side in [PreviewSide::Right, PreviewSide::Left] {
         for spec in SEAM_ROLES {
+            if spec.pairing != crate::assemble::PairingRule::CrossPiece {
+                continue;
+            }
             let role = spec.role;
             let (Some(raw_back), Some(raw_front)) = (
                 seam_positions(back, role, side, options, context, None)?,
@@ -821,6 +824,15 @@ fn build_piece_instance(
 
     let mut seam_vertex_indices = BTreeMap::new();
     for span in &piece.seam_spans {
+        // Fast preview mates only cross-piece roles; vertices for ring or
+        // intra-piece spans would carry no topology and historically were
+        // never generated, so they are skipped for bit-identical output.
+        let cross_piece = crate::assemble::SEAM_ROLES.iter().any(|spec| {
+            spec.role == span.role && spec.pairing == crate::assemble::PairingRule::CrossPiece
+        });
+        if !cross_piece {
+            continue;
+        }
         let samples = sample_polyline(&span.flat_polyline, options.seam_samples)?;
         let mut indices = Vec::with_capacity(samples.len());
         for flat in samples {
@@ -871,6 +883,9 @@ fn build_topology(pieces: &[PreviewPieceMesh]) -> GarmentTopology {
     let mut mated_seams = Vec::new();
     for side in [PreviewSide::Right, PreviewSide::Left] {
         for spec in SEAM_ROLES {
+            if spec.pairing != crate::assemble::PairingRule::CrossPiece {
+                continue;
+            }
             let key = spec.role;
             let Some(back) = pieces
                 .iter()

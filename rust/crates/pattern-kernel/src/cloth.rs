@@ -1262,15 +1262,18 @@ struct PairwiseJoin {
     a_span_index: usize,
     b_piece_id: String,
     b_span_index: usize,
-    fractions: Vec<f64>,
+    /// Arc fractions along each side's span. Equal for uniform pairwise
+    /// joins; piecewise with landmark knots for ring correspondence.
+    a_fractions: Vec<f64>,
+    b_fractions: Vec<f64>,
 }
 
 impl PairwiseJoin {
     fn fractions_for_span(&self, piece_id: &str, span_index: usize) -> Option<&Vec<f64>> {
-        let matches_a = self.a_piece_id == piece_id && self.a_span_index == span_index;
-        let matches_b = self.b_piece_id == piece_id && self.b_span_index == span_index;
-        if matches_a || matches_b {
-            Some(&self.fractions)
+        if self.a_piece_id == piece_id && self.a_span_index == span_index {
+            Some(&self.a_fractions)
+        } else if self.b_piece_id == piece_id && self.b_span_index == span_index {
+            Some(&self.b_fractions)
         } else {
             None
         }
@@ -2332,10 +2335,20 @@ fn build_piece_mesh(
     let mut seam_lengths = BTreeMap::<usize, f64>::new();
     let mut seam_fractions = BTreeMap::<usize, Vec<f64>>::new();
     for (span_index, span) in assembly_piece.seam_spans.iter().enumerate() {
-        let plan_fractions = joins
+        // A span may participate in several joins (the sleeve cap stitches to
+        // both armscye halves). Insert the merged deduplicated fraction set in
+        // ascending order - identical to the single-join insertion order for
+        // canonical pairwise joins, preserving bit-identical output.
+        let mut merged_fractions = joins
             .iter()
-            .find_map(|join| join.fractions_for_span(&assembly_piece.piece_id, span_index));
-        if let Some(fractions) = plan_fractions {
+            .filter_map(|join| join.fractions_for_span(&assembly_piece.piece_id, span_index))
+            .flatten()
+            .copied()
+            .collect::<Vec<_>>();
+        merged_fractions.sort_by(f64::total_cmp);
+        merged_fractions.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+        if !merged_fractions.is_empty() {
+            let fractions = &merged_fractions;
             let seam_polyline = cloth_resolution_seam_polyline(
                 definition,
                 evaluation,
@@ -2533,6 +2546,8 @@ fn build_piece_mesh(
 /// Absence of a role produces no join, matching historical optional-seam
 /// behavior; canonical error semantics for partial coverage are preserved.
 fn plan_pairwise_joins(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
     assembly: &crate::assemble::GarmentAssembly,
     options: ClothMeshOptions,
 ) -> KernelResult<Vec<PairwiseJoin>> {
@@ -2618,9 +2633,365 @@ fn plan_pairwise_joins(
                     )?);
                 }
             }
+            PairingRule::Ring => {
+                // Ring correspondence is assembled by plan_ring_joins below:
+                // pairwise formation does not apply because the continuous
+                // component span stitches to host spans across two pieces.
+            }
+        }
+    }
+    joins.extend(plan_ring_joins(definition, evaluation, assembly, options)?);
+    Ok(joins)
+}
+
+/// Ring join formation: one continuous component span (the sleeve cap)
+/// stitched to host armscye halves across the back and front pieces,
+/// segmented at authored notch landmarks. Produces one pairwise join per
+/// host piece with piecewise fraction correspondence. Absent or partial
+/// ring carriers produce no joins, matching optional-seam absence semantics.
+fn plan_ring_joins(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    assembly: &crate::assemble::GarmentAssembly,
+    options: ClothMeshOptions,
+) -> KernelResult<Vec<PairwiseJoin>> {
+    use crate::assemble::PairingRule;
+    let mut joins = Vec::new();
+    for spec in SEAM_ROLES {
+        if spec.pairing != PairingRule::Ring {
+            continue;
+        }
+        // Component pieces carry the continuous attached span (the sleeve
+        // cap); back/front pieces carry the host ring halves.
+        let mut caps: Vec<(usize, usize)> = Vec::new();
+        let mut back_hosts: Vec<(usize, usize)> = Vec::new();
+        let mut front_hosts: Vec<(usize, usize)> = Vec::new();
+        for (piece_index, piece) in assembly.pieces.iter().enumerate() {
+            for (span_index, span) in piece.seam_spans.iter().enumerate() {
+                if span.role != spec.role {
+                    continue;
+                }
+                match piece.region {
+                    PieceRegion::Component => caps.push((piece_index, span_index)),
+                    PieceRegion::Back => back_hosts.push((piece_index, span_index)),
+                    PieceRegion::Front => front_hosts.push((piece_index, span_index)),
+                }
+            }
+        }
+        if caps.is_empty() && back_hosts.is_empty() && front_hosts.is_empty() {
+            continue;
+        }
+        if caps.is_empty() {
+            // Host armscye without an attached component is the normal
+            // sleeveless garment: no ring joins, matching optional-seam
+            // absence semantics.
+            continue;
+        }
+        if caps.len() != 1 || back_hosts.len() != 1 || front_hosts.len() != 1 {
+            return Err(KernelError::validation(format!(
+                "{} ring pairing is ambiguous: {} component spans, {} back spans, {} front spans carry the role",
+                spec.role,
+                caps.len(),
+                back_hosts.len(),
+                front_hosts.len()
+            )));
+        }
+        let (cap_piece_index, cap_span_index) = caps[0];
+        let cap_piece = &assembly.pieces[cap_piece_index];
+        let cap_span = cap_piece.seam_spans[cap_span_index].clone();
+        for host in [back_hosts[0], front_hosts[0]] {
+            let (host_piece_index, host_span_index) = host;
+            let host_piece = &assembly.pieces[host_piece_index];
+            let host_span = host_piece.seam_spans[host_span_index].clone();
+            let is_front = host_piece.region == PieceRegion::Front;
+            joins.push(plan_ring_join_pair(
+                definition,
+                evaluation,
+                cap_piece,
+                cap_span_index,
+                &cap_span,
+                host_piece,
+                host_span_index,
+                &host_span,
+                is_front,
+                spec.role,
+                options,
+            )?);
         }
     }
     Ok(joins)
+}
+
+/// Cumulative arc lengths along a polyline.
+fn cumulative_arcs(polyline: &[Vec2]) -> Vec<f64> {
+    let mut arcs = Vec::with_capacity(polyline.len());
+    arcs.push(0.0);
+    for index in 1..polyline.len() {
+        let step = crate::geometry::len(sub(polyline[index], polyline[index - 1]));
+        arcs.push(arcs[index - 1] + step);
+    }
+    arcs
+}
+
+/// Arc position of the closest projection of a point onto the polyline, or
+/// None when the projection is farther than `tolerance` from the polyline.
+fn arc_at_projection(polyline: &[Vec2], arcs: &[f64], point: Vec2, tolerance: f64) -> Option<f64> {
+    let mut best: Option<(f64, f64)> = None;
+    for index in 0..polyline.len().saturating_sub(1) {
+        let a = polyline[index];
+        let b = polyline[index + 1];
+        let ab = sub(b, a);
+        let segment_length = crate::geometry::len(ab);
+        if segment_length <= EPSILON {
+            continue;
+        }
+        let t = (((point.x - a.x) * ab.x + (point.y - a.y) * ab.y)
+            / (segment_length * segment_length))
+            .clamp(0.0, 1.0);
+        let projection = crate::geometry::add(a, crate::geometry::scale(ab, t));
+        let distance = crate::geometry::len(sub(point, projection));
+        let arc = arcs[index] + t * segment_length;
+        if best.is_none_or(|(best_distance, _)| distance < best_distance) {
+            best = Some((distance, arc));
+        }
+    }
+    best.and_then(|(distance, arc)| (distance <= tolerance).then_some(arc))
+}
+
+/// Landmark arc positions on one host armscye half: the authored notch
+/// anchor plus the shoulder/side junction endpoints.
+struct RingLandmarks {
+    notch_arc: f64,
+    shoulder_arc: f64,
+    side_arc: f64,
+}
+
+fn host_ring_landmarks(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    span: &crate::assemble::SeamSpan,
+) -> KernelResult<RingLandmarks> {
+    let polyline = &span.flat_polyline;
+    let arcs = cumulative_arcs(polyline);
+    let total = *arcs.last().unwrap_or(&0.0);
+    let tolerance = total.max(1.0) * 0.02;
+    let mut notch_arc = None;
+    let mut shoulder_point: Option<Vec2> = None;
+    let mut side_point: Option<Vec2> = None;
+    for (name, point) in &evaluation.points {
+        let roles = definition
+            .points
+            .get(name)
+            .map(|decl| decl.roles.iter().map(String::as_str).collect::<Vec<_>>())
+            .unwrap_or_default();
+        if !roles.contains(&"armscye") {
+            continue;
+        }
+        let Some(arc) = arc_at_projection(polyline, &arcs, *point, tolerance) else {
+            continue;
+        };
+        if roles.contains(&"notch") && notch_arc.is_none() {
+            notch_arc = Some(arc);
+        }
+        if roles.contains(&"shoulder") {
+            shoulder_point = Some(*point);
+        }
+        if roles.contains(&"side-seam") {
+            side_point = Some(*point);
+        }
+    }
+    let notch_arc = notch_arc.ok_or_else(|| {
+        KernelError::validation("armscye host span is missing its authored notch anchor")
+    })?;
+    let endpoint_arc = |target: Option<Vec2>, label: &str| -> KernelResult<f64> {
+        let target = target.ok_or_else(|| {
+            KernelError::validation(format!(
+                "armscye host span is missing its {label} junction point"
+            ))
+        })?;
+        let start = polyline[0];
+        let end = polyline[polyline.len() - 1];
+        let start_distance = crate::geometry::len(sub(target, start));
+        let end_distance = crate::geometry::len(sub(target, end));
+        Ok(if start_distance <= end_distance {
+            0.0
+        } else {
+            total
+        })
+    };
+    Ok(RingLandmarks {
+        notch_arc,
+        shoulder_arc: endpoint_arc(shoulder_point, "shoulder")?,
+        side_arc: endpoint_arc(side_point, "side-seam")?,
+    })
+}
+
+/// Cap landmark arcs: front/back notch anchors discriminated by authored
+/// roles plus the shoulder top anchor.
+struct CapLandmarks {
+    front_notch_arc: f64,
+    back_notch_arc: f64,
+    top_arc: f64,
+    total: f64,
+}
+
+fn cap_ring_landmarks(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    span: &crate::assemble::SeamSpan,
+) -> KernelResult<CapLandmarks> {
+    let polyline = &span.flat_polyline;
+    let arcs = cumulative_arcs(polyline);
+    let total = *arcs.last().unwrap_or(&0.0);
+    let tolerance = total.max(1.0) * 0.02;
+    let mut front_notch_arc = None;
+    let mut back_notch_arc = None;
+    let mut top_arc = None;
+    for (name, point) in &evaluation.points {
+        let roles = definition
+            .points
+            .get(name)
+            .map(|decl| decl.roles.iter().map(String::as_str).collect::<Vec<_>>())
+            .unwrap_or_default();
+        if !roles.contains(&"armscye") {
+            continue;
+        }
+        let Some(arc) = arc_at_projection(polyline, &arcs, *point, tolerance) else {
+            continue;
+        };
+        if roles.contains(&"front-armscye") && roles.contains(&"notch") {
+            front_notch_arc = Some(arc);
+        }
+        if roles.contains(&"back-armscye") && roles.contains(&"notch") {
+            back_notch_arc = Some(arc);
+        }
+        if roles.contains(&"shoulder") {
+            top_arc = Some(arc);
+        }
+    }
+    Ok(CapLandmarks {
+        front_notch_arc: front_notch_arc.ok_or_else(|| {
+            KernelError::validation("sleeve cap is missing its front notch anchor")
+        })?,
+        back_notch_arc: back_notch_arc.ok_or_else(|| {
+            KernelError::validation("sleeve cap is missing its back notch anchor")
+        })?,
+        top_arc: top_arc
+            .ok_or_else(|| KernelError::validation("sleeve cap is missing its shoulder anchor"))?,
+        total,
+    })
+}
+
+/// Piecewise ring correspondence between the continuous cap span and one
+/// host armscye half. Cap knots for the front half run underarm endpoint,
+/// front notch, shoulder top; for the back half they run shoulder top, back
+/// notch, underarm endpoint. Host knots run side junction, notch, shoulder
+/// junction. Sampling is per segment proportional to cap segment length, so
+/// landmark knots are exact mesh vertices on both sides and ease distributes
+/// within each segment by normalized arc length.
+#[allow(clippy::too_many_arguments)]
+fn plan_ring_join_pair(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    cap_piece: &PieceAssembly,
+    cap_span_index: usize,
+    cap_span: &crate::assemble::SeamSpan,
+    host_piece: &PieceAssembly,
+    host_span_index: usize,
+    host_span: &crate::assemble::SeamSpan,
+    is_front: bool,
+    role: &str,
+    options: ClothMeshOptions,
+) -> KernelResult<PairwiseJoin> {
+    let cap = cap_ring_landmarks(definition, evaluation, cap_span)?;
+    let host = host_ring_landmarks(definition, evaluation, host_span)?;
+    let cap_total = cap.total;
+    let host_total = polyline_length(&host_span.flat_polyline);
+    if cap_total <= EPSILON || host_total <= EPSILON {
+        return Err(KernelError::validation(format!(
+            "{role} ring span is zero length"
+        )));
+    }
+
+    // The front underarm endpoint lies outside the notch-to-notch interval
+    // on the front notch's side of the cap ring.
+    let (front_end_arc, back_end_arc) = if cap.front_notch_arc < cap.back_notch_arc {
+        (0.0, cap_total)
+    } else {
+        (cap_total, 0.0)
+    };
+
+    let (cap_knots, host_knots) = if is_front {
+        (
+            vec![front_end_arc, cap.front_notch_arc, cap.top_arc],
+            vec![host.side_arc, host.notch_arc, host.shoulder_arc],
+        )
+    } else {
+        (
+            vec![cap.top_arc, cap.back_notch_arc, back_end_arc],
+            vec![host.shoulder_arc, host.notch_arc, host.side_arc],
+        )
+    };
+
+    // Per-segment sampling proportional to cap segment length; knots are
+    // shared segment endpoints and deduplicated after sorting.
+    let mut cap_arcs: Vec<f64> = Vec::new();
+    let mut host_arcs: Vec<f64> = Vec::new();
+    for segment in 0..2 {
+        let cap_a = cap_knots[segment];
+        let cap_b = cap_knots[segment + 1];
+        let host_a = host_knots[segment];
+        let host_b = host_knots[segment + 1];
+        let segment_length = (cap_b - cap_a).abs();
+        let samples = sample_count_for_length(
+            segment_length,
+            options.target_edge_length_mm,
+            options.max_stitch_samples,
+        )?;
+        for step in 0..samples {
+            let t = step as f64 / (samples - 1).max(1) as f64;
+            cap_arcs.push(cap_a + (cap_b - cap_a) * t);
+            host_arcs.push(host_a + (host_b - host_a) * t);
+        }
+    }
+
+    let mut order: Vec<usize> = (0..cap_arcs.len()).collect();
+    order.sort_by(|a, b| {
+        cap_arcs[*a]
+            .partial_cmp(&cap_arcs[*b])
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut sorted_cap: Vec<f64> = Vec::new();
+    let mut sorted_host: Vec<f64> = Vec::new();
+    for index in order {
+        if sorted_cap
+            .last()
+            .is_some_and(|last| (cap_arcs[index] - *last).abs() < 1e-9)
+        {
+            continue;
+        }
+        sorted_cap.push(cap_arcs[index]);
+        sorted_host.push(host_arcs[index]);
+    }
+
+    let cap_fractions = sorted_cap
+        .iter()
+        .map(|arc| (arc / cap_total).clamp(0.0, 1.0))
+        .collect::<Vec<_>>();
+    let host_fractions = sorted_host
+        .iter()
+        .map(|arc| (arc / host_total).clamp(0.0, 1.0))
+        .collect::<Vec<_>>();
+
+    Ok(PairwiseJoin {
+        role: role.to_string(),
+        a_piece_id: cap_piece.piece_id.clone(),
+        a_span_index: cap_span_index,
+        b_piece_id: host_piece.piece_id.clone(),
+        b_span_index: host_span_index,
+        a_fractions: cap_fractions,
+        b_fractions: host_fractions,
+    })
 }
 
 fn plan_span_pair(
@@ -2652,7 +3023,8 @@ fn plan_span_pair(
         a_span_index,
         b_piece_id: b_piece.piece_id.clone(),
         b_span_index,
-        fractions: fractions_for_samples(samples),
+        a_fractions: fractions_for_samples(samples),
+        b_fractions: fractions_for_samples(samples),
     })
 }
 
@@ -2707,18 +3079,48 @@ fn build_seam_stitch_sets(
                     join.b_piece_id, role
                 ))
             })?;
-        let back_indices = back.seam_vertices.get(&join.a_span_index).ok_or_else(|| {
-            KernelError::validation(format!(
-                "Piece \"{}\" is missing generated {} stitch vertices",
-                join.a_piece_id, role
-            ))
-        })?;
-        let front_indices = front.seam_vertices.get(&join.b_span_index).ok_or_else(|| {
-            KernelError::validation(format!(
-                "Piece \"{}\" is missing generated {} stitch vertices",
-                join.b_piece_id, role
-            ))
-        })?;
+        // Resolve the join's own fraction sequences against the span's
+        // inserted vertices. Inserted lists are supersets for spans shared
+        // across several joins (the sleeve cap), keyed by ascending merged
+        // fractions; canonical single-join spans resolve to the full list in
+        // insertion order, preserving historical pairing exactly.
+        let resolve = |build: &PieceBuildResult,
+                       span_index: usize,
+                       fractions: &[f64],
+                       piece_id: &str|
+         -> KernelResult<Vec<usize>> {
+            let inserted_fractions = build
+                .seam_fractions
+                .get(&span_index)
+                .cloned()
+                .unwrap_or_default();
+            let inserted_vertices = build
+                .seam_vertices
+                .get(&span_index)
+                .cloned()
+                .unwrap_or_default();
+            let mut resolved = Vec::with_capacity(fractions.len());
+            for fraction in fractions {
+                let position = inserted_fractions
+                    .iter()
+                    .position(|candidate| (*candidate - *fraction).abs() < 1e-9)
+                    .ok_or_else(|| {
+                        KernelError::validation(format!(
+                            "Piece \"{piece_id}\" is missing an inserted vertex for {} join fraction {fraction}",
+                            role
+                        ))
+                    })?;
+                resolved.push(inserted_vertices[position]);
+            }
+            Ok(resolved)
+        };
+        let back_indices = resolve(back, join.a_span_index, &join.a_fractions, &join.a_piece_id)?;
+        let front_indices = resolve(
+            front,
+            join.b_span_index,
+            &join.b_fractions,
+            &join.b_piece_id,
+        )?;
         if back_indices.len() != front_indices.len() {
             return Err(KernelError::validation(format!(
                 "{} stitch correspondence sample counts do not match",
@@ -2735,11 +3137,7 @@ fn build_seam_stitch_sets(
             .get(&join.b_span_index)
             .copied()
             .unwrap_or(0.0);
-        let fractions = back
-            .seam_fractions
-            .get(&join.a_span_index)
-            .cloned()
-            .unwrap_or_default();
+        let fractions = join.a_fractions.clone();
         let mut pairs = Vec::new();
         for (index, (a_vertex, b_vertex)) in
             back_indices.iter().zip(front_indices.iter()).enumerate()
@@ -3022,7 +3420,7 @@ pub fn generate_cloth_garment(
 ) -> KernelResult<GarmentClothResult> {
     options.validate()?;
     let assembly = assemble_garment(definition, evaluation)?;
-    let joins = plan_pairwise_joins(&assembly, options)?;
+    let joins = plan_pairwise_joins(definition, evaluation, &assembly, options)?;
     if !joins.iter().any(|join| join.role == "side-seam") {
         return Err(KernelError::validation(
             "Canonical cloth meshing requires side-seam coverage on both pieces",

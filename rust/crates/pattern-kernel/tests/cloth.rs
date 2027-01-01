@@ -735,6 +735,37 @@ fn sleeve_piece_meshes_with_intra_piece_underarm_join() {
         .filter(|instance| instance.source_piece_id == sleeve.piece_id)
         .count();
     assert_eq!(sleeve_instances, 2);
+
+    // The armscye ring correspondence stitches the continuous cap to both
+    // host halves: one stitch set to the back piece, one to the front.
+    let ring_sets = response
+        .artifact
+        .stitch_sets
+        .iter()
+        .filter(|set| {
+            set.role == "armscye"
+                && (set.a_piece_id == sleeve.piece_id || set.b_piece_id == sleeve.piece_id)
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(ring_sets.len(), 2, "cap stitches to back and front halves");
+    let other_pieces = ring_sets
+        .iter()
+        .map(|set| {
+            if set.a_piece_id == sleeve.piece_id {
+                set.b_piece_id.clone()
+            } else {
+                set.a_piece_id.clone()
+            }
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(other_pieces.len(), 2, "distinct back and front host pieces");
+    for set in &ring_sets {
+        assert!(
+            set.pairs.len() >= 4,
+            "ring correspondence spans both segments: {} pairs",
+            set.pairs.len()
+        );
+    }
 }
 
 #[test]

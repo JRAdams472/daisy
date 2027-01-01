@@ -40,6 +40,9 @@ pub enum PairingRule {
     CrossPiece,
     /// Exactly two spans on the same piece, joined to each other.
     IntraPiece,
+    /// One continuous component span stitched to host spans across two
+    /// pieces, segmented at authored notch landmarks (the armscye ring).
+    Ring,
 }
 
 /// Ordered seam extraction table. The order is load-bearing for deterministic
@@ -67,6 +70,11 @@ pub const SEAM_ROLES: &[SeamRoleSpec] = &[
         role: "underarm",
         orientation: SeamOrientation::IncreasingY,
         pairing: PairingRule::IntraPiece,
+    },
+    SeamRoleSpec {
+        role: "armscye",
+        orientation: SeamOrientation::IncreasingY,
+        pairing: PairingRule::Ring,
     },
 ];
 
