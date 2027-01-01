@@ -24,7 +24,13 @@ selfCollisionReport: DrapeSelfCollisionReport | null,
 /**
  * Nonlinear strain limiting / yarn-lock decision and evidence (#32).
  */
-strainLimitingNote: string, stageRecords: Array<DrapeStageRecord>, initialPenetration: DrapePenetrationDiagnostics, initialStitchMismatch: DrapeStitchDiagnostics, finalPenetration: DrapePenetrationDiagnostics | null, finalStitchSeparation: DrapeStitchDiagnostics | null, finalStrain: DrapeStrainDiagnostics | null, vertexCount: number, triangleCount: number, stitchConstraintCount: number, closureConstraintCount: number, 
+strainLimitingNote: string, stageRecords: Array<DrapeStageRecord>, initialPenetration: DrapePenetrationDiagnostics, initialStitchMismatch: DrapeStitchDiagnostics, finalPenetration: DrapePenetrationDiagnostics | null, finalStitchSeparation: DrapeStitchDiagnostics | null, finalStrain: DrapeStrainDiagnostics | null, vertexCount: number, triangleCount: number, stitchConstraintCount: number, 
+/**
+ * Cross-seam bending-continuity hinges in the solver mesh (#71). Zero
+ * only when the garment has no stitch sets; the hinges compose with
+ * self-collision since #73.
+ */
+crossSeamHingeCount: number, closureConstraintCount: number, 
 /**
  * Centre-edge vertices merged into shared solver particles across
  * mirrored instances (#58); zero unless the closure mode is MirrorCentre

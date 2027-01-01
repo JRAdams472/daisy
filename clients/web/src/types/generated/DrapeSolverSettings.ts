@@ -38,8 +38,11 @@ stitchGravityScale: number,
  */
 releaseSteps: number, 
 /**
- * Equilibrium criterion: maximum particle speed below this many
- * millimetres per second for a full consecutive window.
+ * Equilibrium criterion: the garment's rest velocity - the speed below
+ * which all but the fastest 1% of particles move - stays under this
+ * many millimetres per second for a full consecutive window. A
+ * percentile rather than a maximum because trapped-vertex positional
+ * jitter is numerical, not physical (#73).
  */
 equilibriumVelocityMmPerS: number, 
 /**
