@@ -2,7 +2,7 @@ use pattern_kernel::api::{
     perform_cloth_work, perform_cloth_work_json, ClothWorkRequest, ClothWorkResponse,
     MAX_KERNEL_WORK_JSON_BYTES,
 };
-use pattern_kernel::cloth::{ClothFeatureStatus, ClothMeshOptions, ClothStitchKind};
+use pattern_kernel::cloth::{ClothFeatureStatus, ClothMeshOptions};
 use pattern_kernel::evaluate::EvaluationOptions;
 use pattern_kernel::form::{dress_form_from_measurements, FormSurfaceRelation, Vec3};
 use pattern_kernel::geometry::{dist, len};
@@ -216,7 +216,7 @@ fn seam_stitches_cover_full_lengths_and_distribute_ease_by_normalized_arc_length
             .artifact
             .stitch_sets
             .iter()
-            .find(|set| set.kind == ClothStitchKind::SideSeam)
+            .find(|set| set.role == "side-seam")
             .expect("side seam stitch set");
         assert!(side.pairs.len() >= 2);
         assert_eq!(side.pairs.first().unwrap().normalized_position, 0.0);
@@ -237,7 +237,7 @@ fn seam_stitches_cover_full_lengths_and_distribute_ease_by_normalized_arc_length
                 .artifact
                 .stitch_sets
                 .iter()
-                .find(|set| set.kind == ClothStitchKind::Shoulder)
+                .find(|set| set.role == "shoulder")
                 .expect("shoulder stitch set");
             assert!(shoulder.ease_mm.is_finite());
             assert_eq!(shoulder.pairs.first().unwrap().normalized_position, 0.0);
@@ -267,7 +267,7 @@ fn unequal_seam_lengths_are_distributed_by_normalized_arc_length() {
         .artifact
         .stitch_sets
         .iter()
-        .find(|set| set.kind == ClothStitchKind::SideSeam)
+        .find(|set| set.role == "side-seam")
         .expect("side seam stitch set");
     assert!((side.a_length_mm - side.b_length_mm).abs() > 10.0);
     assert_eq!(side.ease_mm, side.a_length_mm - side.b_length_mm);
@@ -287,7 +287,7 @@ fn dart_openings_remain_open_and_leg_stitches_are_deterministic() {
             .artifact
             .stitch_sets
             .iter()
-            .filter(|set| set.kind == ClothStitchKind::Dart)
+            .filter(|set| set.role == "dart")
             .collect::<Vec<_>>();
         assert!(!dart_sets.is_empty());
         for set in dart_sets {
@@ -673,6 +673,68 @@ fn conflicting_or_incomplete_darts_fail_controlled_validation() {
         error.contains("dart") && error.contains("fold"),
         "unexpected missing dart fold error: {error}"
     );
+}
+
+#[test]
+fn sleeve_piece_meshes_with_intra_piece_underarm_join() {
+    let mut request = request_with_options(
+        BODICE,
+        measurements("bodice", "size12"),
+        ClothMeshOptions::default(),
+    );
+    request.pattern.ops.push(pattern_schema::OpInvocation {
+        kind: "sleeve".to_string(),
+        params: serde_json::json!({"sizeIndex": 12}),
+    });
+    let response = perform_cloth_work(request).expect("sleeve garment must mesh");
+    let piece_ids = response
+        .artifact
+        .pieces
+        .iter()
+        .map(|piece| piece.piece_id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        piece_ids.len(),
+        3,
+        "bodice pieces plus sleeve: {piece_ids:?}"
+    );
+    let sleeve = response
+        .artifact
+        .pieces
+        .iter()
+        .find(|piece| piece.piece_name == "Sleeve")
+        .expect("sleeve piece meshes");
+    assert_eq!(
+        sleeve.region,
+        pattern_kernel::assemble::PieceRegion::Component
+    );
+
+    // The underarm join stitches the sleeve tube: both endpoints are the
+    // sleeve piece itself, and correspondence covers the full ladder.
+    let underarm = response
+        .artifact
+        .stitch_sets
+        .iter()
+        .find(|set| set.a_piece_id == sleeve.piece_id && set.b_piece_id == sleeve.piece_id)
+        .expect("intra-piece underarm stitch set exists");
+    assert!(underarm.pairs.len() >= 2);
+    assert_eq!(underarm.a_piece_id, underarm.b_piece_id);
+    assert!(
+        underarm
+            .pairs
+            .iter()
+            .all(|pair| pair.a_vertex != pair.b_vertex),
+        "underarm stitches join distinct vertices of the same piece"
+    );
+
+    // Mirror-pair instantiation produces both sleeve instances.
+    let sleeve_instances = response
+        .artifact
+        .instances
+        .iter()
+        .filter(|instance| instance.source_piece_id == sleeve.piece_id)
+        .count();
+    assert_eq!(sleeve_instances, 2);
 }
 
 #[test]

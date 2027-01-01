@@ -232,15 +232,6 @@ pub struct ClothPieceInstance {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
 #[ts(export)]
-pub enum ClothStitchKind {
-    Dart,
-    SideSeam,
-    Shoulder,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, TS)]
-#[serde(rename_all = "kebab-case")]
-#[ts(export)]
 pub enum StitchLengthDistribution {
     NormalizedArcLength,
 }
@@ -263,7 +254,8 @@ pub struct ClothStitchPair {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ClothStitchSet {
-    pub kind: ClothStitchKind,
+    /// Seam role or "dart": the join-oriented identity of the stitch set.
+    pub role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dart_tip_point: Option<String>,
     pub a_piece_id: String,
@@ -397,9 +389,9 @@ struct DartGeometryPlan {
 #[derive(Clone, Debug)]
 struct PieceBuildResult {
     mesh: ClothPieceMesh,
-    seam_vertices: BTreeMap<String, Vec<usize>>,
-    seam_lengths: BTreeMap<String, f64>,
-    seam_fractions: BTreeMap<String, Vec<f64>>,
+    seam_vertices: BTreeMap<usize, Vec<usize>>,
+    seam_lengths: BTreeMap<usize, f64>,
+    seam_fractions: BTreeMap<usize, Vec<f64>>,
     darts: Vec<DartGeometryPlan>,
     dart_projections: Vec<DartProjectionDiagnostic>,
 }
@@ -1267,13 +1259,17 @@ fn interpolate_sample_count(length_mm: f64, options: ClothMeshOptions) -> Kernel
 struct PairwiseJoin {
     role: String,
     a_piece_id: String,
+    a_span_index: usize,
     b_piece_id: String,
+    b_span_index: usize,
     fractions: Vec<f64>,
 }
 
 impl PairwiseJoin {
-    fn fractions_for_span(&self, piece_id: &str, role: &str) -> Option<&Vec<f64>> {
-        if self.role == role && (self.a_piece_id == piece_id || self.b_piece_id == piece_id) {
+    fn fractions_for_span(&self, piece_id: &str, span_index: usize) -> Option<&Vec<f64>> {
+        let matches_a = self.a_piece_id == piece_id && self.a_span_index == span_index;
+        let matches_b = self.b_piece_id == piece_id && self.b_span_index == span_index;
+        if matches_a || matches_b {
             Some(&self.fractions)
         } else {
             None
@@ -2332,13 +2328,13 @@ fn build_piece_mesh(
         .filter_map(|dart| Some((*dart.leg_a_positions.last()?, *dart.leg_b_positions.last()?)))
         .collect::<Vec<_>>();
 
-    let mut seam_positions = BTreeMap::<String, Vec<Vec2>>::new();
-    let mut seam_lengths = BTreeMap::<String, f64>::new();
-    let mut seam_fractions = BTreeMap::<String, Vec<f64>>::new();
-    for span in &assembly_piece.seam_spans {
+    let mut seam_positions = BTreeMap::<usize, Vec<Vec2>>::new();
+    let mut seam_lengths = BTreeMap::<usize, f64>::new();
+    let mut seam_fractions = BTreeMap::<usize, Vec<f64>>::new();
+    for (span_index, span) in assembly_piece.seam_spans.iter().enumerate() {
         let plan_fractions = joins
             .iter()
-            .find_map(|join| join.fractions_for_span(&assembly_piece.piece_id, &span.role));
+            .find_map(|join| join.fractions_for_span(&assembly_piece.piece_id, span_index));
         if let Some(fractions) = plan_fractions {
             let seam_polyline = cloth_resolution_seam_polyline(
                 definition,
@@ -2371,9 +2367,9 @@ fn build_piece_mesh(
                     insert_boundary_position(&mut boundary, position, 0.01, &span.role, None)?;
                 positions.push(effective);
             }
-            seam_positions.insert(span.role.clone(), positions);
-            seam_lengths.insert(span.role.clone(), sewn_length);
-            seam_fractions.insert(span.role.clone(), fractions.clone());
+            seam_positions.insert(span_index, positions);
+            seam_lengths.insert(span_index, sewn_length);
+            seam_fractions.insert(span_index, fractions.clone());
         }
     }
 
@@ -2410,12 +2406,17 @@ fn build_piece_mesh(
     let triangulated = triangulate_piece_input(&piece.id, &boundary_polygon, input, options)?;
 
     let mut seam_vertices = BTreeMap::new();
-    for (role, positions) in seam_positions {
+    for (span_index, positions) in seam_positions {
         let mut indices = Vec::new();
         for position in positions {
-            indices.push(output_index(&triangulated, position, &piece.id, &role)?);
+            indices.push(output_index(
+                &triangulated,
+                position,
+                &piece.id,
+                &format!("span-{span_index}"),
+            )?);
         }
-        seam_vertices.insert(role, indices);
+        seam_vertices.insert(span_index, indices);
     }
     for dart in &mut dart_plans {
         for position in dart.leg_a_positions.iter().copied() {
@@ -2578,15 +2579,16 @@ fn plan_pairwise_joins(
                     match assembly.pieces[*piece_index].region {
                         PieceRegion::Back => 0,
                         PieceRegion::Front => 1,
+                        PieceRegion::Component => 2,
                     }
                 });
                 let (a_piece, a_span) = ordered[0];
                 let (b_piece, b_span) = ordered[1];
                 joins.push(plan_span_pair(
                     &assembly.pieces[a_piece],
-                    &assembly.pieces[a_piece].seam_spans[a_span],
+                    a_span,
                     &assembly.pieces[b_piece],
-                    &assembly.pieces[b_piece].seam_spans[b_span],
+                    b_span,
                     spec.role,
                     options,
                 )?);
@@ -2608,9 +2610,9 @@ fn plan_pairwise_joins(
                     let piece = &assembly.pieces[piece_index];
                     joins.push(plan_span_pair(
                         piece,
-                        &piece.seam_spans[span_indices[0]],
+                        span_indices[0],
                         piece,
-                        &piece.seam_spans[span_indices[1]],
+                        span_indices[1],
                         spec.role,
                         options,
                     )?);
@@ -2623,12 +2625,14 @@ fn plan_pairwise_joins(
 
 fn plan_span_pair(
     a_piece: &PieceAssembly,
-    a_span: &crate::assemble::SeamSpan,
+    a_span_index: usize,
     b_piece: &PieceAssembly,
-    b_span: &crate::assemble::SeamSpan,
+    b_span_index: usize,
     role: &str,
     options: ClothMeshOptions,
 ) -> KernelResult<PairwiseJoin> {
+    let a_span = &a_piece.seam_spans[a_span_index];
+    let b_span = &b_piece.seam_spans[b_span_index];
     let a_length = polyline_length(&a_span.flat_polyline);
     let b_length = polyline_length(&b_span.flat_polyline);
     if a_length <= EPSILON || b_length <= EPSILON {
@@ -2645,7 +2649,9 @@ fn plan_span_pair(
     Ok(PairwiseJoin {
         role: role.to_string(),
         a_piece_id: a_piece.piece_id.clone(),
+        a_span_index,
         b_piece_id: b_piece.piece_id.clone(),
+        b_span_index,
         fractions: fractions_for_samples(samples),
     })
 }
@@ -2701,13 +2707,13 @@ fn build_seam_stitch_sets(
                     join.b_piece_id, role
                 ))
             })?;
-        let back_indices = back.seam_vertices.get(role).ok_or_else(|| {
+        let back_indices = back.seam_vertices.get(&join.a_span_index).ok_or_else(|| {
             KernelError::validation(format!(
                 "Piece \"{}\" is missing generated {} stitch vertices",
                 join.a_piece_id, role
             ))
         })?;
-        let front_indices = front.seam_vertices.get(role).ok_or_else(|| {
+        let front_indices = front.seam_vertices.get(&join.b_span_index).ok_or_else(|| {
             KernelError::validation(format!(
                 "Piece \"{}\" is missing generated {} stitch vertices",
                 join.b_piece_id, role
@@ -2719,22 +2725,21 @@ fn build_seam_stitch_sets(
                 role
             )));
         }
-        let a_length = back.seam_lengths.get(role).copied().unwrap_or(0.0);
-        let b_length = front.seam_lengths.get(role).copied().unwrap_or(0.0);
-        let fractions = back.seam_fractions.get(role).cloned().unwrap_or_default();
-        // Canonical output classification adapter: the join-oriented output
-        // model that replaces this closed mapping is part of the one-to-many
-        // correspondence generalization. Extraction only produces table
-        // roles today, so the error branch is defensive.
-        let stitch_kind = match role.as_str() {
-            "side-seam" => ClothStitchKind::SideSeam,
-            "shoulder" => ClothStitchKind::Shoulder,
-            other => {
-                return Err(KernelError::validation(format!(
-                    "No canonical stitch classification for seam role \"{other}\""
-                )))
-            }
-        };
+        let a_length = back
+            .seam_lengths
+            .get(&join.a_span_index)
+            .copied()
+            .unwrap_or(0.0);
+        let b_length = front
+            .seam_lengths
+            .get(&join.b_span_index)
+            .copied()
+            .unwrap_or(0.0);
+        let fractions = back
+            .seam_fractions
+            .get(&join.a_span_index)
+            .cloned()
+            .unwrap_or_default();
         let mut pairs = Vec::new();
         for (index, (a_vertex, b_vertex)) in
             back_indices.iter().zip(front_indices.iter()).enumerate()
@@ -2752,7 +2757,7 @@ fn build_seam_stitch_sets(
             });
         }
         sets.push(ClothStitchSet {
-            kind: stitch_kind,
+            role: role.clone(),
             dart_tip_point: None,
             a_piece_id: back.mesh.piece_id.clone(),
             b_piece_id: front.mesh.piece_id.clone(),
@@ -2764,7 +2769,20 @@ fn build_seam_stitch_sets(
             pairs,
         });
     }
-    sets.sort_by_key(|set| set.kind);
+    // Canonical-order-preserving sort: dart sets first, then seam joins in
+    // SEAM_ROLES table order. Stable sort keeps insertion order within equal
+    // keys, matching the historical enum-discriminant ordering exactly.
+    let role_order = |role: &str| -> usize {
+        if role == "dart" {
+            return 0;
+        }
+        crate::assemble::SEAM_ROLES
+            .iter()
+            .position(|spec| spec.role == role)
+            .map(|position| position + 1)
+            .unwrap_or(usize::MAX)
+    };
+    sets.sort_by_key(|set| role_order(&set.role));
     Ok(sets)
 }
 
@@ -2812,7 +2830,7 @@ fn build_dart_stitch_sets(
                 )));
             }
             sets.push(ClothStitchSet {
-                kind: ClothStitchKind::Dart,
+                role: "dart".to_string(),
                 dart_tip_point: Some(dart.tip_point.clone()),
                 a_piece_id: piece.mesh.piece_id.clone(),
                 b_piece_id: piece.mesh.piece_id.clone(),

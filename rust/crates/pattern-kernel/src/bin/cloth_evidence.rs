@@ -189,7 +189,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     .stitch_sets
                     .iter()
                     .map(|set| StitchSummary {
-                        kind: format!("{:?}", set.kind),
+                        kind: set.role.clone(),
                         a_piece_id: set.a_piece_id.clone(),
                         b_piece_id: set.b_piece_id.clone(),
                         dart_tip_point: set.dart_tip_point.clone(),

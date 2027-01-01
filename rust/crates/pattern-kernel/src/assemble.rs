@@ -13,6 +13,9 @@ use ts_rs::TS;
 pub enum PieceRegion {
     Back,
     Front,
+    /// Attached component piece (sleeve first) that participates in assembly
+    /// through authored attachment joins rather than canonical centre roles.
+    Component,
 }
 
 /// Canonical walk direction for a seam span. Orientation is a property of
@@ -835,6 +838,104 @@ fn extract_seam_spans(
     Ok(spans)
 }
 
+/// Piece frame for attached components: the grainline is the structural
+/// centre axis, so the frame centre is its midpoint and the crosswise axis
+/// is perpendicular to it. Deterministic for unrotated op-drafted pieces.
+fn component_frame(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+) -> KernelResult<(Vec2, Vec2)> {
+    let grainline = piece.grainline.as_ref().ok_or_else(|| {
+        KernelError::validation(format!(
+            "Component piece \"{}\" has no grainline for assembly framing",
+            piece.id
+        ))
+    })?;
+    let from = evaluation
+        .points
+        .get(&grainline.from)
+        .copied()
+        .ok_or_else(|| {
+            KernelError::validation(format!(
+                "Component piece \"{}\" grainline from-point is not evaluated",
+                piece.id
+            ))
+        })?;
+    let to = evaluation
+        .points
+        .get(&grainline.to)
+        .copied()
+        .ok_or_else(|| {
+            KernelError::validation(format!(
+                "Component piece \"{}\" grainline to-point is not evaluated",
+                piece.id
+            ))
+        })?;
+    let center = crate::geometry::scale(crate::geometry::add(from, to), 0.5);
+    let direction = sub(to, from);
+    // Crosswise axis perpendicular to the grainline, deterministic sign.
+    let axis = Vec2::new(-direction.y, direction.x);
+    let axis = if crate::geometry::len(axis) > EPSILON {
+        crate::geometry::scale(axis, 1.0 / crate::geometry::len(axis))
+    } else {
+        Vec2::new(1.0, 0.0)
+    };
+    let _ = definition;
+    Ok((center, axis))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_piece_assembly(
+    definition: &PatternDefinition,
+    evaluation: &Evaluation,
+    piece: &Piece,
+    region: PieceRegion,
+    center: Vec2,
+    axis: Vec2,
+    u_of: &dyn Fn(Vec2) -> f64,
+    waist_y_mm: f64,
+) -> KernelResult<PieceAssembly> {
+    let polygon = piece_boundary_polygon(definition, evaluation, piece)?;
+    let uv_polygon = polygon
+        .iter()
+        .map(|position| Vec2::new(u_of(*position), position.y))
+        .collect::<Vec<_>>();
+    let mut y_values = uv_polygon.iter().map(|point| point.y).collect::<Vec<_>>();
+    y_values.sort_by(f64::total_cmp);
+    let min_y_mm = y_values.first().copied().unwrap_or(0.0);
+    let max_y_mm = y_values.last().copied().unwrap_or(min_y_mm);
+    let dart_intakes = extract_darts(definition, evaluation, piece, u_of)?;
+    let mut has_armscye = false;
+    for boundary_edge in &piece.boundary {
+        if edge_has_role(definition, &boundary_edge.edge, "armscye")? {
+            has_armscye = true;
+            break;
+        }
+    }
+    let mut seam_spans = Vec::new();
+    for spec in SEAM_ROLES {
+        seam_spans.extend(extract_seam_spans(
+            definition, evaluation, piece, spec, u_of,
+        )?);
+    }
+    Ok(PieceAssembly {
+        piece_id: piece.id.clone(),
+        piece_name: piece.name.clone(),
+        region,
+        centre_point: center,
+        horizontal_axis: axis,
+        polygon,
+        uv_polygon,
+        waist_y_mm,
+        min_y_mm,
+        max_y_mm,
+        seam_spans,
+        dart_intakes,
+        has_armscye,
+    })
+}
+
 pub fn assemble_garment(
     definition: &PatternDefinition,
     evaluation: &Evaluation,
@@ -858,6 +959,32 @@ pub fn assemble_garment(
         }) {
             "centre-front"
         } else {
+            // Attached component pieces participate through their authored
+            // attachment structure rather than canonical centre roles. The
+            // sleeve is the v1 component: it is detected by its sleeve role
+            // and framed by its grainline, which is the structural centre
+            // axis a centre role provides for canonical pieces.
+            let is_component = point_names.iter().any(|name| {
+                definition.points[name]
+                    .roles
+                    .iter()
+                    .any(|role| role == "sleeve")
+            });
+            if !is_component {
+                continue;
+            }
+            let (center, axis) = component_frame(definition, evaluation, piece)?;
+            let u_of = |position: Vec2| dot(sub(position, center), axis);
+            pieces.push(build_piece_assembly(
+                definition,
+                evaluation,
+                piece,
+                PieceRegion::Component,
+                center,
+                axis,
+                &u_of,
+                waist_y_mm,
+            )?);
             continue;
         };
         let region = if center_role == "centre-back" {
@@ -889,44 +1016,9 @@ pub fn assemble_garment(
             Vec2::new(-1.0, 0.0)
         };
         let u_of = |position: Vec2| dot(sub(position, center), axis);
-        let polygon = piece_boundary_polygon(definition, evaluation, piece)?;
-        let uv_polygon = polygon
-            .iter()
-            .map(|position| Vec2::new(u_of(*position), position.y))
-            .collect::<Vec<_>>();
-        let mut y_values = uv_polygon.iter().map(|point| point.y).collect::<Vec<_>>();
-        y_values.sort_by(f64::total_cmp);
-        let min_y_mm = y_values.first().copied().unwrap_or(0.0);
-        let max_y_mm = y_values.last().copied().unwrap_or(min_y_mm);
-        let dart_intakes = extract_darts(definition, evaluation, piece, &u_of)?;
-        let mut has_armscye = false;
-        for boundary_edge in &piece.boundary {
-            if edge_has_role(definition, &boundary_edge.edge, "armscye")? {
-                has_armscye = true;
-                break;
-            }
-        }
-        let mut seam_spans = Vec::new();
-        for spec in SEAM_ROLES {
-            seam_spans.extend(extract_seam_spans(
-                definition, evaluation, piece, spec, &u_of,
-            )?);
-        }
-        pieces.push(PieceAssembly {
-            piece_id: piece.id.clone(),
-            piece_name: piece.name.clone(),
-            region,
-            centre_point: center,
-            horizontal_axis: axis,
-            polygon,
-            uv_polygon,
-            waist_y_mm,
-            min_y_mm,
-            max_y_mm,
-            seam_spans,
-            dart_intakes,
-            has_armscye,
-        });
+        pieces.push(build_piece_assembly(
+            definition, evaluation, piece, region, center, axis, &u_of, waist_y_mm,
+        )?);
     }
 
     let back_count = pieces

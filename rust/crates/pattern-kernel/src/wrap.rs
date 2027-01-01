@@ -408,7 +408,7 @@ fn wrap_uv(
     let sewn_u = piece.sewn_u_at(u_mm, y_mm) * distribution_scale;
     let (radius_x, radius_y, _, _) = shell_section_at_z(form, z_mm, garment_half_perimeter);
     let arc = match piece.region {
-        PieceRegion::Back => sewn_u,
+        PieceRegion::Back | PieceRegion::Component => sewn_u,
         PieceRegion::Front => garment_half_perimeter - sewn_u,
     };
     let (x, y) = point_at_scaled_half_section_arc(context.arc_lookup, radius_x, radius_y, arc);

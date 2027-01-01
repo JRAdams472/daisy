@@ -999,7 +999,7 @@ fn stitch_lines_show_no_sharp_crease_at_equilibrium() {
 
     let mut worst: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
     for set in &cloth_artifact.stitch_sets {
-        if set.kind == pattern_kernel::cloth::ClothStitchKind::Dart || set.pairs.len() < 2 {
+        if set.dart_tip_point.is_some() || set.pairs.len() < 2 {
             continue;
         }
         let piece_a = cloth_artifact
@@ -1065,7 +1065,7 @@ fn stitch_lines_show_no_sharp_crease_at_equilibrium() {
                 ai,
                 bi,
             ) {
-                let label = format!("{:?}-{}-{}", set.kind, set.a_piece_id, set.b_piece_id);
+                let label = format!("{}-{}-{}", set.role, set.a_piece_id, set.b_piece_id);
                 let entry = worst.entry(label).or_insert(180.0);
                 if angle < *entry {
                     *entry = angle;

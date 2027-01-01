@@ -989,8 +989,6 @@ fn apply_sleeve(
     builder.add_segment("sleeve front underarm", &p11, &p14, &["sleeve", "underarm"]);
     builder.add_segment("sleeve back underarm", &p12, &p15, &["sleeve", "underarm"]);
 
-    let mut cap_reverse = cap_forward.clone();
-    cap_reverse.reverse();
     let sleeve_piece = Piece {
         id: builder.unique_piece_id("sleeve"),
         name: "Sleeve".to_string(),
@@ -998,19 +996,31 @@ fn apply_sleeve(
         mirror_pair: true,
         boundary: vec![
             BoundaryEdge {
-                edge: inline_edge(vec![p11.clone(), p14.clone()], None),
+                edge: EdgeRef::Segment {
+                    segment: "sleeve front underarm".to_string(),
+                    reverse: None,
+                },
                 allowance_mm: SLEEVE_SEAM_ALLOWANCE_MM,
             },
             BoundaryEdge {
-                edge: inline_edge(wrist_forward, Some(CURVE_TENSION)),
+                edge: EdgeRef::Curve {
+                    curve: "sleeve wrist".to_string(),
+                    reverse: None,
+                },
                 allowance_mm: SLEEVE_WRIST_ALLOWANCE_MM,
             },
             BoundaryEdge {
-                edge: inline_edge(vec![p15.clone(), p12.clone()], None),
+                edge: EdgeRef::Segment {
+                    segment: "sleeve back underarm".to_string(),
+                    reverse: Some(true),
+                },
                 allowance_mm: SLEEVE_SEAM_ALLOWANCE_MM,
             },
             BoundaryEdge {
-                edge: inline_edge(cap_reverse, Some(CURVE_TENSION)),
+                edge: EdgeRef::Curve {
+                    curve: "sleeve cap".to_string(),
+                    reverse: Some(true),
+                },
                 allowance_mm: SLEEVE_SEAM_ALLOWANCE_MM,
             },
         ],

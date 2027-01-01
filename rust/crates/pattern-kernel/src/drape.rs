@@ -1008,7 +1008,7 @@ fn seam_hinge_template(
     // sewn garment it curves with the bust rather than pressing flat-open,
     // so flat-memory hinges would fight the garment's three-dimensional
     // shaping. Side and shoulder seams are the crease-artifact sites.
-    if set.kind == crate::cloth::ClothStitchKind::Dart || set.pairs.len() < 2 {
+    if set.dart_tip_point.is_some() || set.pairs.len() < 2 {
         return Ok(Vec::new());
     }
     let piece_a = artifact
@@ -1252,7 +1252,7 @@ fn build_solver_mesh(
         if !set.instantiate_for_mirror_pairs {
             return Err(KernelError::validation(format!(
                 "Stitch set {:?} does not declare mirror instantiation; the drape solver requires explicit per-instance correspondence",
-                set.kind
+                set.role
             )));
         }
         // Hinges compose with self-collision (#73): contact-aware yielding
@@ -1267,7 +1267,7 @@ fn build_solver_mesh(
             if !instance_side_present(artifact, &set.b_piece_id, side) {
                 return Err(KernelError::validation(format!(
                     "Stitch set {:?} is instantiated on the {:?} side for piece \"{}\" but piece \"{}\" has no matching instance",
-                    set.kind, side, set.a_piece_id, set.b_piece_id
+                    set.role, side, set.a_piece_id, set.b_piece_id
                 )));
             }
             let a_instance = format!("{}-{}", set.a_piece_id, side_name(side));
@@ -1293,7 +1293,7 @@ fn build_solver_mesh(
                 {
                     return Err(KernelError::validation(format!(
                         "Stitch pair in {:?} references a vertex outside its piece mesh",
-                        set.kind
+                        set.role
                     )));
                 }
                 let a = a_region.global_indices[pair.a_vertex];
