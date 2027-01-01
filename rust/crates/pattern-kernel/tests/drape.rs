@@ -84,13 +84,32 @@ fn request_with(
 }
 
 #[test]
+fn probe_bodice_baseline_strain() {
+    let cloth = ClothMeshOptions {
+        target_edge_length_mm: 25.0,
+        ..ClothMeshOptions::default()
+    };
+    let solver = DrapeSolverSettings {
+        batch_steps: 10,
+        ..DrapeSolverSettings::default()
+    };
+    let response = perform_drape_work(request_with(
+        BODICE,
+        measurements("bodice", "size12"),
+        cloth,
+        solver,
+    ));
+    response.expect("bodice baseline enters the pipeline");
+}
+
+#[test]
 fn probe_sleeve_garment_initial_state() {
     let cloth = ClothMeshOptions {
         target_edge_length_mm: 25.0,
         ..ClothMeshOptions::default()
     };
     let solver = DrapeSolverSettings {
-        batch_steps: 480,
+        batch_steps: 2000,
         max_total_steps: 2000,
         ..DrapeSolverSettings::default()
     };

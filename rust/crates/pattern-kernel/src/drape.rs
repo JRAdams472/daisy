@@ -1885,62 +1885,129 @@ fn seed_component_positions(
         anchors[anchors.len() - 1].1
     };
 
-    // The tube angular coordinate of a vertex is its crosswise position
-    // within the sleeve, not its nearest cap point: the cap spans the sleeve
-    // width monotonically in the crosswise axis, so each vertex's width
-    // coordinate intersects the cap at the arc position whose ring anchor it
-    // hangs below. Vertices outside the cap width range - the underarm
-    // columns - clamp to the cap endpoints and hang straight down from the
-    // armhole junction, which is exactly how the sewn underarm seam behaves.
-    let horizontal_axis = piece.horizontal_axis;
-    let centre = piece.centre_point;
-    let width_of = |point: crate::geometry::Vec2| -> f64 {
-        crate::geometry::dot(crate::geometry::sub(point, centre), horizontal_axis)
+    // Cylindrical wrap parameterization. Earlier iterations keyed the seed
+    // to the sleeve's crosswise width coordinate, but the measured canonical
+    // cap refutes the premise: the cap curve runs nearly vertical for long
+    // stretches (flat x holds at ~24.5 mm while y drops 32 -> 53 -> 71), so
+    // width does not parameterize the curve and every width-keyed lookup is
+    // multivalued there. Wrapping the flat sheet itself — flat x as arc
+    // position on a fixed cylinder, flat y as height — is exactly isometric
+    // for the sheet interior by construction and needs no cap lookups at
+    // all; the cap edge correspondence is carried entirely by the anchor
+    // blend at the cap boundary.
+    let cap_total_arc = *cap_arcs.last()?;
+    let radius = (cap_total_arc / (2.0 * std::f64::consts::PI)).max(1.0);
+    // Ring anchors in cap-arc order trace the ring in one rotational
+    // direction; the flat x coordinate must wind the same way around the
+    // tube or the sleeve seeds inside-out. Both signs are scored against
+    // the anchor angles and the better alignment wins — geometric sign
+    // reasoning across mirrored instances proved error-prone.
+    let ring_centroid_for_winding = {
+        let mut sum = Vec3::new(0.0, 0.0, 0.0);
+        for (_, position) in &anchors {
+            sum = Vec3::new(sum.x + position.x, sum.y + position.y, sum.z + position.z);
+        }
+        let count = anchors.len() as f64;
+        Vec3::new(sum.x / count, sum.y / count, sum.z / count)
     };
-    let mut cap_table: Vec<(f64, f64, f64)> = cap_polyline
-        .iter()
-        .enumerate()
-        .map(|(index, point)| (width_of(*point), cap_arcs[index], point.y))
-        .collect();
-    cap_table.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let cap_at_width = |u: f64| -> Option<(f64, f64)> {
-        if cap_table.len() < 2 {
-            return None;
-        }
-        if u <= cap_table[0].0 {
-            return Some((cap_table[0].1, cap_table[0].2));
-        }
-        if u >= cap_table[cap_table.len() - 1].0 {
-            let last = cap_table[cap_table.len() - 1];
-            return Some((last.1, last.2));
-        }
-        for window in cap_table.windows(2) {
-            if u >= window[0].0 && u <= window[1].0 {
-                let span = window[1].0 - window[0].0;
-                let t = if span <= 1e-9 {
-                    0.0
-                } else {
-                    (u - window[0].0) / span
-                };
-                let arc = window[0].1 + (window[1].1 - window[0].1) * t;
-                let cap_y = window[0].2 + (window[1].2 - window[0].2) * t;
-                return Some((arc, cap_y));
+    let circular_mean_diff = |winding: f64| -> (f64, f64) {
+        let mut diffs = Vec::new();
+        for (index, point) in cap_polyline.iter().enumerate().step_by(6) {
+            let anchor = interpolate(cap_arcs[index]);
+            let anchor_angle = (anchor.y - ring_centroid_for_winding.y)
+                .atan2(anchor.x - ring_centroid_for_winding.x);
+            let cap_angle = winding * point.x / radius;
+            let mut diff = anchor_angle - cap_angle;
+            while diff > std::f64::consts::PI {
+                diff -= 2.0 * std::f64::consts::PI;
             }
+            while diff < -std::f64::consts::PI {
+                diff += 2.0 * std::f64::consts::PI;
+            }
+            diffs.push(diff);
         }
-        None
+        let mean = diffs.iter().sum::<f64>() / diffs.len().max(1) as f64;
+        let residual = diffs
+            .iter()
+            .map(|diff| {
+                let mut centred = diff - mean;
+                while centred > std::f64::consts::PI {
+                    centred -= 2.0 * std::f64::consts::PI;
+                }
+                while centred < -std::f64::consts::PI {
+                    centred += 2.0 * std::f64::consts::PI;
+                }
+                centred.abs()
+            })
+            .sum::<f64>();
+        (mean, residual)
     };
+    let forward = circular_mean_diff(1.0);
+    let backward = circular_mean_diff(-1.0);
+    // Residual after removing the constant angular offset measures how badly
+    // the winding distorts the correspondence; the systematic offset itself
+    // is absorbed into theta0 either way.
+    let winding = if forward.1 <= backward.1 { 1.0 } else { -1.0 };
+    // theta0 aligns the wrap so cap vertices land at their anchor angles on
+    // average; z0 aligns heights so cap vertices sit at their anchor heights
+    // on average. Residual error is blended out to exact anchors at the cap
+    // edge itself.
+    let mean_diff = if winding > 0.0 { forward.0 } else { backward.0 };
+    let theta0 = mean_diff;
+    let mut height_offsets = Vec::new();
+    for (index, point) in cap_polyline.iter().enumerate().step_by(4) {
+        let anchor = interpolate(cap_arcs[index]);
+        height_offsets.push(anchor.z + point.y);
+    }
+    let z0 = height_offsets.iter().sum::<f64>() / height_offsets.len().max(1) as f64;
+    if std::env::var("DAISY_DEBUG_STITCHES").is_ok() {
+        eprintln!(
+            "cylindrical wrap: radius={:.1} winding={} theta0={:.2} z0={:.0} cap_arc={:.0}",
+            radius, winding, theta0, z0, cap_total_arc
+        );
+    }
+
+    let ring_centroid = ring_centroid_for_winding;
 
     let positions = piece
         .positions_mm
         .iter()
         .map(|flat| {
-            let u = width_of(*flat);
-            let Some((best_arc, cap_y)) = cap_at_width(u) else {
-                return Vec3::new(0.0, 0.0, 0.0);
-            };
-            let best_distance = (cap_y - flat.y).max(0.0);
+            // Cylindrical wrap: flat x is arc position on the tube, flat y
+            // is height. Both are exact isometries of the sheet interior —
+            // horizontal neighbours keep arc-length spacing (up to bending
+            // chord compression) and vertical columns hang plumb.
+            let theta = theta0 + winding * flat.x / radius;
+            let tube = Vec3::new(
+                ring_centroid.x + radius * theta.cos(),
+                ring_centroid.y + radius * theta.sin(),
+                z0 - flat.y,
+            );
+            // Anchor blend depth is the euclidean distance to the cap edge
+            // in the flat sheet, and the blend target is the ring anchor at
+            // the nearest cap vertex. Width-keyed lookups are impossible
+            // here (the cap runs vertical for long stretches), and the
+            // nearest-point slip that motivated them only matters deep
+            // below the cap — inside the shallow blend zone nearest-point
+            // correspondence is unambiguous.
+            let mut best_distance = f64::INFINITY;
+            let mut best_arc = 0.0;
+            for (index, point) in cap_polyline.iter().enumerate() {
+                let distance = crate::geometry::dist(*flat, *point);
+                if distance < best_distance {
+                    best_distance = distance;
+                    best_arc = cap_arcs[index];
+                }
+            }
+            let depth = best_distance;
             let anchor = interpolate(best_arc);
-            let mut seeded = Vec3::new(anchor.x, anchor.y, anchor.z - best_distance);
+            let anchor_drop = Vec3::new(anchor.x, anchor.y, anchor.z - depth);
+            let blend = (depth / SEED_RING_BLEND_MM).clamp(0.0, 1.0);
+            let mut seeded = Vec3::new(
+                anchor_drop.x + (tube.x - anchor_drop.x) * blend,
+                anchor_drop.y + (tube.y - anchor_drop.y) * blend,
+                anchor_drop.z + (tube.z - anchor_drop.z) * blend,
+            );
             // Shell projection: the hanging tube must not start inside the
             // form, or contact resolution fights the stiff stitch constraints
             // from the first step. Vertices inside the elliptical section at
@@ -1969,6 +2036,10 @@ fn seed_component_positions(
 /// Contact clearance margin for shell-projected component seeding, in
 /// millimetres beyond the form surface.
 const SEED_SHELL_MARGIN_MM: f64 = 4.0;
+
+/// Depth below the cap over which component seeding blends from exact ring
+/// anchors into the isometric hanging tube, in millimetres.
+const SEED_RING_BLEND_MM: f64 = 80.0;
 
 fn kernel_to_solver(point: Vec3) -> rapier_cloth_core::Vec3 {
     rapier_cloth_core::Vec3::new(point.x * MM_TO_M, point.y * MM_TO_M, point.z * MM_TO_M)
@@ -2726,6 +2797,72 @@ pub fn advance_drape(
                 ));
             }
             let mismatch = measure_stitches(&placed, &build.stitches);
+            if std::env::var("DAISY_DEBUG_STITCHES").is_ok() {
+                let strain = measure_strain(cloth.mesh(), &placed);
+                eprintln!(
+                    "initial strain: mean+ {:.3} p95 {:.3} max {:.3} compressed2pct {:.1}%",
+                    strain.mean_positive_strain,
+                    strain.p95_strain,
+                    strain.max_strain,
+                    strain.compressed_over_two_percent
+                );
+                let mut ranked: Vec<(f64, f64, usize, usize)> = cloth
+                    .mesh()
+                    .edges()
+                    .iter()
+                    .map(|edge| {
+                        let a = placed[edge.vertices[0] as usize];
+                        let b = placed[edge.vertices[1] as usize];
+                        (
+                            a.distance(b) / edge.rest_length - 1.0,
+                            edge.rest_length,
+                            edge.vertices[0] as usize,
+                            edge.vertices[1] as usize,
+                        )
+                    })
+                    .collect();
+                ranked.sort_by(|x, y| y.0.total_cmp(&x.0));
+                for (strain, rest, va, vb) in ranked.iter().take(8) {
+                    let pa = placed[*va];
+                    let pb = placed[*vb];
+                    let owner = |vertex: usize| -> String {
+                        build
+                            .regions
+                            .iter()
+                            .find(|region| region.global_indices.contains(&(vertex as u32)))
+                            .map(|region| {
+                                let local = region
+                                    .global_indices
+                                    .iter()
+                                    .position(|index| *index as usize == vertex);
+                                let flat = local.and_then(|index| {
+                                    artifact.pieces[region.piece_index]
+                                        .positions_mm
+                                        .get(index)
+                                        .map(|point| {
+                                            format!(" flat=({:.1},{:.1})", point.x, point.y)
+                                        })
+                                });
+                                format!(
+                                    "{}:{:?}{}",
+                                    region.source_piece_id,
+                                    region.side,
+                                    flat.unwrap_or_default()
+                                )
+                            })
+                            .unwrap_or_else(|| "?".to_string())
+                    };
+                    eprintln!(
+                        "  strained edge rest={:.5} strain={:.1}% a={} ({:.4},{:.4},{:.4}) b={} ({:.4},{:.4},{:.4})",
+                        rest,
+                        strain * 100.0,
+                        owner(*va),
+                        pa.x, pa.y, pa.z,
+                        owner(*vb),
+                        pb.x, pb.y, pb.z
+                    );
+                }
+            }
             cloth.set_positions(&placed).map_err(|error| {
                 KernelError::validation(format!(
                     "rapier-cloth-core rejected the initial drape placement: {error}"
@@ -2790,8 +2927,14 @@ pub fn advance_drape(
     }
 
     let attachments = build_attachments(artifact, &build, cloth.positions())?;
+    // Experiment override (debug only): DAISY_DRAPE_ITERATIONS forces the
+    // XPBD iteration count so convergence behaviour can be probed without
+    // recompiling.
+    let iterations_override = std::env::var("DAISY_DRAPE_ITERATIONS")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok());
     let solver_settings = rapier_cloth_core::SolverSettings {
-        iterations: settings.iterations,
+        iterations: iterations_override.unwrap_or(settings.iterations),
         ..Default::default()
     };
     let mut solver = rapier_cloth_core::Solver::new();
@@ -3150,6 +3293,57 @@ pub fn advance_drape(
             }
         } else if frame.stage == DrapeStage::Settle {
             equilibrium_streak = 0;
+        }
+        // Periodic strain-concentration probe (debug only): where do the
+        // highest-stretch edges live as the run evolves. Enabled with
+        // DAISY_DEBUG_STRAIN_STEPS=<interval>.
+        if let Ok(interval) = std::env::var("DAISY_DEBUG_STRAIN_STEPS") {
+            if let Ok(interval) = interval.parse::<usize>() {
+                if interval > 0 && step_index % interval == 0 {
+                    let positions_now = cloth.positions();
+                    let mut ranked: Vec<(f64, f64, usize, usize)> = build
+                        .mesh
+                        .edges()
+                        .iter()
+                        .map(|edge| {
+                            let a = positions_now[edge.vertices[0] as usize];
+                            let b = positions_now[edge.vertices[1] as usize];
+                            (
+                                a.distance(b) / edge.rest_length - 1.0,
+                                edge.rest_length,
+                                edge.vertices[0] as usize,
+                                edge.vertices[1] as usize,
+                            )
+                        })
+                        .collect();
+                    ranked.sort_by(|x, y| y.0.total_cmp(&x.0));
+                    let owner = |vertex: usize| -> String {
+                        build
+                            .regions
+                            .iter()
+                            .find(|region| region.global_indices.contains(&(vertex as u32)))
+                            .map(|region| format!("{}:{:?}", region.source_piece_id, region.side))
+                            .unwrap_or_else(|| "?".to_string())
+                    };
+                    eprintln!("strain at step {}: mean+ {:.3}", step_index, {
+                        let positive: Vec<f64> = ranked.iter().map(|row| row.0.max(0.0)).collect();
+                        positive.iter().sum::<f64>() / positive.len().max(1) as f64
+                    });
+                    for (strain, rest, va, vb) in ranked.iter().take(4) {
+                        let pa = positions_now[*va];
+                        eprintln!(
+                            "  hot edge rest={:.4} strain={:.0}% a={} ({:.3},{:.3},{:.3}) b={}",
+                            rest,
+                            strain * 100.0,
+                            owner(*va),
+                            pa.x,
+                            pa.y,
+                            pa.z,
+                            owner(*vb)
+                        );
+                    }
+                }
+            }
         }
     }
     if status == DrapeJobStatus::InProgress && step_index >= settings.max_total_steps {
