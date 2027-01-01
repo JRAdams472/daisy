@@ -1,0 +1,95 @@
+# N11-A generalized assembly — design baseline
+
+Evidence and design map for issue #81. Written before implementation as the
+contract the generalization must satisfy; updated with measured evidence as
+implementation lands.
+
+## 1. Role landscape map (measured from schema, ops, and canonical patterns)
+
+### Bodice armscye (host side)
+
+- Curves carry `front-armscye` / `back-armscye` roles (curve-level roles,
+  distinct from point roles). Exactly one curve per side is required; the
+  sleeve op already validates this (`ops/transforms.rs` `apply_sleeve`).
+- Each armscye curve yields three anchors via `armscye_anchors`:
+  shoulder end, notch point, side end. The notch is an authored drafting
+  landmark, not a decoration.
+- Point-level roles on the bodice include `armscye`, `shoulder`, `side-seam`,
+  `neckline`, `waistline`, `centre-back`/`centre-front`.
+
+### Sleeve cap (attached component side)
+
+- The sleeve op generates a complete piece (`cut_quantity: 2`,
+  `mirror_pair: true`) whose cap points carry `armscye` roles, with
+  notch-landmark points S5/S7/S9 carrying `armscye` + `notch`.
+- The cap geometry is derived parametrically from the host armscye spans
+  (`curve_span_length` per front/back upper/lower segment): attachment
+  compatibility is by construction, not by validation after the fact.
+
+### Correspondence structure
+
+- Canonical joins today: side-seam back<->front, shoulder back<->front —
+  one-to-one edge pairs, normalized-arc-length correspondence with explicit
+  ease (`a_arc_mm`, `b_arc_mm`, `ease_mm` per pair).
+- The armscye join is **one-to-many**: the continuous sleeve-cap edge joins
+  TWO bodice edges (front armscye curve + back armscye curve). Cap
+  segmentation at notch anchors: the front cap segment corresponds to the
+  front armscye, the back cap segment to the back armscye; shoulder and
+  side endpoints are the shared landmarks.
+- Mirror instantiation: the sleeve mirror pair produces left/right
+  instances; stitch sets must instantiate per mirror instance
+  (`instantiate_for_mirror_pairs` already exists for canonical seams).
+
+## 2. Current hardcoding inventory (what the generalization replaces)
+
+| surface | hardcoded assumption |
+|---|---|
+| `assemble.rs` `SeamKind` | exactly two variants: `SideSeam`, `Shoulder` |
+| `assemble.rs` `assemble_garment` | pieces filtered by centre-back/centre-front boundary roles; others silently skipped |
+| `cloth.rs` `PieceBuildResult` | seam data keyed by `SeamKind` (`BTreeMap<SeamKind, ...>`) |
+| `cloth.rs` `build_seam_stitch_sets` | two-piece zip: back x front, matched by kind |
+| `drape.rs` placement | canonical closure logic (centre-edge sharing, mirror closure) |
+| `wrap.rs` fast preview | canonical regions and shoulder alignment |
+
+## 3. Generalization design
+
+**Role-pairing assembly model.** Seam joins derive from pairing rules over
+edge/curve roles rather than a hardcoded enum:
+
+- side-seam <-> side-seam across the back/front piece pair (canonical,
+  unchanged semantics)
+- shoulder <-> shoulder across the back/front piece pair (canonical,
+  unchanged semantics)
+- armscye <-> armscye: host curves (front-armscye, back-armscye) join the
+  attached component cap edge, one-to-many with notch-anchor segmentation
+
+The mechanism is data-driven in that the pairing rules are a table the
+assembly consults, not per-kind code paths; extending coverage (collar to
+neckline, skirt to waist) adds table entries and consumer validation rather
+than new hardcoded kinds. The canonical regression pin: bodice/skirt stitch
+sets through the generalized mechanism are bit-identical to today.
+
+**Stitch correspondence.** Per join, per segment: normalized-arc-length
+correspondence with the existing ease machinery. One-to-many segmentation
+splits the continuous cap edge at notch anchors deterministically; each
+segment correspond independently with its host edge. Sample counts derive
+from the correspondence plan rather than requiring equal lengths.
+
+**Placement seeding.** Host pieces seed as today (canonical logic
+preserved). Attached components seed at their attachment: the sleeve cap
+positioned at the armscye, hanging downward — the armless-form v1 behavior
+approved in the ticket. Seeds must not require repair beyond the existing
+machinery's validated envelope.
+
+**Honesty contract.** Pieces without recognized attachment roles produce
+explicit unsupported states in diagnostics; fast preview declares missing
+attached components rather than silently omitting them.
+
+## 4. Open implementation questions (to resolve during implementation)
+
+- Exact orientation/direction correspondence rules for cap-to-armscye
+  segments (which end is up, how mirror flips orientation).
+- Whether collar-to-neckline joins fit the same one-to-many table shape
+  (expected yes; validated when collars become the second consumer).
+- Placement seed geometry for a hanging sleeve cap — initial flat-pattern
+  orientation vs armscye tangent alignment.
