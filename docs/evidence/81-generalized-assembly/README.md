@@ -380,3 +380,47 @@ Known residuals under investigation:
   biceps width instead.
 - max excess strain 65mm localized (p95 excess only 1.8mm).
 - equilibrium at 2108 steps versus the default 2400 budget is marginal.
+
+### Junction-closure experiment matrix (negative results, decisive)
+
+Four parallel arms against the sleeve probe (DAISY_SEED_RADIUS_SCALE x
+stitching-stage budget, 4500-step cap, DAISY_DEBUG_STITCHES worst-pair
+capture):
+
+| arm | radius scale | stitch/release steps | result |
+|-----|--------------|----------------------|--------|
+| S90  | 0.90 (R=68mm, 38mm arc gap)  | 240/240 (default) | exploded — separations ~1e5mm across all stitch roles |
+| S819 | 0.819 (R=62mm, exactly closed) | 240/240 | exploded — same signature |
+| S819LONG | 0.819 | 480/480 | exploded — budget does not rescue closure |
+| S100LONG | 1.0 (R=75.6mm, proven open) | 480/480 | no explosion, but IncompleteStepLimit — and the junction gap WORSENED: worst underarm pair 106.8mm vs 78mm in the proven default-stage run |
+
+Conclusions:
+
+1. **Any approach toward a closed tube cross-section explodes**, even a
+   38mm residual arc gap (S90), even with doubled stitching budget
+   (S819LONG). Combined with the earlier free-floating-sleeve result
+   (zero stitches, still explodes), this confirms the failure is
+   mechanical frustration of a closed stiff loop in XPBD: symmetric
+   stretch constraints cannot represent yarn compression, so the loop
+   cannot buckle or collapse, and the bending/stretch/stitch constraint
+   competition has no energy-minimizing configuration.
+2. **The junction gap in the open configuration is equilibrium physics,
+   not a seed artifact.** The same open seed with doubled stitching ends
+   at 107mm versus 78mm with default stages — the gap is set by the
+   gravity/contact balance of a tube hanging unsupported beside the
+   torso, and no seeding change can move it.
+3. Physical interpretation: on a real armless torso form a sewn sleeve
+   does not hold a tube shape at all — the tube collapses flat into a
+   double layer against the body (exactly the buckling XPBD cannot
+   represent). Meaningful sleeve draping requires the form to support
+   the tube from inside — i.e. arms. The closed tube radius (R=62mm) is
+   the correct wrap radius for a sleeve encircling an arm of roughly
+   50-55mm radius, and contact with the arm is what stabilizes the
+   closed loop against the frustration that destroys it on the armless
+   form.
+
+The junction residual (~78mm worst-pair at the underarm, ~70mm on the
+adjacent armscye stitch, rest of garment 18-36mm) is therefore a **form
+limitation, not a seeding or solver-stability defect**. The remaining
+fix is arm-capable dress forms — a form-geometry architecture change,
+not an increment-3 seeding iteration.

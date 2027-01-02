@@ -1908,7 +1908,16 @@ fn seed_component_positions(
     // dissipates the energy instead. The underarm seam closure is the
     // stitching stage's job, and measured end-to-end it closes to millimetre
     // separations from an open seed.
-    let radius = (cap_total_arc / (2.0 * std::f64::consts::PI)).max(1.0);
+    // Experiment override (debug only): DAISY_SEED_RADIUS_SCALE scales the
+    // tube radius, moving continuously between the open proven configuration
+    // (1.0) and exact tube closure (~x_span/cap_arc). Interior isometry is
+    // invariant under radius scaling: arc length equals flat x difference on
+    // any fixed cylinder.
+    let radius_scale = std::env::var("DAISY_SEED_RADIUS_SCALE")
+        .ok()
+        .and_then(|value| value.parse::<f64>().ok())
+        .unwrap_or(1.0);
+    let radius = (cap_total_arc / (2.0 * std::f64::consts::PI) * radius_scale).max(1.0);
     // Ring anchors in cap-arc order trace the ring in one rotational
     // direction; the flat x coordinate must wind the same way around the
     // tube or the sleeve seeds inside-out. Both signs are scored against
@@ -1965,7 +1974,11 @@ fn seed_component_positions(
     // on average. Residual error is blended out to exact anchors at the cap
     // edge itself.
     let mean_diff = if winding > 0.0 { forward.0 } else { backward.0 };
-    let theta0 = mean_diff;
+    let theta0 = mean_diff
+        + std::env::var("DAISY_SEED_THETA0_OFFSET")
+            .ok()
+            .and_then(|value| value.parse::<f64>().ok())
+            .unwrap_or(0.0);
     let mut height_offsets = Vec::new();
     for (index, point) in cap_polyline.iter().enumerate().step_by(4) {
         let anchor = interpolate(cap_arcs[index]);
@@ -2637,15 +2650,18 @@ pub fn advance_drape(
     let settings = {
         let mut overridden = settings;
         for (variable, assign) in [
-            ("DAISY_DRAPE_MAX_STEPS", true),
-            ("DAISY_DRAPE_BATCH_STEPS", false),
+            ("DAISY_DRAPE_MAX_STEPS", 0usize),
+            ("DAISY_DRAPE_BATCH_STEPS", 1),
+            ("DAISY_DRAPE_STITCH_STEPS", 2),
+            ("DAISY_DRAPE_RELEASE_STEPS", 3),
         ] {
             if let Ok(value) = std::env::var(variable) {
                 if let Ok(parsed) = value.parse::<usize>() {
-                    if assign {
-                        overridden.max_total_steps = parsed;
-                    } else {
-                        overridden.batch_steps = parsed;
+                    match assign {
+                        0 => overridden.max_total_steps = parsed,
+                        1 => overridden.batch_steps = parsed,
+                        2 => overridden.stitch_steps = parsed,
+                        _ => overridden.release_steps = parsed,
                     }
                 }
             }
