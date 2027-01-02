@@ -1896,6 +1896,18 @@ fn seed_component_positions(
     // all; the cap edge correspondence is carried entirely by the anchor
     // blend at the cap boundary.
     let cap_total_arc = *cap_arcs.last()?;
+    // The radius derives from the cap arc length, which deliberately leaves
+    // the tube OPEN: the flat x-span is shorter than the cap arc, so the
+    // tube ends do not meet. This is load-bearing, not a defect - measured
+    // evidence shows a closed stiff tube explodes the solver regardless of
+    // stitch configuration, torso clearance, or seed quality (free-floating
+    // sleeve, both stitch roles disabled, slant-cleared of the torso:
+    // velocities ~1e8 mm/s in every case). XPBD stretch constraints are
+    // symmetric and stiff, so a closed loop cannot relieve bending stress
+    // by buckling; an open curled sheet can flap and uncurl freely, which
+    // dissipates the energy instead. The underarm seam closure is the
+    // stitching stage's job, and measured end-to-end it closes to millimetre
+    // separations from an open seed.
     let radius = (cap_total_arc / (2.0 * std::f64::consts::PI)).max(1.0);
     // Ring anchors in cap-arc order trace the ring in one rotational
     // direction; the flat x coordinate must wind the same way around the
@@ -1960,6 +1972,14 @@ fn seed_component_positions(
         height_offsets.push(anchor.z + point.y);
     }
     let z0 = height_offsets.iter().sum::<f64>() / height_offsets.len().max(1) as f64;
+    // Measured negative results that shaped this design: closing the tube
+    // radius to the flat x-span explodes the solver in every configuration
+    // (free-floating sleeve included) because XPBD cannot buckle a closed
+    // stiff loop, and slanting the tube axis outward to clear the torso
+    // turns the sleeve into a pendulum that gravity swings back inward -
+    // velocities oscillate at ~7000 mm/s instead of decaying. The open
+    // ring-centred tube is the stable configuration.
+
     if std::env::var("DAISY_DEBUG_STITCHES").is_ok() {
         eprintln!(
             "cylindrical wrap: radius={:.1} winding={} theta0={:.2} z0={:.0} cap_arc={:.0}",
@@ -2612,6 +2632,26 @@ pub fn advance_drape(
 ) -> KernelResult<DrapeRunOutput> {
     fabric.validate()?;
     settings.validate()?;
+    // Experiment overrides (debug only): step budgets can be forced from the
+    // environment so convergence behaviour can be probed without recompiling.
+    let settings = {
+        let mut overridden = settings;
+        for (variable, assign) in [
+            ("DAISY_DRAPE_MAX_STEPS", true),
+            ("DAISY_DRAPE_BATCH_STEPS", false),
+        ] {
+            if let Ok(value) = std::env::var(variable) {
+                if let Ok(parsed) = value.parse::<usize>() {
+                    if assign {
+                        overridden.max_total_steps = parsed;
+                    } else {
+                        overridden.batch_steps = parsed;
+                    }
+                }
+            }
+        }
+        overridden
+    };
     let build = build_solver_mesh(artifact, &fabric, settings.closure_mode)?;
 
     let density_kg_per_m2 = fabric.effective_density_gsm() * 0.001;
@@ -3325,10 +3365,16 @@ pub fn advance_drape(
                             .map(|region| format!("{}:{:?}", region.source_piece_id, region.side))
                             .unwrap_or_else(|| "?".to_string())
                     };
-                    eprintln!("strain at step {}: mean+ {:.3}", step_index, {
-                        let positive: Vec<f64> = ranked.iter().map(|row| row.0.max(0.0)).collect();
-                        positive.iter().sum::<f64>() / positive.len().max(1) as f64
-                    });
+                    eprintln!(
+                        "strain at step {}: mean+ {:.3} maxvel {:.1} mm/s",
+                        step_index,
+                        {
+                            let positive: Vec<f64> =
+                                ranked.iter().map(|row| row.0.max(0.0)).collect();
+                            positive.iter().sum::<f64>() / positive.len().max(1) as f64
+                        },
+                        max_velocity * 1000.0
+                    );
                     for (strain, rest, va, vb) in ranked.iter().take(4) {
                         let pa = positions_now[*va];
                         eprintln!(

@@ -311,3 +311,72 @@ circumference matches the row width, blended into the exact ring anchors
 at the cap edge. Debug instrumentation (DAISY_DEBUG_STITCHES stitch dump,
 DAISY_DISABLE_STITCH_ROLES kill switch, DAISY_DISABLE_HINGES) remains in
 the tree, env-gated and inert by default.
+
+### Seeding resolution: the cylindrical wrap (commit 5a5a73f)
+
+The isometric-tube iteration chain, each step measured on the probe:
+
+1. Row-fraction tube wrapping with exact-anchor cap blend: compression
+   eliminated (0.6% of edges compressed over 2%, same as the converging
+   bodice baseline) but the solver still exploded. Key negative result:
+   COMPRESSION WAS NEVER THE DISCRIMINATOR. The canonical bodice starts at
+   the same compressed fraction and converges; the difference was positive
+   stretch - mean+ 8.1% vs 2.9%, p95 33.6% vs 16.2%, max 7666% vs 73%.
+2. Worst-edge instrumentation (owner piece + flat coordinates + seed
+   internals) isolated the spikes to mesh neighbours flung apart by
+   discontinuities in the width-indexed parameterization itself: ray-cast
+   fallback rows (22 of 457 vertices, fixed with half-open scanline
+   rules), cap-width hook reversals (2 reversals clamped monotonic), and
+   finally the fundamental defect - horizontal rows through the non-convex
+   cap jump from 95mm to 389mm width over a few millimetres of height, so
+   row-relative width fractions swing wildly between adjacent rows and
+   fling mesh neighbours to opposite sides of the tube.
+3. The cap polyline dump then refuted the entire width-keyed premise: the
+   canonical cap curve runs nearly vertical for long stretches (flat x
+   holds at ~24.5mm while y drops 32 -> 53 -> 71), so width does not
+   parameterize the cap at all and no width-keyed lookup can be sound.
+4. Replacement: cylindrical wrap of the flat sheet itself - flat x as arc
+   position on a fixed cylinder (radius = cap arc length / 2pi, so the cap
+   edge closes the circle exactly), flat y as height. Exact isometry of
+   the sheet interior by construction; no cap lookups anywhere. Winding
+   sign and angular/height offsets are fitted against the ring anchors
+   empirically; the cap correspondence is carried by an euclidean-distance
+   anchor blend over the top 80mm alone.
+
+Measured outcome on the full 2000-step probe:
+
+- initial strain mean+ 4.2%, p95 30.5%, max 153% (was 8.1% / 33.6% /
+  7666%; converging bodice baseline 2.9% / 16.2% / 73%)
+- final max velocity 27 mm/s - solver stable for the first time (was
+  ~1e8 mm/s)
+- final stitch separation mean 5.7mm, p95 22.6mm, max 77.9mm (was mean
+  68 metres)
+- equilibrium not yet reached inside the 2000-step budget; initial stitch
+  mismatch regressed to mean 24mm / max 125mm because cap placement is
+  now approximate (mean-fitted offsets) rather than exact-anchored
+
+Open questions for convergence: whether the system is slowly settling or
+trapped oscillating (velocity time series), which stitch pairs hold the
+78mm residual, and whether the blend-zone morph or shell projection is
+fighting the stitch constraints.
+
+### End-to-end equilibrium reached (experiment, 4000-step budget)
+
+With DAISY_DRAPE_MAX_STEPS=4000 the probe reaches **Equilibrium at step
+2108**: final penetration zero, final stitch separation mean 5.7mm / max
+77.9mm, final strain p95 8.4%. The velocity time series shows monotone
+settling after the release-stage transition spike (765 mm/s at step 800,
+92 at 1200, 40 at 1400, 30 at 1600) — the system was never trapped, just
+slower than the 2000-step probe budget. The remaining hot edges in the
+time series are degenerate near-zero-rest-length edges (rest < 0.05mm,
+strain percentages meaningless) that also exist in canonical pieces.
+
+Known residuals under investigation:
+
+- max stitch separation 77.9mm — identified systematic defect: the wrap
+  radius derives from the cap arc length (475mm, R=75.6mm) while the
+  sleeve flat x-span is 389mm, so the tube ends sit 86mm of arc apart and
+  the underarm seam can never close. Radius should close the tube at the
+  biceps width instead.
+- max excess strain 65mm localized (p95 excess only 1.8mm).
+- equilibrium at 2108 steps versus the default 2400 budget is marginal.
